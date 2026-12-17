@@ -61,3 +61,12 @@ test('legacy version one files default to unlocked and invalid locks are rejecte
     object.locked=true;
     assert.equal(file.parseProject(file.serializeProject(project)).objects[0].locked,true);
 });
+
+test('cannot add or copy beyond the JSON object limit', () => {
+    const {project,object}=fixture();
+    while(project.objects.length<1000)model.addObject(project,'house',1,1);
+    assert.throws(()=>model.copyObject(project,object.id),/1000/);
+    assert.throws(()=>model.addObject(project,'house',1,1),/1000/);
+    assert.equal(project.nextObjectId,1001);
+    assert.equal(file.parseProject(file.serializeProject(project)).objects.length,1000);
+});

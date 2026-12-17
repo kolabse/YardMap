@@ -25,7 +25,7 @@
     for(const d of Object.values(definitions)) {d.category??='buildings';d.shape??='rectangle';d.solid??=true;}
     const categoryLabels={buildings:'Постройки',garden:'Сад и огород',routes:'Дорожки и входы',utilities:'Инженерные системы'};
     const borderLabels = { road: 'Дорога', forest: 'Лес', neighbor: 'Сосед', ditch: 'Канава' };
-    const api = { definitions, borderLabels, categoryLabels };
+    const api = { definitions, borderLabels, categoryLabels, maxObjects: 1000 };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else Object.assign(globalThis.YardMap ||= {}, api);
 })();

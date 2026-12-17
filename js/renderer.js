@@ -20,9 +20,15 @@
             this.onSelect = onSelect;
         }
         render(project, selectedId, highlightedType, viewState = api.createViewportState()) {
-            const analysis = api.analyzePlacement(project);
+            this.analysis = api.analyzePlacement(project);
             this.renderAreas(project);
-            this.renderPlacementReport(project, analysis);
+            this.renderPlacementReport(project, this.analysis);
+            this.renderLegend(project,highlightedType);
+            return this.renderViewport(project, selectedId, highlightedType, viewState);
+        }
+        // Only camera and grid changes can reuse the last full analysis.
+        renderViewport(project, selectedId, highlightedType, viewState) {
+            const analysis = this.analysis;
             this.plot.hidden = !project.plot;
             if (!project.plot) {
                 this.plot.replaceChildren();
@@ -32,7 +38,7 @@
                 document.querySelectorAll('.plot-border').forEach(element => element.remove());
                 document.querySelectorAll('.restriction-line').forEach(element=>element.remove());
                 document.getElementById('outside-warning').textContent = '';
-                this.renderLegend(project,highlightedType); return null;
+                return null;
             }
             const view = api.viewForPlot(project.plot, this.container.clientWidth, this.container.clientHeight, viewState);
             const gridPixels = viewState.step * view.scale;
@@ -127,7 +133,6 @@
             }
             document.getElementById('outside-warning').textContent = outsideObjects.length
                 ? `За границами участка: ${outsideObjects.length} (${outsideObjects.map(object => object.name).join(', ')}). Объекты сохранены. Увеличьте участок или переместите их.` : '';
-            this.renderLegend(project,highlightedType);
             this.renderMeasurements(project, selectedId, view, analysis);
             return view;
         }

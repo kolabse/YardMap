@@ -1059,3 +1059,66 @@ test('garden and line controls preserve shape anchors, coverage and undo across 
     app.get('object-width').value='0';app.get('object-length').value='0';app.get('apply-object-properties').listeners.click();
     assert.equal(app.state().objects[1].geometry.dx,-4);assert.ok(app.get('object-properties-error').textContent);
 });
+
+test('protected storage survives import and new project until separate replacement', () => {
+    const storage=memoryStorage('{'), app=editor({storage});
+    app.run('stageProjectImport(YardMap.serializeProject(project)); confirmProjectImport()');
+    assert.equal(storage.writes,0);
+    app.run('confirmNewProject()');
+    assert.equal(storage.writes,0);
+    app.run('confirmStorageReplacement()');
+    assert.equal(storage.writes,1);
+});
+
+test('new project starts in full view and stops a previous pan', () => {
+    const app=editor();
+    app.run('changeZoom(4); panView(500,500); viewState.panMode=true; startPan({button:0,clientX:1,clientY:2,preventDefault(){}}); confirmNewProject()');
+    assert.equal(app.run('activePan'),null);
+    assert.equal(app.run('viewState.zoom'),1);
+    assert.equal(app.run('viewState.panX'),0);
+});
+
+test('first polygon enables the catalog, waiting area and rules', () => {
+    const app=editor({bootOnly:true});
+    app.run('applyPlotContour()');
+    assert.equal(app.state().plot.kind,'polygon');
+    for(const id of ['building-section','waiting-section','rules-info'])assert.equal(app.get(id).style.display,'block');
+});
+
+test('viewport navigation preserves reports and edits recompute them', () => {
+    const app=editor();
+    app.run('let calls=0; for(const key of ["areaSummary","analyzePlacement"]){const original=YardMap[key]; YardMap[key]=p=>{calls++;return original(p)}}');
+    app.run('changeZoom(2); panView(20,30); fitView()');
+    assert.equal(app.run('calls'),0);
+    app.add();app.place(2,3);
+    assert.equal(app.run('renderer.areas.covered'),30);
+    assert.equal(app.get('placement-summary').dataset.checkedObjects,'1');
+});
+
+test('Russian keyboard shortcuts work outside text fields', () => {
+    const app=editor();app.add();
+    app.run("handleHistoryKeyDown({ctrlKey:true,key:'я',code:'KeyZ',preventDefault(){}})");
+    assert.equal(app.state().objects.length,0);
+    app.run("handleHistoryKeyDown({ctrlKey:true,key:'н',code:'KeyY',preventDefault(){}})");
+    assert.equal(app.state().objects.length,1);
+});
+
+test('tap on an outside object after shrinking the plot preserves placement without writing', () => {
+    const storage=memoryStorage(), app=editor({storage});
+    app.add();app.place(10,12);
+    app.get('plot-width').value='5';
+    app.run('createPlot()');
+    const before=JSON.stringify(app.state()), writes=storage.writes;
+    app.run('startDrag({button:0,currentTarget:renderer.elements.get(selectedId),clientX:0,clientY:0,preventDefault(){}}); stopDrag()');
+    assert.equal(app.state().objects[0].status,'placed');
+    assert.equal(JSON.stringify(app.state()),before);
+    assert.equal(storage.writes,writes);
+});
+
+test('renaming a plan invalidates its print preview immediately', () => {
+    const app=editor();
+    app.run('planPreviewState=planExportKey()');
+    app.get('export-preview').hidden=false;
+    app.get('project-name').listeners.input({target:{value:'Сад'}});
+    assert.equal(app.get('export-preview').hidden,true);
+});

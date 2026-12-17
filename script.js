@@ -27,7 +27,7 @@ document.getElementById('zoom-in').addEventListener('click',()=>changeZoom(1.25)
 document.getElementById('zoom-out').addEventListener('click',()=>changeZoom(0.8));
 document.getElementById('fit-view').addEventListener('click',fitView);
 document.getElementById('pan-mode').addEventListener('click',()=>{
-    cancelDrag();stopPan();viewState.panMode=!viewState.panMode;render();
+    cancelDrag();stopPan();viewState.panMode=!viewState.panMode;renderViewport();
 });
 for (const [id,dx,dy] of [['pan-left',-50,0],['pan-right',50,0],['pan-up',0,-50],['pan-down',0,50]]) {
     document.getElementById(id).addEventListener('click',()=>panView(dx,dy));
@@ -67,6 +67,7 @@ document.getElementById('confirm-delete-variant').addEventListener('click', conf
 document.getElementById('cancel-delete-variant').addEventListener('click', cancelVariantDeletion);
 document.getElementById('project-name').addEventListener('input', event => {
     project.name = event.target.value;
+    YardMap.invalidatePlanPreview?.();
     renderVariants();
     if (!storageBlocked) setSaveStatus('dirty','Название изменено. Сохранение — после завершения ввода.');
 });
@@ -200,21 +201,15 @@ function confirmNewProject() {
     project = YardMap.createProject();
     layouts.variants.find(item => item.id === layouts.activeId).project = project;
     cancelVariantDeletion();
-    document.getElementById('project-name').value = project.name;
     YardMap.setPlot(project, ...dimensions);
     selectedId = null;
     highlightedType = null;
-    for (const side of ['north', 'east', 'south', 'west']) {
-        document.getElementById(`${side}-side`).value = '';
-    }
+    syncProjectFields();
     document.getElementById('building-type').value = '';
     document.getElementById('building-width').value = '5';
     document.getElementById('building-length').value = '6';
     document.getElementById('building-size-controls').style.display = 'none';
-    for (const id of [...sizeFields, 'building-type']) setFieldError(id, '');
-    document.getElementById('new-project-confirmation').hidden = true;
     render();
-    storageBlocked = false;
     document.getElementById('storage-replacement-confirmation').hidden = true;
     history.reset(project);
     saveCommittedProject();
@@ -267,7 +262,9 @@ function stopDrag(event) {
     if (!activeDrag || !ownsPointer(activeDrag,event)) return;
     const pointerId=activeDrag.pointerId;
     const object = project.objects.find(item => item.id === activeDrag.id);
-    if (object.status === 'placed' && object.assessment?.ownership!=='neighbor' && !YardMap.touchesPlot(project.plot, object)) {
+    const before = activeDrag.before;
+    const moved = object.status !== before.status || object.x !== before.x || object.y !== before.y;
+    if (moved && object.status === 'placed' && object.assessment?.ownership!=='neighbor' && !YardMap.touchesPlot(project.plot, object)) {
         YardMap.returnToWaiting(project, object.id);
     }
     activeDrag = null;
@@ -275,6 +272,11 @@ function stopDrag(event) {
     document.removeEventListener('pointerup', stopDrag);
     document.removeEventListener('pointercancel',cancelPointerGesture);
     releasePointer(pointerId);
+    if (!moved) {
+        showSaveStatus(committedSaveStatus.state, committedSaveStatus.text);
+        document.getElementById('interaction-status').textContent = '';
+        return;
+    }
     render();
     saveCommittedProject();
     document.getElementById('interaction-status').textContent='Перенос завершён.';
@@ -345,7 +347,6 @@ function confirmProjectImport() {
     syncProjectFields();
     history.reset(project);
     render();
-    storageBlocked = false;
     document.getElementById('storage-replacement-confirmation').hidden = true;
     saveCommittedProject();
     document.getElementById('project-file-status').textContent = `Открыт проект «${project.name}».`;
@@ -456,6 +457,10 @@ function switchVariant(id) {
     syncProjectFields(); render(); saveCommittedProject();
 }
 function addVariant(plan) {
+    if (layouts.nextVariantId >= Number.MAX_SAFE_INTEGER - 1) {
+        document.getElementById('variant-status').textContent = 'Исчерпаны номера вариантов.';
+        return;
+    }
     const id = `variant-${layouts.nextVariantId++}`;
     layouts.variants.push({ id, project: plan }); layouts.activeId = id; project = plan;
     selectedId = null; highlightedType = null;
@@ -501,7 +506,11 @@ function confirmVariantDeletion() {
 }
 
 function selectedObject() { return project.objects.find(object=>object.id===selectedId); }
-function resizeView() { cancelDrag();stopPan();render(); }
+function renderViewport() {
+    view = renderer.renderViewport(project, selectedId, highlightedType, viewState);
+    renderViewControls();
+}
+function resizeView() { cancelDrag();stopPan();renderViewport(); }
 function renderViewControls() {
     document.getElementById('zoom-in').disabled=!view || viewState.zoom>=YardMap.maxZoom;
     document.getElementById('zoom-out').disabled=!view || viewState.zoom<=YardMap.minZoom;
@@ -517,14 +526,14 @@ function changeZoom(factor) {
     cancelDrag();stopPan();
     const next=Math.max(YardMap.minZoom,Math.min(YardMap.maxZoom,viewState.zoom*factor));
     const ratio=next/viewState.zoom;
-    viewState.panX*=ratio;viewState.panY*=ratio;viewState.zoom=next;render();
+    viewState.panX*=ratio;viewState.panY*=ratio;viewState.zoom=next;renderViewport();
 }
 function panView(dx,dy) {
     if(!view || ![dx,dy].every(Number.isFinite))return;
-    cancelDrag();stopPan();viewState.panX+=dx;viewState.panY+=dy;render();
+    cancelDrag();stopPan();viewState.panX+=dx;viewState.panY+=dy;renderViewport();
 }
 function fitView() {
-    cancelDrag();stopPan();viewState.zoom=1;viewState.panX=0;viewState.panY=0;render();
+    cancelDrag();stopPan();viewState.zoom=1;viewState.panX=0;viewState.panY=0;renderViewport();
 }
 function applyViewSettings() {
     try {
@@ -532,7 +541,7 @@ function applyViewSettings() {
         cancelDrag();stopPan();viewState.step=step;
         viewState.gridVisible=document.getElementById('grid-visible').checked;
         viewState.snapEnabled=document.getElementById('snap-enabled').checked;
-        document.getElementById('view-error').textContent='';render();
+        document.getElementById('view-error').textContent='';renderViewport();
     } catch(error) { document.getElementById('view-error').textContent=error.message; }
 }
 function startPan(event) {
@@ -545,7 +554,7 @@ function startPan(event) {
 }
 function movePan(event) {
     if(!activePan || !ownsPointer(activePan,event))return;
-    viewState.panX=activePan.panX+event.clientX-activePan.x;viewState.panY=activePan.panY+event.clientY-activePan.y;render();
+    viewState.panX=activePan.panX+event.clientX-activePan.x;viewState.panY=activePan.panY+event.clientY-activePan.y;renderViewport();
 }
 function stopPan(event) {
     if(!activePan || !ownsPointer(activePan,event))return;
@@ -567,7 +576,7 @@ function releasePointer(id) {
 function cancelPointerGesture(event) {
     if(activeDrag && ownsPointer(activeDrag,event))cancelDrag();
     if(activePan && ownsPointer(activePan,event)) {
-        viewState.panX=activePan.panX;viewState.panY=activePan.panY;stopPan();render();
+        viewState.panX=activePan.panX;viewState.panY=activePan.panY;stopPan();renderViewport();
         document.getElementById('interaction-status').textContent='Перемещение вида отменено.';
     }
 }
@@ -594,8 +603,8 @@ function handleHistoryKeyDown(event) {
     const target = event.target;
     if (['INPUT','SELECT','TEXTAREA'].includes(target?.tagName) || target?.isContentEditable) return;
     const key = event.key.toLowerCase();
-    if (key === 'z') { event.preventDefault(); event.shiftKey ? redoAction() : undoAction(); }
-    else if (key === 'y' && event.ctrlKey && !event.shiftKey) { event.preventDefault(); redoAction(); }
+    if (key === 'z' || key === 'я') { event.preventDefault(); event.shiftKey ? redoAction() : undoAction(); }
+    else if ((key === 'y' || key === 'н') && event.ctrlKey && !event.shiftKey) { event.preventDefault(); redoAction(); }
 }
 function selectObject(id) {
     if(selectedId===id && !activeDrag)return;
