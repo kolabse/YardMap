@@ -85,7 +85,10 @@ body {
 .view-controls input[type="checkbox"] { width: auto; }
 .plot-container.pan-mode, .plot-container.pan-mode .building { cursor: grab; }
 button:disabled { opacity: 0.5; cursor: default; }
+#measurement-summary:empty { display: none; }
+#measurement-summary { font-size: 14px; line-height: 1.5; margin: 8px 0; color: #37474f; }
 .distance-label {
+    width: max-content;
     background: white;
     padding: 2px 5px;
     border: 1px solid;
