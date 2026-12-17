@@ -1,5 +1,5 @@
 (() => {
-    const { definitions, borderLabels } = typeof module !== 'undefined' && module.exports
+    const { definitions, borderLabels, maxObjects } = typeof module !== 'undefined' && module.exports
         ? require('./catalog.js') : globalThis.YardMap;
     const assessment = typeof module !== 'undefined' && module.exports ? require('./assessment.js') : globalThis.YardMap;
     const background = typeof module !== 'undefined' && module.exports ? require('./background.js') : globalThis.YardMap;
@@ -39,6 +39,8 @@
         if (!project.plot) throw new Error('Сначала создайте участок');
         if (!Object.hasOwn(definitions, type)) throw new RangeError('Выберите тип постройки');
         validateSize(width, length);
+        if (project.objects.length >= maxObjects) throw new RangeError(`В варианте допускается не более ${maxObjects} объектов.`);
+        if (project.nextObjectId >= Number.MAX_SAFE_INTEGER - 1) throw new RangeError('Исчерпаны номера объектов.');
         const shape=shapes.canonicalShape(type,width,length,geometry);
         const object = {
             id: `object-${project.nextObjectId++}`, type, name: definitions[type].name,

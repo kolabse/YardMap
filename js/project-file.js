@@ -1,5 +1,5 @@
 (() => {
-    const { definitions, borderLabels } = typeof module !== 'undefined' && module.exports
+    const { definitions, borderLabels, maxObjects } = typeof module !== 'undefined' && module.exports
         ? require('./catalog.js') : globalThis.YardMap;
     const plots=typeof module!=='undefined'&&module.exports?require('./plot-geometry.js'):globalThis.YardMap;
     const shapes=typeof module!=='undefined'&&module.exports?require('./shapes.js'):globalThis.YardMap;
@@ -29,7 +29,7 @@
         const projectName = name(data.name,'Название проекта');
         record(data.settings,'Настройки');
         if (data.settings.units !== 'm') fail('Единицы проекта должны быть метрами (m).');
-        if (!Array.isArray(data.objects) || data.objects.length > 1000) fail('Объекты: требуется массив, не более 1000 объектов.');
+        if (!Array.isArray(data.objects) || data.objects.length > maxObjects) fail(`Объекты: требуется массив, не более ${maxObjects} объектов.`);
         let plot = null;
         if (data.plot !== null) {
             record(data.plot,'Участок');
