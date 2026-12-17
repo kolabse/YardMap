@@ -1164,3 +1164,30 @@ test('drag coalesces frames, commits last position and cancels pending work', ()
     assert.equal(app.run('frames.size'),0);
     assert.ok(Math.abs(app.state().objects[0].x-3)<1e-8);
 });
+
+test('apply and show centers the edited object once and preserves the form on failure', () => {
+    const storage=memoryStorage(), app=editor({storage});app.add();
+    const button=app.get('apply-and-show');
+    assert.equal(button.hidden,true);
+    const status=app.get('object-status');
+    status.value='placed';status.listeners.change();
+    assert.equal(button.hidden,false);
+    app.run('changeZoom(2);panView(500,500)');
+    const writes=storage.writes;
+    let scrolls=0;
+    app.get('container').scrollIntoView=()=>scrolls++;
+    app.get('object-x').value='';
+    button.listeners.click();
+    assert.equal(scrolls,0);
+    assert.equal(storage.writes,writes);
+    assert.match(app.get('object-properties-error').textContent,/координаты/);
+    app.get('object-x').value='13';app.get('object-y').value='19';
+    button.listeners.click();
+    assert.equal(scrolls,1);
+    assert.equal(storage.writes,writes+1);
+    assert.equal(app.run('viewState.zoom'),2);
+    assert.ok(app.run('Math.abs(YardMap.toScreen({x:15.5,y:22},view).x-plotContainer.clientWidth/2)<1e-6'));
+    assert.ok(app.run('Math.abs(YardMap.toScreen({x:15.5,y:22},view).y-plotContainer.clientHeight/2)<1e-6'));
+    app.run('undoAction()');
+    assert.equal(app.state().objects[0].status,'waiting');
+});
