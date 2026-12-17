@@ -49,6 +49,7 @@ document.getElementById('grid-visible').checked=viewState.gridVisible;
 document.getElementById('snap-enabled').checked=viewState.snapEnabled;
 document.getElementById('object-select').addEventListener('change',event=>selectObject(event.target.value));
 document.getElementById('apply-object-properties').addEventListener('click',applyObjectProperties);
+document.getElementById('apply-and-show').addEventListener('click',applyAndShow);
 document.getElementById('rotate-object').addEventListener('click',rotateSelectedObject);
 document.getElementById('copy-object').addEventListener('click',copySelectedObject);
 document.getElementById('lock-object').addEventListener('click',toggleObjectLock);
@@ -731,6 +732,7 @@ function renderObjectProperties() {
 function updatePositionInputs() {
     const object=selectedObject();if(!object)return;
     const waiting=document.getElementById('object-status').value==='waiting';
+    document.getElementById('apply-and-show').hidden=waiting;
     for(const field of ['x','y']) {
         const input=document.getElementById(`object-${field}`); input.disabled=waiting || object.locked;
     }
@@ -744,10 +746,30 @@ function editSelectedObject(action) {
         action(object);objectPanelDirty=false;cancelObjectDeletion();
         document.getElementById('object-properties-error').textContent='';
         render();saveCommittedProject();
+        return true;
     } catch(error) { document.getElementById('object-properties-error').textContent=error.message; }
 }
+function applyAndShow() {
+    if (document.getElementById('object-status').value !== 'placed' || !applyObjectProperties()) return;
+    if (committedSaveStatus.state === 'conflict') return;
+    stopPan();
+    renderer.focusedCheck = null;
+    const bounds = YardMap.objectRect(selectedObject());
+    const width = plotContainer.clientWidth, height = plotContainer.clientHeight;
+    const fit = Math.min((width-48)/Math.max(1,bounds.right-bounds.left),
+        (height-48)/Math.max(1,bounds.bottom-bounds.top));
+    viewState.zoom = Math.max(YardMap.minZoom, viewState.zoom * Math.min(1,fit/view.scale));
+    const next = YardMap.viewForPlot(project.plot,width,height,viewState);
+    const center = YardMap.toScreen({x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2},next);
+    viewState.panX += width/2-center.x;
+    viewState.panY += height/2-center.y;
+    renderViewport();
+    renderer.elements.get(selectedId)?.focus?.({preventScroll:true});
+    plotContainer.scrollIntoView?.({block:'center'});
+}
+
 function applyObjectProperties() {
-    editSelectedObject(object=>{
+    return editSelectedObject(object=>{
         const value=field=>document.getElementById(`object-${field}`).value;
         const status=value('status');
         if(status==='placed' && (!value('x').trim() || !value('y').trim())) throw new Error('Укажите координаты X и Y.');
