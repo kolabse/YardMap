@@ -21,6 +21,15 @@ let storageBlocked = false;
 let committedSaveStatus = { state: 'empty', text: 'Сохранённого проекта пока нет.' };
 const renderer = new YardMap.Renderer(plotContainer, waitingArea, startDrag, highlightBuildings, selectObject);
 
+function openPanel(panelId, fieldId) {
+    document.getElementById(panelId).open = true;
+    const field = document.getElementById(fieldId);
+    field.focus?.({preventScroll:true});
+    field.scrollIntoView?.({block:'center'});
+}
+document.getElementById('open-size').addEventListener('click',()=>openPanel('plot-settings','plot-width'));
+document.getElementById('open-json').addEventListener('click',()=>openPanel('file-panel','import-project'));
+document.getElementById('open-catalog').addEventListener('click',()=>openPanel('catalog-panel','building-type'));
 document.getElementById('create-plot').addEventListener('click', createPlot);
 document.getElementById('create-building').addEventListener('click', createBuilding);
 document.getElementById('zoom-in').addEventListener('click',()=>changeZoom(1.25));
@@ -69,7 +78,7 @@ document.getElementById('project-name').addEventListener('input', event => {
     project.name = event.target.value;
     YardMap.invalidatePlanPreview?.();
     renderVariants();
-    if (!storageBlocked) setSaveStatus('dirty','Название изменено. Сохранение — после завершения ввода.');
+    if (!storageBlocked && committedSaveStatus.state !== 'conflict') setSaveStatus('dirty','Название изменено. Сохранение — после завершения ввода.');
 });
 document.getElementById('project-name').addEventListener('change', saveCommittedProject);
 document.getElementById('retry-autosave').addEventListener('click', saveCommittedProject);
@@ -80,6 +89,7 @@ document.getElementById('confirm-storage-replacement').addEventListener('click',
 document.getElementById('cancel-storage-replacement').addEventListener('click', () => {
     document.getElementById('storage-replacement-confirmation').hidden = true;
 });
+document.getElementById('download-conflict').addEventListener('click',exportProject);
 document.getElementById('export-project').addEventListener('click', exportProject);
 document.getElementById('import-project').addEventListener('change', readProjectFile);
 document.getElementById('confirm-import').addEventListener('click', confirmProjectImport);
@@ -118,6 +128,8 @@ render();
 
 function render() {
     if(typeof assessmentProjectIdentity!=='undefined'&&assessmentProjectIdentity!==project)renderer.focusedCheck=null;
+    document.getElementById('plot-start').hidden = !!project.plot;
+    document.getElementById('open-catalog').hidden = !project.plot;
     renderHistory();
     renderVariants();
     view = renderer.render(project, selectedId, highlightedType, viewState);
@@ -157,6 +169,12 @@ function readDimensions(prefix) {
     return valid ? dimensions : null;
 }
 
+function returnToPlan() {
+    if (committedSaveStatus.state === 'conflict') return;
+    const fit = document.getElementById('fit-view');
+    fit.focus?.({preventScroll:true});
+    if (window.matchMedia?.('(max-width: 1100px)').matches) fit.scrollIntoView?.({block:'start'});
+}
 function createPlot() {
     const dimensions = readDimensions('plot');
     if (!dimensions) return;
@@ -173,6 +191,7 @@ function createPlot() {
     document.getElementById('plot-settings').open=false;
     render();
     saveCommittedProject();
+    returnToPlan();
 }
 
 function createBuilding() {
@@ -191,6 +210,7 @@ function createBuilding() {
     selectedId = object.id;
     render();
     saveCommittedProject();
+    if (window.matchMedia?.('(max-width: 1100px)').matches) openPanel('object-panel','object-status');
 }
 
 function confirmNewProject() {
@@ -213,6 +233,7 @@ function confirmNewProject() {
     document.getElementById('storage-replacement-confirmation').hidden = true;
     history.reset(project);
     saveCommittedProject();
+    returnToPlan();
 }
 
 function startDrag(event) {
@@ -254,8 +275,16 @@ function drag(event) {
     const placed = viewState.snapEnabled ? YardMap.snapPoint(desired,viewState.step) : desired;
     YardMap.placeObject(project, activeDrag.id, placed.x, placed.y);
     objectPanelDirty=false;
-    render();
-    if (!storageBlocked) showSaveStatus('dirty','Перемещение не сохранено. Отпустите мышь для сохранения.');
+    // Keep coordinates current even when release comes before the next paint.
+    if (!window.requestAnimationFrame) render();
+    else if (activeDrag.frame == null) {
+        const gesture = activeDrag;
+        gesture.frame = window.requestAnimationFrame(() => {
+            gesture.frame = null;
+            if (activeDrag === gesture) render();
+        });
+    }
+    if (!storageBlocked && committedSaveStatus.state !== 'conflict') showSaveStatus('dirty','Перемещение не сохранено. Отпустите мышь для сохранения.');
 }
 
 function stopDrag(event) {
@@ -263,16 +292,19 @@ function stopDrag(event) {
     const pointerId=activeDrag.pointerId;
     const object = project.objects.find(item => item.id === activeDrag.id);
     const before = activeDrag.before;
+    const activeFramePending = activeDrag.frame != null;
     const moved = object.status !== before.status || object.x !== before.x || object.y !== before.y;
     if (moved && object.status === 'placed' && object.assessment?.ownership!=='neighbor' && !YardMap.touchesPlot(project.plot, object)) {
         YardMap.returnToWaiting(project, object.id);
     }
+    if (activeDrag.frame != null) window.cancelAnimationFrame(activeDrag.frame);
     activeDrag = null;
     document.removeEventListener('pointermove', drag);
     document.removeEventListener('pointerup', stopDrag);
     document.removeEventListener('pointercancel',cancelPointerGesture);
     releasePointer(pointerId);
     if (!moved) {
+        if (activeFramePending) render();
         showSaveStatus(committedSaveStatus.state, committedSaveStatus.text);
         document.getElementById('interaction-status').textContent = '';
         return;
@@ -286,6 +318,7 @@ function cancelDrag() {
     if (!activeDrag) return;
     const pointerId=activeDrag.pointerId;
     Object.assign(project.objects.find(item => item.id === activeDrag.id), activeDrag.before);
+    if (activeDrag.frame != null) window.cancelAnimationFrame(activeDrag.frame);
     activeDrag = null;
     document.removeEventListener('pointermove', drag);
     document.removeEventListener('pointerup', stopDrag);
@@ -349,6 +382,7 @@ function confirmProjectImport() {
     render();
     document.getElementById('storage-replacement-confirmation').hidden = true;
     saveCommittedProject();
+    if (project.plot) returnToPlan();
     document.getElementById('project-file-status').textContent = `Открыт проект «${project.name}».`;
 }
 function syncProjectFields() {
@@ -383,8 +417,17 @@ function showSaveStatus(state,text) {
     document.getElementById('replace-stored-project').hidden = !storageBlocked;
 }
 function setSaveStatus(state,text) {
+    document.getElementById('save-conflict-copy').hidden = state !== 'conflict';
+    const conflict = document.getElementById('conflict-panel');
+    const hasConflict = state === 'conflict';
+    conflict.hidden = !hasConflict;
+    const status = document.getElementById('autosave-status');
+    const host = hasConflict ? conflict : document.getElementById('save-indicator');
+    if (status.parentElement !== host) host.prepend?.(status);
+    const reveal = hasConflict && committedSaveStatus.state !== 'conflict';
     committedSaveStatus = { state,text };
     showSaveStatus(state,text);
+    if (reveal) conflict.scrollIntoView?.({block:'nearest'});
 }
 function restoreSavedProject() {
     const result = projectStore.load();
@@ -407,13 +450,51 @@ function saveCommittedProject(recordHistory = true) {
     if (storageBlocked) return;
     const storedLayouts = { ...layouts, variants: layouts.variants.map(item =>
         item.id === layouts.activeId ? { ...item, project: snapshot } : item) };
-    const result = projectStore.save(storedLayouts);
-    if (result.ok) {
-        setSaveStatus('saved','Сохранено в этом браузере.');
-        if (activeDrag) showSaveStatus('dirty','Завершённые изменения сохранены. Текущее перемещение сохранится после отпускания мыши.');
-    }
-    else setSaveStatus('error',`Не удалось сохранить проект: ${result.error} Изменения доступны в редакторе; скачайте JSON или повторите сохранение.`);
+    try {
+        const source = layouts;
+        const text = YardMap.serializeLayouts(storedLayouts);
+        withStorageLock(() => {
+            if (source !== layouts) return;
+            const result = projectStore.saveSerialized(text);
+            if (result.conflict) {
+                setSaveStatus('conflict','Планы изменены в другой вкладке. Ваши правки пока только здесь. Сохраните копии или скачайте JSON.');
+            } else if (result.ok) {
+                setSaveStatus('saved','Сохранено в этом браузере.');
+                if (activeDrag) showSaveStatus('dirty','Перемещение сохранится после отпускания указателя.');
+            } else saveError(result.error);
+        });
+    } catch (error) { saveError(error.message); }
 }
+
+function saveError(message) {
+    setSaveStatus('error',`Не удалось сохранить проект: ${message} Скачайте JSON или повторите сохранение.`);
+}
+
+function withStorageLock(action) {
+    const locks = window.navigator?.locks;
+    if (!locks) return action();
+    locks.request(YardMap.projectStorageKey, action).catch(error => saveError(error.message));
+}
+
+document.getElementById('save-conflict-copy').addEventListener('click', () => {
+    withStorageLock(() => {
+        if (committedSaveStatus.state !== 'conflict') return;
+        cancelDrag();
+        try {
+            layouts = projectStore.saveCopies(layouts);
+            project = layouts.variants.find(item=>item.id===layouts.activeId).project;
+            selectedId = highlightedType = null;
+            cancelProjectImport();
+            cancelVariantDeletion();
+            history.reset(project);
+            syncProjectFields();
+            render();
+            setSaveStatus('saved','Копии сохранены. Откройте «Варианты планировки» для выбора.');
+        } catch (error) {
+            setSaveStatus('conflict','Копия не сохранена. ' + error.message);
+        }
+    });
+});
 function confirmStorageReplacement() {
     cancelDrag();
     storageBlocked = false;

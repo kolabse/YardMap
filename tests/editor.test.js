@@ -1122,3 +1122,45 @@ test('renaming a plan invalidates its print preview immediately', () => {
     app.get('project-name').listeners.input({target:{value:'Сад'}});
     assert.equal(app.get('export-preview').hidden,true);
 });
+
+test('two tabs keep both edits through an explicit conflict copy', () => {
+    const storage=memoryStorage(), a=editor({storage}), b=editor({storage,bootOnly:true});
+    a.add();
+    b.get('plot-width').value='42';
+    b.run('createPlot()');
+    assert.equal(b.get('autosave-status').dataset.state,'conflict');
+    assert.equal(savedProject(storage.getItem('yardmap.project.v1')).objects.length,1);
+    const original=storage.getItem('yardmap.project.v1');
+    storage.failWrites=true;
+    b.get('save-conflict-copy').listeners.click();
+    assert.equal(storage.getItem('yardmap.project.v1'),original);
+    assert.equal(b.state().plot.width,42);
+    assert.equal(b.get('conflict-panel').hidden,false);
+    storage.failWrites=false;
+    b.get('save-conflict-copy').listeners.click();
+    assert.equal(b.get('conflict-panel').hidden,true);
+    const restored=editor({storage,bootOnly:true});
+    assert.equal(restored.state().plot.width,42);
+    restored.run("switchVariant('variant-1')");
+    assert.equal(restored.state().objects.length,1);
+    assert.equal(restored.state().plot.width,20);
+});
+
+test('drag coalesces frames, commits last position and cancels pending work', () => {
+    const app=editor();app.add();
+    app.run(`
+        const frames=new Map();let seq=0;
+        window.requestAnimationFrame=fn=>{frames.set(++seq,fn);return seq};
+        window.cancelAnimationFrame=id=>frames.delete(id);
+        const begin=()=>startDrag({button:0,currentTarget:renderer.elements.get(selectedId),clientX:0,clientY:0,preventDefault(){}});
+        const move=x=>drag({clientX:view.left+x*view.scale,clientY:view.top+view.scale});
+        begin();move(1);move(2);move(3);
+    `);
+    assert.equal(app.run('frames.size'),1);
+    app.run('stopDrag()');
+    assert.equal(app.run('frames.size'),0);
+    assert.ok(Math.abs(app.state().objects[0].x-3)<1e-8);
+    app.run('begin();move(8);cancelDrag()');
+    assert.equal(app.run('frames.size'),0);
+    assert.ok(Math.abs(app.state().objects[0].x-3)<1e-8);
+});

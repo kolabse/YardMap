@@ -11,6 +11,10 @@
     <div class="editor-surface">
     <div class="main-container">
         <div class="center-column" id="planner">
+            <div class="confirmation-panel" id="conflict-panel" hidden>
+                <button id="save-conflict-copy" hidden>Сохранить правки отдельными копиями</button>
+                <button id="download-conflict" class="secondary-button">Скачать активный вариант в JSON</button>
+            </div>
             <section class="view-controls" aria-label="Управление видом">
                 <div class="view-buttons">
                     <button id="zoom-in" aria-label="Увеличить вид">+</button>
@@ -21,6 +25,11 @@
             </section>
             <div class="plot-container" role="region" aria-label="План участка">
                 <div id="plot"></div>
+                <div id="plot-start" hidden>
+                    <strong>Создайте план участка</strong>
+                    <button id="open-size" aria-controls="plot-settings">Задать размеры</button>
+                    <button id="open-json" class="secondary-button" aria-controls="file-panel">Открыть JSON</button>
+                </div>
                 <section id="history-controls" class="history-controls" aria-label="История изменений">
                     <button id="undo-action" type="button" aria-label="Отменить" title="Отменить (Ctrl/Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled><span aria-hidden="true">↶</span></button>
                     <button id="redo-action" type="button" aria-label="Повторить" title="Повторить (Ctrl/Cmd+Shift+Z или Ctrl+Y)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" disabled><span aria-hidden="true">↷</span></button>
@@ -33,6 +42,7 @@
                     </div>
                 </section>
             </div>
+            <button id="open-catalog" aria-controls="catalog-panel" hidden>＋ Добавить объект</button>
             <p id="view-status" role="status"></p>
             <p id="interaction-status" role="status" aria-live="polite"></p>
             <details class="input-section" open><summary>Площади и покрытие участка</summary>
@@ -92,7 +102,7 @@
                     <button id="cancel-import" class="secondary-button">Отмена</button>
                 </div>
             </details>
-            <p id="autosave-status" role="status" aria-live="polite"></p>
+            <div id="save-indicator"><p id="autosave-status" role="status" aria-live="polite"></p></div>
 
             <details class="input-section" id="plot-settings" open>
                 <summary>Участок и границы</summary>
