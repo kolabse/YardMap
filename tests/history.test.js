@@ -21,3 +21,13 @@ test('history bounds undo memory, keeps no-op redo and resets both directions', 
     assert.equal(history.redo(),null);
     assert.throws(()=>createHistory(0));
 });
+
+test('history retains background data across replacement, deletion and branching', () => {
+    const h=createHistory(), p={background:{dataUrl:'A',x:0}};
+    h.reset(p);p.background.x=2;h.record(p);
+    p.background.dataUrl='B';h.record(p);delete p.background;h.record(p);
+    assert.deepEqual(h.undo().background,{dataUrl:'B',x:2});
+    const old=h.undo();assert.deepEqual(old.background,{dataUrl:'A',x:2});
+    old.background.x=5;h.record(old);assert.equal(h.redo(),null);
+    assert.equal(h.undo().background.x,2);assert.equal(h.undo().background.x,0);
+});

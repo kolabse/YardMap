@@ -170,11 +170,20 @@
             }
         }
         renderBackground(project,view) {
-            this.plot.replaceChildren();
-            const background=project.background;if(!background?.visible||!background.dataUrl)return;
-            const image=document.createElement('img');image.className='plot-background';image.alt='';image.src=background.dataUrl;
+            const background = project.background;
+            if (!background?.visible || !background.dataUrl) {
+                this.plot.replaceChildren();
+                return;
+            }
+            let image = this.plot.children[0];
+            if (!image) {
+                image = document.createElement('img');
+                image.className = 'plot-background';
+                image.alt = '';
+                this.plot.appendChild(image);
+            }
+            if (image.src !== background.dataUrl) image.src = background.dataUrl;
             Object.assign(image.style,{left:background.x*view.scale+'px',top:background.y*view.scale+'px',width:background.pixelWidth*background.metresPerPixel*view.scale+'px',height:background.pixelHeight*background.metresPerPixel*view.scale+'px',opacity:String(background.opacity)});
-            this.plot.appendChild(image);
         }
         renderConstraints(project,view) {
             document.querySelectorAll('.restriction-line').forEach(el=>el.remove());

@@ -21,7 +21,7 @@
     }
     function serializeLayouts(layouts) { return JSON.stringify(normalizeLayouts(layouts)); }
     function parseLayouts(text) { return normalizeLayouts(JSON.parse(text.replace(/^\uFEFF/,''))); }
-    const api = { cloneProject, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants };
+    const api = { normalizeLayouts, cloneProject, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else Object.assign(globalThis.YardMap ||= {},api);
 })();

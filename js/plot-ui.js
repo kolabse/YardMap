@@ -45,7 +45,7 @@ function applyPlotContour() {
         cancelDrag();stopPan();YardMap.setPolygon(project,plotDraftVertices,plotDraftCounter);
         renderer.focusedCheck=null;
         syncProjectFields();
-        render();saveCommittedProject();
+        render();saveCommittedProject();returnToPlan();
     } catch(error) {document.getElementById('plot-contour-error').textContent=error.message;}
 }
 document.getElementById('apply-plot-contour').addEventListener('click',applyPlotContour);
