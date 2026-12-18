@@ -35,6 +35,9 @@
                     <button id="open-size" aria-controls="plot-settings">Задать размеры</button>
                     <button id="open-json" class="secondary-button" aria-controls="file-panel">Открыть JSON</button>
                 </div>
+                <button id="open-properties" hidden aria-haspopup="dialog" aria-controls="quick-properties">
+                    <span id="selected-name"></span><strong>Свойства</strong>
+                </button>
                 <section id="history-controls" class="history-controls" aria-label="История изменений">
                     <button id="undo-action" type="button" aria-label="Отменить" title="Отменить (Ctrl/Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled><span aria-hidden="true">↶</span></button>
                     <button id="redo-action" type="button" aria-label="Повторить" title="Повторить (Ctrl/Cmd+Shift+Z или Ctrl+Y)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" disabled><span aria-hidden="true">↷</span></button>
@@ -47,6 +50,13 @@
                     </div>
                 </section>
             </div>
+            <dialog id="quick-properties" aria-labelledby="quick-title">
+                <header><h2 id="quick-title">Свойства объекта</h2>
+                    <button id="cancel-properties" aria-label="Закрыть без применения">×</button>
+                </header>
+                <div id="quick-fields"></div>
+                <footer><button id="save-properties">Применить и показать на плане</button></footer>
+            </dialog>
             <p id="measurement-summary"></p>
             <p id="view-status" role="status"></p>
             <p id="interaction-status" role="status" aria-live="polite"></p>
@@ -222,6 +232,8 @@
                 <label for="object-select">Объект</label>
                 <select id="object-select"></select>
                 <div id="object-properties" hidden>
+                    <div id="property-slot">
+                    <div id="basic-properties">
                     <label for="object-name">Название</label><input id="object-name" maxlength="200" aria-describedby="object-properties-error">
                     <p id="object-anchor-note"></p><label id="object-width-label" for="object-width">Ширина (м)</label><input id="object-width" type="number" step="any" min="0" aria-describedby="object-properties-error">
                     <label id="object-length-label" for="object-length">Длина (м)</label><input id="object-length" type="number" step="any" min="0" aria-describedby="object-properties-error">
@@ -229,6 +241,8 @@
                     <label for="object-x">X от запада (м)</label><input id="object-x" type="number" step="any" aria-describedby="object-properties-error">
                     <label for="object-y">Y от севера (м)</label><input id="object-y" type="number" step="any" aria-describedby="object-properties-error">
                     <label for="object-rotation">Поворот</label><select id="object-rotation"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
+                    </div>
+                    </div>
 <details class="assessment-properties"><summary>Назначение и условия размещения</summary><label for="object-ownership">Участок объекта</label><select id="object-ownership"><option value="unknown">Неизвестно</option><option value="own">Мой участок</option><option value="neighbor">Соседний участок</option></select>
 <label for="object-purpose">Назначение для проверки</label><select id="object-purpose"><option value="unknown">Неизвестно</option><option value="house">Садовый / жилой дом</option><option value="outbuilding">Хозяйственная постройка</option><option value="poultry">Птица / кролики</option><option value="outdoor_toilet">Надворный туалет</option><option value="biotoilet">Биотуалет</option><option value="bath">Баня / сауна</option><option value="shower">Душ</option><option value="well">Колодец</option><option value="garage">Гараж</option><option value="carport">Навес для автомобиля</option><option value="open_parking">Открытая стоянка</option><option value="veranda">Веранда</option><option value="tree">Дерево / кустарник</option><option value="septic">Система стоков</option><option value="compost">Компост</option><option value="zone">Зона / дорожка</option><option value="infrastructure">Линия / ворота</option></select>
 <label id="object-tree-class-label" for="object-tree-class">Категория взрослого растения (не текущая высота саженца)</label><select id="object-tree-class"><option value="unknown">Неизвестно</option><option value="high">Высокорослое (более 20 м)</option><option value="medium">Среднерослое (10–20 м)</option><option value="low">Низкорослое / кустарник (до 10 м)</option></select>
@@ -245,7 +259,7 @@
 <label for="window-y">Окно: Y на исходном контуре стены (м)</label><input id="window-y" type="number" step="any">
 <p>Координаты окна от северо-западного угла объекта до поворота. Точка должна лежать на стене.</p><button id="add-window" type="button">Добавить окно</button></details>
                     <p id="object-offsets"></p>
-                    <p id="object-properties-error" class="field-error" role="alert"></p>
+                    <div id="property-error-slot"><p id="object-properties-error" class="field-error" role="alert"></p></div>
                     <button id="apply-object-properties">Применить свойства</button>
                     <button id="apply-and-show" type="button" class="secondary-button" hidden>Применить и показать на плане</button>
                     <button id="rotate-object">Повернуть на 90°</button>

@@ -30,6 +30,45 @@ function openPanel(panelId, fieldId) {
 document.getElementById('open-size').addEventListener('click',()=>openPanel('plot-settings','plot-width'));
 document.getElementById('open-json').addEventListener('click',()=>openPanel('file-panel','import-project'));
 const catalog = document.getElementById('catalog-panel');
+const quick = document.getElementById('quick-properties');
+const propertiesButton = document.getElementById('open-properties');
+const basicFields = ['name','width','length','x','y','rotation','status'];
+let propertyDraft = null;
+propertiesButton.addEventListener('pointerdown', event => event.stopPropagation());
+propertiesButton.addEventListener('click', () => {
+    if (!selectedObject() || pendingPlacement) return;
+    propertyDraft = {
+        id: selectedId, dirty: objectPanelDirty,
+        values: basicFields.map(key => document.getElementById('object-' + key).value),
+        error: document.getElementById('object-properties-error').textContent
+    };
+    document.getElementById('quick-fields').append(document.getElementById('basic-properties'),
+        document.getElementById('object-properties-error'));
+    updatePositionInputs();
+    quick.showModal();
+    document.getElementById('object-name').focus?.();
+});
+function closeProperties(discard) {
+    if (!propertyDraft) return;
+    const snapshot = propertyDraft;
+    propertyDraft = null;
+    quick.close();
+    document.getElementById('property-slot').appendChild(document.getElementById('basic-properties'));
+    document.getElementById('property-error-slot').appendChild(document.getElementById('object-properties-error'));
+    if (discard && snapshot.id === selectedId) {
+        basicFields.forEach((key,i) => { document.getElementById('object-' + key).value = snapshot.values[i]; });
+        objectPanelDirty = snapshot.dirty;
+        document.getElementById('object-properties-error').textContent = snapshot.error;
+        updatePositionInputs();
+    }
+    propertiesButton.focus?.({preventScroll:true});
+}
+document.getElementById('cancel-properties').addEventListener('click', () => closeProperties(true));
+quick.addEventListener('cancel', event => { event.preventDefault(); closeProperties(true); });
+document.getElementById('save-properties').addEventListener('click', () => {
+    if (document.getElementById('object-status').value === 'placed') applyAndShow();
+    else if (applyObjectProperties()) closeProperties(false);
+});
 let pendingPlacement = null;
 document.getElementById('open-catalog').addEventListener('click', () => {
     cancelPlacement();
@@ -152,6 +191,10 @@ render();
 
 function render() {
     if (pendingPlacement) cancelPlacement();
+    if (propertyDraft && propertyDraft.id !== selectedId) closeProperties(false);
+    const selection = selectedObject();
+    propertiesButton.hidden = !selection;
+    document.getElementById('selected-name').textContent = selection?.name || '';
     if (!project.plot && catalog.open) catalog.close();
     if(typeof assessmentProjectIdentity!=='undefined'&&assessmentProjectIdentity!==project)renderer.focusedCheck=null;
     document.getElementById('plot-start').hidden = !!project.plot;
@@ -751,6 +794,7 @@ function restoreHistory(direction) {
 function undoAction() { restoreHistory('undo'); }
 function redoAction() { restoreHistory('redo'); }
 function handleHistoryKeyDown(event) {
+    if (quick.open || catalog.open) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
     const target = event.target;
     if (['INPUT','SELECT','TEXTAREA'].includes(target?.tagName) || target?.isContentEditable) return;
@@ -802,6 +846,7 @@ function renderObjectProperties() {
 function updatePositionInputs() {
     const object=selectedObject();if(!object)return;
     const waiting=document.getElementById('object-status').value==='waiting';
+    document.getElementById('save-properties').textContent = waiting ? 'Применить' : 'Применить и показать на плане';
     document.getElementById('apply-and-show').hidden=waiting;
     for(const field of ['x','y']) {
         const input=document.getElementById(`object-${field}`); input.disabled=waiting || object.locked;
@@ -821,6 +866,7 @@ function editSelectedObject(action) {
 }
 function applyAndShow() {
     if (document.getElementById('object-status').value !== 'placed' || !applyObjectProperties()) return;
+    closeProperties(false);
     if (committedSaveStatus.state === 'conflict') return;
     stopPan();
     renderer.focusedCheck = null;
@@ -839,12 +885,28 @@ function applyAndShow() {
 }
 
 function applyObjectProperties() {
+    const value=field=>document.getElementById(`object-${field}`).value;
+    const kind = selectedObject()?.geometry?.kind;
+    const invalid = (key,message) => {
+        document.getElementById('object-properties-error').textContent = message;
+        document.getElementById('object-' + key).focus?.();
+        return false;
+    };
+    if (!value('name').trim()) return invalid('name','Укажите название объекта.');
+    for (const key of kind === 'circle' ? ['width'] : ['width','length']) {
+        if (!value(key).trim() || !Number.isFinite(Number(value(key)))) return invalid(key,'Укажите размеры / смещения объекта.');
+        if (kind !== 'line' && Number(value(key)) <= 0) return invalid(key,'Размеры должны быть положительными.');
+    }
+    if (kind === 'line' && !Number(value('width')) && !Number(value('length')))
+        return invalid('width','Укажите ненулевое смещение хотя бы по одной оси.');
+    if (value('status') === 'placed') {
+        for (const axis of ['x','y']) {
+            if (!value(axis).trim() || !Number.isFinite(Number(value(axis)))) return invalid(axis,'Укажите координаты X и Y.');
+        }
+    }
     return editSelectedObject(object=>{
-        const value=field=>document.getElementById(`object-${field}`).value;
         const status=value('status');
-        if(status==='placed' && (!value('x').trim() || !value('y').trim())) throw new Error('Укажите координаты X и Y.');
         const line=object.geometry?.kind==='line';
-        if(['width','length'].some(k=>!value(k).trim()&&(!line&&k==='length'&&object.geometry?.kind==='circle'?false:true)))throw new Error('Укажите размеры / смещения объекта.');
         YardMap.updateObject(project,object.id,{name:value('name'),width:line?Math.max(.1,Math.abs(Number(value('width')))):Number(value('width')),length:line?Math.max(.1,Math.abs(Number(value('length')))):Number(value('length')),
             ...(line?{geometry:{kind:'line',dx:Number(value('width')),dy:Number(value('length'))}}:{}),
             rotation:Number(value('rotation')),status,x:status==='waiting'?null:Number(value('x')),y:status==='waiting'?null:Number(value('y')),
@@ -866,6 +928,7 @@ function confirmObjectDeletion() {
     editSelectedObject(object=>{YardMap.deleteObject(project,object.id);selectedId=null;});
 }
 function handleObjectKeyDown(event) {
+    if (quick.open || catalog.open) return;
     const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if(!directions[event.key] || activeDrag || viewState.panMode || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)return;
     const target=event.target;

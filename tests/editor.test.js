@@ -175,6 +175,50 @@ test('YM-017 exact coordinates bypass snapping and invalid input creates nothing
     assert.equal(app.state().objects[1].status,'waiting');
 });
 
+test('YM-018 quick properties edit only the selected house, preserve view on cancel and focus errors', () => {
+    const storage=memoryStorage(), app=editor({storage});
+    const get=app.get, dialog=get('quick-properties');
+    dialog.showModal=()=>{dialog.open=true;};
+    dialog.close=()=>{dialog.open=false;};
+    let focus='';
+    for (const id of ['object-name','object-x','object-length','open-properties']) get(id).focus=()=>{focus=id;};
+    const click=id=>get(id).listeners.click();
+    assert.equal(get('open-properties').hidden,true);
+    app.add();app.run('YardMap.placeObject(project,selectedId,2,3);render()');app.add();
+    app.run('YardMap.placeObject(project,selectedId,11,14);render();changeZoom(1.25);panView(15,10)');
+    const before=app.run('JSON.stringify(viewState)'), writes=storage.writes;
+    assert.equal(get('open-properties').hidden,false);
+    assert.equal(get('selected-name').textContent,'Дом');
+    click('open-properties');
+    assert.equal(dialog.open,true);
+    assert.equal(get('object-x').value,'11');
+    get('object-x').value='8';
+    click('cancel-properties');
+    assert.equal(dialog.open,false);
+    assert.equal(get('object-x').value,'11');
+    assert.equal(app.run('JSON.stringify(viewState)'),before);
+    assert.equal(storage.writes,writes);
+    click('open-properties');
+    get('object-x').value='';
+    click('save-properties');
+    assert.equal(focus,'object-x');
+    assert.equal(dialog.open,true);
+    get('object-x').value='12';
+    get('object-length').value='0';
+    click('save-properties');
+    assert.equal(focus,'object-length');
+    get('object-length').value='6';
+    get('object-name').value='Гостевой дом';
+    click('save-properties');
+    assert.equal(dialog.open,false);
+    assert.equal(storage.writes,writes+1);
+    assert.equal(get('selected-name').textContent,'Гостевой дом');
+    assert.deepEqual(Array.from(app.state().objects,o=>o.x),[2,12]);
+    app.run('selectObject(project.objects[0].id)');
+    click('open-properties');
+    assert.equal(get('object-x').value,'2');
+});
+
 function memoryStorage(initial = null) {
     const data = new Map(initial === null ? [] : [['yardmap.project.v1',initial]]);
     return { data, writes: 0, failWrites: false,

@@ -9,7 +9,7 @@
     function fitMeasurements(container) {
         const bounds = container.getBoundingClientRect();
         const occupied = [...container.children]
-            .filter(el => el.id === 'history-controls' || el.classList.contains('building'))
+            .filter(el => el.id === 'history-controls' || (el.id === 'open-properties' && !el.hidden) || el.classList.contains('building'))
             .map(el => el.getBoundingClientRect());
         const changes = [];
         for (const label of document.querySelectorAll('.distance-label')) {
