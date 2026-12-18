@@ -498,9 +498,10 @@ function confirmProjectImport() {
     if (project.plot) returnToPlan();
     document.getElementById('project-file-status').textContent = `Открыт проект «${project.name}».`;
 }
-function syncProjectFields() {
+function syncProjectFields({keepView = false} = {}) {
     document.getElementById('plot-settings').open=!project.plot;
-    stopPan();viewState.zoom=1;viewState.panX=0;viewState.panY=0;
+    stopPan();
+    if (!keepView) resetViewTransform();
     objectPanelId = null; objectPanelDirty = false; cancelObjectDeletion();
     document.getElementById('project-name').value = project.name;
     document.getElementById('new-project-confirmation').hidden = true;
@@ -726,8 +727,12 @@ function panView(dx,dy) {
     if(!view || ![dx,dy].every(Number.isFinite))return;
     cancelDrag();stopPan();viewState.panX+=dx;viewState.panY+=dy;renderViewport();
 }
+function resetViewTransform() {
+    viewState.zoom = 1;
+    viewState.panX = viewState.panY = 0;
+}
 function fitView() {
-    cancelDrag();stopPan();viewState.zoom=1;viewState.panX=0;viewState.panY=0;renderViewport();
+    cancelDrag();stopPan();resetViewTransform();renderViewport();
 }
 function applyViewSettings() {
     try {
@@ -781,15 +786,25 @@ function renderHistory() {
     document.getElementById('redo-action').disabled = counts.redo === 0;
     document.getElementById('history-status').textContent = `Действий для отмены: ${counts.undo}; для повтора: ${counts.redo}. История текущего варианта: до 100 действий, до смены варианта или перезагрузки.`;
 }
+// Border settings affect checks, but only the outline affects the camera.
+function samePlotOutline(a, b) {
+    if (!a || !b || a.width !== b.width || a.length !== b.length) return false;
+    if (a.kind !== 'polygon' || b.kind !== 'polygon') {
+        return a.kind !== 'polygon' && b.kind !== 'polygon';
+    }
+    return a.vertices.length === b.vertices.length && a.vertices.every(({x, y}, i) =>
+        x === b.vertices[i].x && y === b.vertices[i].y);
+}
 function restoreHistory(direction) {
     cancelDrag();
     const restored = history[direction]();
     if (!restored) return;
     cancelProjectImport(); cancelVariantDeletion(); cancelObjectDeletion();
+    const keepView = samePlotOutline(project.plot, restored.plot);
     project = restored;
     layouts.variants.find(item=>item.id===layouts.activeId).project = project;
     if (!project.objects.some(object=>object.id===selectedId)) selectedId = null;
-    syncProjectFields(); render(); saveCommittedProject(false);
+    syncProjectFields({keepView}); render(); saveCommittedProject(false);
 }
 function undoAction() { restoreHistory('undo'); }
 function redoAction() { restoreHistory('redo'); }

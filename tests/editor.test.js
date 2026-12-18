@@ -388,6 +388,48 @@ test('pointer tap preserves waiting state and completed release ignores subseque
     assert.equal(JSON.stringify(app.state()),before);assert.equal(app.run('history.counts().undo'),count+1);
 });
 
+test('YM-019 undo and redo keep the current grid while restoring positions and coverage', () => {
+    const app=editor();
+    app.add(); app.place(3,4);
+    app.run('changeZoom(1.25);panView(32,-18)');
+    const grid=()=>app.run('JSON.stringify(view)');
+    const initial=grid();
+    app.place(18,4);
+    const check=(x,area,expected)=>{
+        assert.ok(Math.abs(app.state().objects[0].x-x)<1e-8);
+        assert.equal(app.run('renderer.areas.covered'),area);
+        assert.equal(grid(),expected);
+    };
+    check(18,12,initial);
+    app.run('undoAction()');
+    check(3,30,initial);
+    app.run('panView(-20,25);changeZoom(1.25)');
+    const afterPan=grid();
+    app.run('redoAction()');
+    check(18,12,afterPan);
+    app.get('fit-view').listeners.click();
+    assert.equal(app.run('viewState.zoom===1 && viewState.panX===0 && viewState.panY===0'),true);
+});
+
+test('YM-019 history fits a restored plot or changed outline, preserving the view for polygon edits inside it', () => {
+    const app=editor();
+    const reset=()=>assert.equal(app.run('viewState.zoom===1 && viewState.panX===0 && viewState.panY===0'),true);
+    const zoom='changeZoom(2);panView(23,16);';
+    app.run(zoom+'undoAction()');
+    assert.equal(app.state().plot,null);
+    app.run('redoAction()');
+    reset();
+    app.run('plotDraftRows[2].fields.x.value="12";applyPlotContour()');
+    app.run('plotDraftRows[2].fields.x.value="14";applyPlotContour()');
+    app.run(zoom+'undoAction()');
+    assert.equal(app.state().plot.vertices[2].x,12);
+    reset();
+    app.run(zoom);
+    app.add();
+    app.run('undoAction()');
+    assert.equal(app.run('viewState.zoom'),2);
+});
+
 test('view controls zoom and pan without changing geometry, history or storage', () => {
     const storage=memoryStorage(),app=editor({storage});app.add();app.place(4,5);
     assert.equal(app.run('typeof changeZoom'),'function','zoom is available');
