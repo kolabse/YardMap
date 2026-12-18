@@ -1006,11 +1006,42 @@ test('pair measurement connects closest rectangle points for a diagonal gap', ()
     assert.ok(Math.abs(parseFloat(line.style.top) - app.run('view.top + 10 * view.scale')) < 1e-9);
 });
 
-test('unknown properties show geometric measurements without normative thresholds', () => {
+test('YM-016 compact offsets and a single readable summary even at the boundary', () => {
     const app = editor(); app.add(); app.place(3, 4);
-    const labels = app.run('document.querySelectorAll(".distance-label").map(el => el.textContent).join("|")');
-    assert.match(labels, /геометрическое измерение/);
-    assert.doesNotMatch(labels, /мин\./);
+    const labels = () => app.run('document.querySelectorAll(".distance-label").map(el => el.textContent).join("|")');
+    assert.equal(labels(), '3 м|12 м|4 м|25 м');
+    const summary = app.get('measurement-summary');
+    assert.match(summary.textContent, /Запад 3 м · Восток 12 м · Север 4 м · Юг 25 м/);
+    assert.doesNotMatch(summary.textContent, /минимум/);
+    app.place(0, 0.00001);
+    assert.equal(labels(), '0 м|15 м|0.00001 м|28.99999 м');
+    assert.match(summary.textContent, /Запад 0 м .*Север 0.00001 м/);
+    app.run('selectedId = null; render()');
+    assert.equal(summary.textContent, '');
+});
+
+test('YM-016 shifts a short offset clear of the house and hides an obstructed label', () => {
+    const app = editor(); app.add(); app.place(3, 4);
+    app.run(`
+        const building = document.querySelectorAll('.building')[0];
+        const create = document.createElement;
+        document.createElement = tag => {
+            const el = create(tag);
+            const rect = el.getBoundingClientRect.bind(el);
+            el.getBoundingClientRect = () => {
+                if (!el.classList.contains('distance-label')) return rect();
+                const x = el.offsetLeft, y = el.offsetTop;
+                return {left:x-16,right:x+16,top:y-9,bottom:y+9};
+            };
+            return el;
+        };
+        render();
+    `);
+    const west = () => app.run('document.querySelectorAll(".distance-label")[0]');
+    assert.ok(!west().hidden);
+    assert.ok(west().getBoundingClientRect().right <= app.run('building.offsetLeft') - 4);
+    app.place(0, 4);
+    assert.equal(west().hidden, true);
 });
 
 test('near-threshold labels do not round an insufficient offset up to its threshold', () => {
