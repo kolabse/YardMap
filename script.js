@@ -180,6 +180,15 @@ for (const side of ['north', 'east', 'south', 'west']) {
         if (project.plot) saveCommittedProject();
     });
 }
+let lastViewport = {width:window.innerWidth, height:window.innerHeight};
+let rotatedDialog = null;
+for (const dialog of [quick, catalog]) {
+    dialog.addEventListener('close', () => {
+        if (rotatedDialog !== dialog) return;
+        rotatedDialog = null;
+        if (view && committedSaveStatus.state !== 'conflict') revealPlanControls();
+    });
+}
 window.addEventListener('resize',resizeView);
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeView).observe(plotContainer);
 window.addEventListener('blur',()=>cancelPointerGesture());
@@ -705,7 +714,31 @@ function renderViewport() {
     view = renderer.renderViewport(project, selectedId, highlightedType, viewState);
     renderViewControls();
 }
-function resizeView() { cancelDrag();stopPan();renderViewport(); }
+function revealPlanControls() {
+    const toolbar = document.getElementById(pendingPlacement ? 'cancel-placement' : 'fit-view');
+    toolbar.scrollIntoView?.({block:'start'});
+}
+function resizeView() {
+    const {width, height} = lastViewport;
+    lastViewport = {width:window.innerWidth, height:window.innerHeight};
+    // A soft keyboard can change height alone. Keep the form and focus intact.
+    const rotated = width && height && width !== window.innerWidth &&
+        (width > height) !== (window.innerWidth > window.innerHeight);
+    cancelDrag();
+    stopPan();
+    renderViewport();
+    if (!rotated || !view || committedSaveStatus.state === 'conflict') return;
+    const active = document.activeElement;
+    if (catalog.open || quick.open) {
+        rotatedDialog = quick.open ? quick : catalog;
+        active?.scrollIntoView?.({block:'center'});
+        return;
+    }
+    if (active?.matches?.('input, select, textarea, [contenteditable]')) return;
+    const bounds = plotContainer.getBoundingClientRect();
+    if ((bounds.top < 0 && bounds.bottom <= 0) || bounds.top >= window.innerHeight) return;
+    revealPlanControls();
+}
 function renderViewControls() {
     document.getElementById('zoom-in').disabled=!view || viewState.zoom>=YardMap.maxZoom;
     document.getElementById('zoom-out').disabled=!view || viewState.zoom<=YardMap.minZoom;

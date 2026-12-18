@@ -388,6 +388,37 @@ test('pointer tap preserves waiting state and completed release ignores subseque
     assert.equal(JSON.stringify(app.state()),before);assert.equal(app.run('history.counts().undo'),count+1);
 });
 
+test('YM-020 rotation keeps the active plan in view without scrolling away from an editor', () => {
+    const app=editor();
+    const moves=[];
+    app.get('fit-view').scrollIntoView=options=>moves.push(options.block);
+    app.run('window.innerWidth=390;window.innerHeight=844;resizeView()');
+    app.run('window.innerWidth=844;window.innerHeight=390;resizeView();resizeView()');
+    assert.deepEqual(moves,['start']);
+    app.run('window.innerWidth=390;window.innerHeight=844;resizeView()');
+    assert.deepEqual(moves,['start','start']);
+    app.add();app.place(3,4);
+    app.get('object-x').value='5.125';
+    app.get('object-x').listeners.input();
+    app.run('quick.open=true;document.activeElement=document.getElementById("object-x");window.innerWidth=844;window.innerHeight=390;resizeView()');
+    assert.equal(app.get('object-x').value,'5.125');
+    assert.equal(app.run('document.activeElement===document.getElementById("object-x")'),true);
+    assert.equal(moves.length,2);
+    app.run('quick.open=false;document.activeElement=null;plotContainer.getBoundingClientRect=()=>({top:-900,bottom:-200});window.innerWidth=390;window.innerHeight=844;resizeView()');
+    assert.equal(moves.length,2);
+});
+
+test('YM-020 rotating an open dialog reveals the focused input and restores plan on close', () => {
+    const app=editor();
+    const moves=[];
+    app.get('fit-view').scrollIntoView=()=>moves.push('plan');
+    app.get('object-x').scrollIntoView=options=>moves.push(options.block);
+    app.run('window.innerWidth=390;window.innerHeight=844;resizeView();quick.open=true;document.activeElement=document.getElementById("object-x");window.innerWidth=844;window.innerHeight=390;resizeView()');
+    assert.deepEqual(moves,['center']);
+    app.run('quick.open=false;quick.listeners.close()');
+    assert.deepEqual(moves,['center','plan']);
+});
+
 test('YM-019 undo and redo keep the current grid while restoring positions and coverage', () => {
     const app=editor();
     app.add(); app.place(3,4);
