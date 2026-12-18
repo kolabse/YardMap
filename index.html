@@ -19,8 +19,13 @@
                 <div class="view-buttons">
                     <button id="zoom-in" aria-label="Увеличить вид">+</button>
                     <button id="zoom-out" aria-label="Уменьшить вид">−</button>
-                    <button id="fit-view">Показать весь участок</button>
-                    <button id="pan-mode" aria-pressed="false">Перемещать вид</button>
+                    <button id="fit-view" title="Показать весь участок">Весь участок</button>
+                    <button id="pan-mode" aria-pressed="false" title="Перемещать вид">Сдвиг</button>
+                    <button id="open-catalog" aria-controls="catalog-panel" aria-haspopup="dialog" hidden>＋ Добавить</button>
+                </div>
+                <div id="placement-bar" hidden>
+                    <span id="placement-hint" role="status"></span>
+                    <button id="cancel-placement" class="secondary-button">Отмена</button>
                 </div>
             </section>
             <div class="plot-container" role="region" aria-label="План участка">
@@ -42,7 +47,6 @@
                     </div>
                 </section>
             </div>
-            <button id="open-catalog" aria-controls="catalog-panel" hidden>＋ Добавить объект</button>
             <p id="measurement-summary"></p>
             <p id="view-status" role="status"></p>
             <p id="interaction-status" role="status" aria-live="polite"></p>
@@ -257,8 +261,10 @@
                     </div>
                 </div>
             </details>
-            <details id="catalog-panel" class="input-section">
-                <summary>Добавление объектов</summary>
+            <dialog id="catalog-panel" aria-labelledby="catalog-title">
+                <header><h2 id="catalog-title">Добавить объект</h2>
+                    <button id="close-catalog" aria-label="Закрыть каталог">×</button>
+                </header>
                 <div id="building-section" style="display: none;">
                 <div>
                     <label for="building-type">Тип объекта:</label>
@@ -287,11 +293,23 @@
                         <input type="number" id="building-length" min="0" step="any" value="6" aria-describedby="building-length-error">
                         <p id="building-length-error" class="field-error" role="alert"></p>
 
-                        <button id="create-building">Добавить объект</button>
+                        <p id="catalog-anchor"></p>
+                        <button id="place-on-plan">Указать место на плане</button>
+                        <details id="catalog-coordinates">
+                            <summary>Ввести координаты</summary>
+                            <label for="catalog-x">X от запада (м)</label>
+                            <input id="catalog-x" type="number" step="any" aria-describedby="catalog-x-error">
+                            <p id="catalog-x-error" class="field-error" role="alert"></p>
+                            <label for="catalog-y">Y от севера (м)</label>
+                            <input id="catalog-y" type="number" step="any" aria-describedby="catalog-y-error">
+                            <p id="catalog-y-error" class="field-error" role="alert"></p>
+                            <button id="place-exact">Разместить по координатам</button>
+                        </details>
+                        <button id="create-building" class="secondary-button">Оставить в зоне ожидания</button>
                     </div>
                 </div>
                 </div>
-            </details>
+            </dialog>
         </div>
 
         <div class="right-column">

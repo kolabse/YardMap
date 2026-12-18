@@ -528,7 +528,52 @@ body { padding: 12px; }
 #pan-mode[aria-pressed="true"] { background: #143e27; box-shadow: inset 0 0 0 3px #8cd89a; }
 #pan-mode[aria-pressed="true"]::before { content: '✓ '; }
 #autosave-status[data-state="conflict"] { color: #922a13; font-weight: bold; }
-#open-catalog { margin: 8px 0 0; }
+#open-catalog { background: #145633; flex: 1.35; border-radius: 5px; }
+#placement-bar, #catalog-panel header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.view-controls:has(#placement-bar:not([hidden])) > .view-buttons:first-child { display: none; }
+#placement-bar { background: #e3f2e8; padding-left: 8px; font-size: 14px; }
+#cancel-placement { flex: 0 0 80px; }
+.plot-container.placing { cursor: crosshair; }
+.plot-container.placing .building { pointer-events: none; }
+#catalog-panel {
+    box-sizing: border-box;
+    width: min(340px, 100%);
+    max-width: 100%;
+    max-height: 92dvh;
+    margin: auto auto auto 2vw;
+    padding: 16px;
+    border: 1px solid #c6d6cb;
+    border-radius: 12px;
+    box-shadow: 0 8px 32px #143e2733;
+    overscroll-behavior: contain;
+}
+#catalog-panel::backdrop { background: #102a202b; }
+#catalog-title { font-size: 19px; margin: 0; }
+#close-catalog { width: 44px; margin: 0; font-size: 24px; color: #145633; background: transparent; }
+#catalog-panel .building-controls { background: transparent; padding: 0; }
+#catalog-panel input, #catalog-panel select { width: 100%; box-sizing: border-box; }
+#catalog-panel button, #catalog-panel input, #catalog-panel select { border-radius: 5px; }
+#catalog-anchor { color: #43584c; font-size: 14px; }
+#catalog-coordinates { margin: 4px 0; }
+#catalog-coordinates summary { color: #145633; }
+@media (max-width: 1100px) {
+    #catalog-panel {
+        margin: auto auto 0;
+        width: min(100%, 480px);
+        border-radius: 16px 16px 0 0;
+        padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+}
+@media (max-width: 450px) {
+    .view-controls > .view-buttons:first-child { gap: 4px; }
+    .view-controls button { padding: 3px; }
+    #open-catalog { flex: 0 0 84px; }
+}
 #fit-view { scroll-margin-top: 8px; }
 @media (max-width: 1100px) {
     .plot-container:has(#plot-start:not([hidden])) { height: 300px; }
