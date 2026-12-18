@@ -1,0 +1,11 @@
+[Unit]
+Description=Check YardMap main for updates
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+Unit=yardmap-deploy.service
+
+[Install]
+WantedBy=timers.target

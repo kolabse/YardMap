@@ -1,0 +1,17 @@
+[Unit]
+Description=Publish tested YardMap main to yardmap.mikefedd.ru
+After=network-online.target docker.service nginx.service
+Wants=network-online.target
+ConditionPathExists=/var/www/yardmap/current
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/yardmap-deploy
+WorkingDirectory=/
+PrivateTmp=false
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/yardmap /tmp
+NoNewPrivileges=true
+TimeoutStartSec=6min
+Nice=10
