@@ -722,12 +722,14 @@ function resizeView() {
     const {width, height} = lastViewport;
     lastViewport = {width:window.innerWidth, height:window.innerHeight};
     // A soft keyboard can change height alone. Keep the form and focus intact.
-    const rotated = width && height && width !== window.innerWidth &&
-        (width > height) !== (window.innerWidth > window.innerHeight);
+    // Same-orientation resizing can also switch the compact toolbar layout.
+    const layoutChanged = width && height && width !== window.innerWidth &&
+        ((width > height) !== (window.innerWidth > window.innerHeight) ||
+         (height <= 520) !== (window.innerHeight <= 520));
     cancelDrag();
     stopPan();
     renderViewport();
-    if (!rotated || !view || committedSaveStatus.state === 'conflict') return;
+    if (!layoutChanged || !view || committedSaveStatus.state === 'conflict') return;
     const active = document.activeElement;
     if (catalog.open || quick.open) {
         rotatedDialog = quick.open ? quick : catalog;
@@ -894,7 +896,10 @@ function renderObjectProperties() {
 function updatePositionInputs() {
     const object=selectedObject();if(!object)return;
     const waiting=document.getElementById('object-status').value==='waiting';
-    document.getElementById('save-properties').textContent = waiting ? 'Применить' : 'Применить и показать на плане';
+    // Replacing the tapped text on input blur can cancel WebKit's pending click.
+    const save = document.getElementById('save-properties');
+    const label = waiting ? 'Применить' : 'Применить и показать на плане';
+    if (save.textContent !== label) save.textContent = label;
     document.getElementById('apply-and-show').hidden=waiting;
     for(const field of ['x','y']) {
         const input=document.getElementById(`object-${field}`); input.disabled=waiting || object.locked;
