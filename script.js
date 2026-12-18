@@ -934,6 +934,75 @@ function updatePositionInputs() {
     }
     document.getElementById('object-status').disabled=object.locked;
     document.getElementById('object-rotation').disabled=object.locked;
+    if (propertyDraft) previewNudge(object, waiting);
+}
+
+const nudgeDirections = {west:['x',-1], north:['y',-1], south:['y',1], east:['x',1]};
+for (const [direction,[axis,sign]] of Object.entries(nudgeDirections)) {
+    document.getElementById('nudge-'+direction).addEventListener('click', () => {
+        const object = selectedObject();
+        if (!object || propertyDraft?.id !== object.id || object.locked ||
+            document.getElementById('object-status').value !== 'placed') return;
+        const field = document.getElementById('object-'+axis);
+        const step = Number(document.getElementById('nudge-step').value);
+        if (!field.value || !Number.isFinite(Number(field.value)) || !(step > 0)) return;
+        // Accumulate whole centimetres from the original draft, including after a free drag.
+        const previous = propertyDraft[axis];
+        const move = previous?.result === field.value ? previous : {origin:Number(field.value), cm:0};
+        move.cm += sign * Math.round(step * 100);
+        const hundredths = Math.round(move.origin * 100);
+        const next = hundredths / 100 === move.origin
+            ? (hundredths + move.cm) / 100 : move.origin + move.cm / 100;
+        move.result = field.value = String(next);
+        propertyDraft[axis] = move;
+        objectPanelDirty = true;
+        updatePositionInputs();
+    });
+}
+
+function draftPlacement(object) {
+    const value = field => document.getElementById('object-'+field).value;
+    const line = object.geometry?.kind === 'line';
+    const width = Number(value('width')), length = Number(value('length'));
+    const status = value('status');
+    return {
+        width:line ? Math.max(.1,Math.abs(width)) : width,
+        length:line ? Math.max(.1,Math.abs(length)) : length,
+        ...(line ? {geometry:{kind:'line',dx:width,dy:length}} : {}),
+        rotation:Number(value('rotation')), status,
+        x:status==='waiting' ? null : Number(value('x')),
+        y:status==='waiting' ? null : Number(value('y'))
+    };
+}
+
+function previewNudge(object, waiting) {
+    const preview = document.getElementById('nudge-preview');
+    document.getElementById('nudge-panel').hidden = waiting;
+    const missing = ['x','y'].some(axis => !document.getElementById('object-'+axis).value);
+    for (const direction of Object.keys(nudgeDirections)) {
+        document.getElementById('nudge-'+direction).disabled = waiting || object.locked || missing;
+    }
+    document.getElementById('nudge-step').disabled = object.locked;
+    preview.classList.toggle('outside',false);
+    if (waiting) { preview.textContent = ''; return; }
+    if (object.locked) { preview.textContent = 'Положение объекта закреплено.'; return; }
+    if (missing) { preview.textContent = 'Укажите обе координаты.'; return; }
+    const draft = {...object};
+    try {
+        const objects = project.objects.map(item => item.id === object.id ? draft : item);
+        YardMap.updateObject({objects},object.id,draftPlacement(object));
+    } catch (error) {
+        preview.textContent = error.message;
+        return;
+    }
+    const plot = project.plot;
+    const outside = !YardMap.isInsidePlot(plot,draft);
+    const names = {left:'Запад',right:'Восток',top:'Север',bottom:'Юг'};
+    const offsets = plot.kind === 'polygon'
+        ? YardMap.boundaryMeasurements(plot,draft).map(edge => edge.label+' '+YardMap.compactDistance(edge.actual))
+        : Object.entries(YardMap.borderDistances(plot,draft)).map(([side,d]) => names[side]+' '+YardMap.compactDistance(d));
+    preview.classList.toggle('outside',outside);
+    preview.textContent = (outside ? 'За границей участка. ' : '') + offsets.join(' · ');
 }
 function editSelectedObject(action) {
     cancelDrag();
@@ -986,11 +1055,7 @@ function applyObjectProperties() {
         }
     }
     return editSelectedObject(object=>{
-        const status=value('status');
-        const line=object.geometry?.kind==='line';
-        YardMap.updateObject(project,object.id,{name:value('name'),width:line?Math.max(.1,Math.abs(Number(value('width')))):Number(value('width')),length:line?Math.max(.1,Math.abs(Number(value('length')))):Number(value('length')),
-            ...(line?{geometry:{kind:'line',dx:Number(value('width')),dy:Number(value('length'))}}:{}),
-            rotation:Number(value('rotation')),status,x:status==='waiting'?null:Number(value('x')),y:status==='waiting'?null:Number(value('y')),
+        YardMap.updateObject(project,object.id,{name:value('name'),...draftPlacement(object),
             assessment:readObjectAssessment()});
     });
 }
