@@ -57,6 +57,22 @@
                     <button id="cancel-properties" aria-label="Закрыть без применения">×</button>
                 </header>
                 <div id="quick-fields"></div>
+                <section id="nudge-panel" aria-label="Точное перемещение">
+                    <label for="nudge-step">Шаг сдвига</label>
+                    <select id="nudge-step">
+                        <option value="0.01">1 см</option>
+                        <option value="0.1" selected>10 см</option>
+                        <option value="0.5">50 см</option>
+                        <option value="1">1 м</option>
+                    </select>
+                    <div class="nudge-buttons">
+                        <button type="button" id="nudge-west" aria-label="Сдвинуть на запад">←</button>
+                        <button type="button" id="nudge-north" aria-label="Сдвинуть на север">↑</button>
+                        <button type="button" id="nudge-south" aria-label="Сдвинуть на юг">↓</button>
+                        <button type="button" id="nudge-east" aria-label="Сдвинуть на восток">→</button>
+                    </div>
+                    <p id="nudge-preview" role="status" aria-atomic="true"></p>
+                </section>
                 <footer><button id="save-properties">Применить и показать на плане</button></footer>
             </dialog>
             <p id="measurement-summary"></p>
