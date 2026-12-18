@@ -28,13 +28,15 @@
                     <button id="cancel-placement" class="secondary-button">Отмена</button>
                 </div>
             </section>
-            <div class="plot-container" role="region" aria-label="План участка">
+            <div class="plan-workspace" role="region" aria-label="План участка">
+              <div class="plot-container">
                 <div id="plot"></div>
                 <div id="plot-start" hidden>
                     <strong>Создайте план участка</strong>
                     <button id="open-size" aria-controls="plot-settings">Задать размеры</button>
                     <button id="open-json" class="secondary-button" aria-controls="file-panel">Открыть JSON</button>
                 </div>
+              </div>
                 <button id="open-properties" hidden aria-haspopup="dialog" aria-controls="quick-properties">
                     <span id="selected-name"></span><strong>Свойства</strong>
                 </button>

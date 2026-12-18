@@ -8,8 +8,9 @@
     // order as the measurements. The summary retains every hidden value.
     function fitMeasurements(container) {
         const bounds = container.getBoundingClientRect();
-        const occupied = [...container.children]
-            .filter(el => el.id === 'history-controls' || (el.id === 'open-properties' && !el.hidden) || el.classList.contains('building'))
+        const buildings = [...container.children].filter(el => el.classList.contains('building'));
+        const occupied = [...buildings, document.getElementById('history-controls'), document.getElementById('open-properties')]
+            .filter(el => !el.hidden)
             .map(el => el.getBoundingClientRect());
         const changes = [];
         for (const label of document.querySelectorAll('.distance-label')) {
