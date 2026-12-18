@@ -1,0 +1,128 @@
+#!/usr/bin/python3
+"""Publish only the tested public files from YardMap main. Installed outside git."""
+import fcntl, os, re, shutil, subprocess as sp, tempfile
+from pathlib import Path
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
+
+ROOT = Path('/var/www/yardmap')
+RELEASES = ROOT / 'releases'
+CURRENT = ROOT / 'current'
+REMOTE = 'https://github.com/kolabse/YardMap.git'
+HOST = 'yardmap.mikefedd.ru'
+NODE = 'sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4'
+PUBLIC = {'index.html','script.js','style.css','docs/rules/placement-rules.md'}
+
+def git(*args):
+    return sp.check_output(['runuser','-u','nobody','--','env','HOME=/nonexistent',
+        'GIT_TERMINAL_PROMPT=0','git',*args], timeout=50)
+
+def head():
+    sha, ref = git('ls-remote','--exit-code',REMOTE,'refs/heads/main').decode().split()
+    if ref != 'refs/heads/main' or not re.fullmatch('[a-f0-9]{40}',sha):
+        raise ValueError('Invalid remote ref')
+    return sha
+
+class Assets(HTMLParser):
+    def handle_starttag(self,tag,attrs):
+        for key,url in attrs:
+            if key not in ('src','href') or not url: continue
+            path = urlsplit(url)
+            if path.scheme or path.netloc or not path.path: continue
+            if path.path.lstrip('/') not in self.files:
+                raise ValueError('Missing public asset: '+url)
+
+def prepare(sha, work, stage):
+    repo = work / 'repo'
+    repo.mkdir()
+    shutil.chown(repo, 'nobody','nogroup')
+    git('clone','-q','--bare','--depth=1','--single-branch','--branch','main',REMOTE,str(repo))
+    def read(*args): return git('-C',str(repo),*args)
+    if read('rev-parse','HEAD').decode().strip() != sha:
+        raise RuntimeError('Branch advanced during clone, retry next run')
+    source = work / 'source'
+    source.mkdir()
+    public = set()
+    tests = []
+    for entry in read('ls-tree','-rz','HEAD').split(b'\0'):
+        if not entry: continue
+        meta, name = entry.split(b'\t',1)
+        mode, kind, oid = meta.decode().split()
+        name = name.decode()
+        publish = name in PUBLIC or re.fullmatch(r'js/[a-zA-Z0-9_.-]+\.js',name)
+        if not publish and not re.fullmatch(r'(tests|examples)/[a-zA-Z0-9_.-]+\.(js|json|svg)',name):
+            continue
+        if mode not in ('100644','100755') or kind != 'blob':
+            raise ValueError('Expected regular file: '+name)
+        file = source / name
+        file.parent.mkdir(parents=True,exist_ok=True)
+        file.write_bytes(read('cat-file','blob',oid))
+        if publish: public.add(name)
+        if name.startswith('tests/') and name.endswith('.test.js'): tests.append(name)
+    if not PUBLIC <= public or not tests: raise ValueError('Missing files or tests')
+    parser = Assets()
+    parser.files = public
+    parser.feed((source/'index.html').read_text())
+    parser.close()
+    sp.run(['docker','run','--rm','--pull=never','--network=none','--read-only',
+        '--user=65534:65534','--cap-drop=ALL','--security-opt=no-new-privileges',
+        '--memory=384m','--cpus=1','--pids-limit=96','--log-driver=none',
+        '-v',str(source)+':/app:ro','-w','/app',NODE,'timeout','100',
+        'node','--test','--test-concurrency=1',*sorted(tests)],check=True,timeout=120)
+    for name in public:
+        dst = stage / name
+        dst.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(source/name,dst)
+    stage.chmod(0o755)
+    return public
+
+def verify(release, files):
+    for name in sorted(files):
+        path = '' if name == 'index.html' else name
+        body = sp.check_output(['curl','-fsS','--noproxy','*','--max-time','5',
+            '--resolve',HOST+':443:127.0.0.1','https://'+HOST+'/'+path])
+        if body != (release/name).read_bytes(): raise RuntimeError('Mismatch: '+name)
+
+def switch(link, target):
+    pending = link.with_suffix('.next')
+    pending.unlink(missing_ok=True)
+    pending.symlink_to(target)
+    os.replace(pending,link)
+
+def activate(link, target, check):
+    old = os.readlink(link)
+    switch(link,target)
+    try:
+        check()
+    except BaseException:
+        switch(link,old)
+        print('Rolled back to',old,flush=True)
+        raise
+
+def main():
+    os.umask(0o022)
+    with open(ROOT/'.deploy.lock','a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
+        sha = head()
+        dest = RELEASES / sha
+        if CURRENT.resolve(strict=True) == dest: return
+        print('Testing',sha,flush=True)
+        with tempfile.TemporaryDirectory(dir='/tmp') as tmp, tempfile.TemporaryDirectory(dir=RELEASES) as staging:
+            work, stage = Path(tmp), Path(staging)
+            work.chmod(0o711)
+            files = prepare(sha,work,stage)
+            if head() != sha: raise RuntimeError('Superseded release')
+            if dest.exists():
+                if any((dest/f).read_bytes() != (stage/f).read_bytes() for f in files):
+                    raise RuntimeError('Existing release differs')
+            else:
+                stage.rename(dest)
+            previous = CURRENT.resolve()
+            activate(CURRENT,dest.relative_to(ROOT),lambda: verify(dest,files))
+            print('Published',sha,'files',len(files),'previous',previous.name,flush=True)
+        releases = sorted((p for p in RELEASES.iterdir() if re.fullmatch('[0-9a-f]{40}',p.name)
+                           and p.is_dir() and not p.is_symlink()),key=lambda p:p.stat().st_mtime,reverse=True)
+        for path in releases[5:]:
+            if path not in (dest, previous): shutil.rmtree(path)
+
+if __name__ == '__main__': main()
