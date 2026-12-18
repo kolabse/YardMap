@@ -29,9 +29,32 @@ function openPanel(panelId, fieldId) {
 }
 document.getElementById('open-size').addEventListener('click',()=>openPanel('plot-settings','plot-width'));
 document.getElementById('open-json').addEventListener('click',()=>openPanel('file-panel','import-project'));
-document.getElementById('open-catalog').addEventListener('click',()=>openPanel('catalog-panel','building-type'));
+const catalog = document.getElementById('catalog-panel');
+let pendingPlacement = null;
+document.getElementById('open-catalog').addEventListener('click', () => {
+    cancelPlacement();
+    for (const id of ['catalog-x','catalog-y']) {
+        document.getElementById(id).value = '';
+        setFieldError(id, '');
+    }
+    document.getElementById('catalog-coordinates').open = false;
+    catalog.showModal();
+    document.getElementById('building-type').focus?.();
+});
+document.getElementById('close-catalog').addEventListener('click', () => catalog.close());
+document.getElementById('place-on-plan').addEventListener('click', () => createBuilding('point'));
+document.getElementById('place-exact').addEventListener('click', () => createBuilding('exact'));
+document.getElementById('cancel-placement').addEventListener('click', cancelPlacement);
+document.addEventListener('keydown', event => {
+    if (pendingPlacement && event.key === 'Escape') cancelPlacement();
+});
+plotContainer.addEventListener('click', event => {
+    if (!pendingPlacement || !view || event.target.closest?.('#history-controls')) return;
+    const point = pointerMetres(event);
+    finishBuilding(pendingPlacement, viewState.snapEnabled ? YardMap.snapPoint(point, viewState.step) : point);
+});
 document.getElementById('create-plot').addEventListener('click', createPlot);
-document.getElementById('create-building').addEventListener('click', createBuilding);
+document.getElementById('create-building').addEventListener('click', () => createBuilding());
 document.getElementById('zoom-in').addEventListener('click',()=>changeZoom(1.25));
 document.getElementById('zoom-out').addEventListener('click',()=>changeZoom(0.8));
 document.getElementById('fit-view').addEventListener('click',fitView);
@@ -128,6 +151,8 @@ history.reset(project);
 render();
 
 function render() {
+    if (pendingPlacement) cancelPlacement();
+    if (!project.plot && catalog.open) catalog.close();
     if(typeof assessmentProjectIdentity!=='undefined'&&assessmentProjectIdentity!==project)renderer.focusedCheck=null;
     document.getElementById('plot-start').hidden = !!project.plot;
     document.getElementById('open-catalog').hidden = !project.plot;
@@ -195,7 +220,28 @@ function createPlot() {
     returnToPlan();
 }
 
-function createBuilding() {
+function cancelPlacement() {
+    pendingPlacement = null;
+    document.getElementById('placement-bar').hidden = true;
+    plotContainer.classList.toggle('placing', false);
+    document.getElementById('open-catalog').focus?.({preventScroll:true});
+}
+
+function finishBuilding(draft, point) {
+    const object = draft.objects.at(-1);
+    if (point) YardMap.placeObject(draft, object.id, point.x, point.y);
+    project.objects.push(object);
+    project.nextObjectId = draft.nextObjectId;
+    if (pendingPlacement) cancelPlacement();
+    if (catalog.open) catalog.close();
+    selectedId = object.id;
+    render();
+    saveCommittedProject();
+    document.getElementById('interaction-status').textContent =
+        object.name + (point ? ' на участке.' : ' в зоне ожидания.');
+}
+
+function createBuilding(mode = 'waiting') {
     const type = document.getElementById('building-type').value;
     const validType = Object.hasOwn(YardMap.definitions, type);
     setFieldError('building-type', validType ? '' : 'Выберите тип постройки.');
@@ -203,15 +249,34 @@ function createBuilding() {
     const dimensions=kind==='line'?[Math.max(.1,Math.abs(Number(document.getElementById('building-width').value))),Math.max(.1,Math.abs(Number(document.getElementById('building-length').value)))]:
         kind==='circle'?[Number(document.getElementById('building-width').value),Number(document.getElementById('building-width').value)]:readDimensions('building');
     if (!dimensions || !validType || !project.plot) return;
-    let object;
+    const draft = {...project, objects: [...project.objects]};
     try {
         if(kind==='line'&&['width','length'].some(s=>!document.getElementById('building-'+s).value.trim()))throw new Error('Укажите оба смещения отрезка.');
-        object=YardMap.addObject(project,type,...dimensions,kind==='line'?{kind:'line',dx:Number(document.getElementById('building-width').value),dy:Number(document.getElementById('building-length').value)}:undefined);
+        YardMap.addObject(draft,type,...dimensions,kind==='line'?{kind:'line',dx:Number(document.getElementById('building-width').value),dy:Number(document.getElementById('building-length').value)}:undefined);
     }catch(error){setFieldError('building-type',error.message);return;}
-    selectedId = object.id;
-    render();
-    saveCommittedProject();
-    if (window.matchMedia?.('(max-width: 1100px)').matches) openPanel('object-panel','object-status');
+    if (mode === 'point') {
+        pendingPlacement = draft;
+        catalog.close();
+        document.getElementById('placement-hint').textContent =
+            draft.objects.at(-1).name + ' — укажите ' + placementAnchor(kind);
+        document.getElementById('placement-bar').hidden = false;
+        plotContainer.classList.toggle('placing', true);
+        document.getElementById('cancel-placement').focus?.({preventScroll:true});
+    } else if (mode === 'exact') {
+        const point = {};
+        for (const axis of ['x','y']) {
+            const field = document.getElementById('catalog-' + axis);
+            point[axis] = Number(field.value);
+            const valid = field.value.trim() && Number.isFinite(point[axis]);
+            setFieldError('catalog-' + axis, valid ? '' : 'Введите координату в метрах.');
+            if (!valid) { field.focus?.(); return; }
+        }
+        finishBuilding(draft, point);
+    } else finishBuilding(draft);
+}
+
+function placementAnchor(kind) {
+    return kind === 'circle' ? 'центр ствола' : kind === 'line' ? 'начало линии' : 'северо-западный угол';
 }
 
 function confirmNewProject() {
@@ -238,6 +303,7 @@ function confirmNewProject() {
 }
 
 function startDrag(event) {
+    if (pendingPlacement) return;
     if (event.button !== 0 || event.isPrimary===false || !view || activeDrag || activePan) return;
     if (viewState.panMode) return;
     const id = event.currentTarget.dataset.id;
@@ -265,13 +331,16 @@ function startDrag(event) {
     event.preventDefault();
 }
 
-function drag(event) {
-    if (!activeDrag || !ownsPointer(activeDrag,event) || !view) return;
+function pointerMetres(event) {
     const containerRect = plotContainer.getBoundingClientRect();
-    const point = YardMap.toMetres({
+    return YardMap.toMetres({
         x: event.clientX - containerRect.left - (plotContainer.clientLeft || 0),
         y: event.clientY - containerRect.top - (plotContainer.clientTop || 0)
     }, view);
+}
+function drag(event) {
+    if (!activeDrag || !ownsPointer(activeDrag,event) || !view) return;
+    const point = pointerMetres(event);
     const desired = { x: point.x - activeDrag.offsetX, y: point.y - activeDrag.offsetY };
     const placed = viewState.snapEnabled ? YardMap.snapPoint(desired,viewState.step) : desired;
     YardMap.placeObject(project, activeDrag.id, placed.x, placed.y);
@@ -627,6 +696,7 @@ function applyViewSettings() {
     } catch(error) { document.getElementById('view-error').textContent=error.message; }
 }
 function startPan(event) {
+    if (pendingPlacement) return;
     if(!view || !viewState.panMode || event.button!==0 || event.isPrimary===false || activePan || activeDrag)return;
     activePan={x:event.clientX,y:event.clientY,panX:viewState.panX,panY:viewState.panY,pointerId:event.pointerId ?? null};
     document.addEventListener('pointermove',movePan);document.addEventListener('pointerup',stopPan);
@@ -829,6 +899,7 @@ function configureDimensionLabels(prefix,kind) {
 function configureCatalogDimensions() {
     const type=document.getElementById('building-type').value,kind=YardMap.definitions[type]?.shape;
     configureDimensionLabels('building',kind);
+    document.getElementById('catalog-anchor').textContent = 'Точка размещения — ' + placementAnchor(kind) + '.';
     if(kind==='circle'){document.getElementById('building-width').value='4';document.getElementById('building-length').value='4';}
     if(kind==='line'){document.getElementById('building-width').value='4';document.getElementById('building-length').value='0';}
     if(kind==='rectangle'&&Number(document.getElementById('building-length').value)<=0)document.getElementById('building-length').value='3';

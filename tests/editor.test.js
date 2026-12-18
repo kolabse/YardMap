@@ -135,6 +135,46 @@ function editor(options = {}) {
     };
 }
 
+test('YM-017 catalog click placement is cancellable and commits once with grid snapping', () => {
+    const storage = memoryStorage(), app = editor({storage});
+    const click = id => app.get(id).listeners.click();
+    const dialog = app.get('catalog-panel');
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; };
+    const before = JSON.stringify(app.state()), writes = storage.writes;
+    click('open-catalog');
+    assert.equal(dialog.open, true);
+    click('place-on-plan');
+    assert.equal(dialog.open, false);
+    click('cancel-placement');
+    assert.equal(JSON.stringify(app.state()), before);
+    assert.equal(storage.writes, writes);
+    app.run('viewState.snapEnabled=true;changeZoom(1.25)');
+    click('open-catalog'); click('place-on-plan');
+    const p = app.run('YardMap.toScreen({x:4.1,y:6.8},view)');
+    const tap = () => app.get('container').listeners.click({clientX:p.x,clientY:p.y,target:app.get('plot')});
+    tap(); tap();
+    assert.equal(storage.writes, writes + 1);
+    assert.deepEqual(Array.from(app.state().objects,o=>[o.x,o.y,o.status]), [[4,7,'placed']]);
+    app.run('undoAction()');
+    assert.equal(app.state().objects.length,0);
+});
+
+test('YM-017 exact coordinates bypass snapping and invalid input creates nothing', () => {
+    const app = editor();
+    app.get('catalog-panel').close = () => {};
+    app.run('viewState.snapEnabled=true');
+    const submit = () => app.get('place-exact').listeners.click();
+    app.get('catalog-x').value='2.125';
+    submit();
+    assert.equal(app.state().objects.length,0);
+    app.get('catalog-y').value='0';
+    submit();
+    assert.deepEqual(Array.from(app.state().objects,o=>[o.x,o.y]),[[2.125,0]]);
+    app.get('create-building').listeners.click();
+    assert.equal(app.state().objects[1].status,'waiting');
+});
+
 function memoryStorage(initial = null) {
     const data = new Map(initial === null ? [] : [['yardmap.project.v1',initial]]);
     return { data, writes: 0, failWrites: false,
