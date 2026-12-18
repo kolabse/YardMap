@@ -128,7 +128,9 @@ test('Перенос и прокрутка рядом с домом', async ({pa
     await expect(summary).not.toHaveText(before);
     const moved = await summary.textContent();
     // Free dragging uses rendered coordinates rounded to fractions of a pixel.
-    const distances = moved.match(/-?\d+(?:\.\d+)?/g).map(Number);
+    const full = page.locator('#measurement-values');
+    const original = await full.textContent();
+    const distances = original.replaceAll(',', '.').match(/-?\d+(?:\.\d+)?/g).map(Number);
     expect(distances).toHaveLength(4);
     [8,7,10,19].forEach((metres,i) => {
         expect(Math.abs(distances[i]-metres)).toBeLessThan(5/house.width);
@@ -138,6 +140,7 @@ test('Перенос и прокрутка рядом с домом', async ({pa
     await counts(initialUndo, 1);
     await press('#redo-action');
     await expect(summary).toHaveText(moved);
+    await expect(full).toHaveText(original);
     await counts(initialUndo+1, 0);
     if (hasTouch) {
         const undo = await page.locator('#undo-action').boundingBox();
@@ -153,5 +156,26 @@ test('Перенос и прокрутка рядом с домом', async ({pa
     }
     await expect.poll(scroll).toBeGreaterThan(initial);
     await expect(summary).toHaveText(moved);
+    await expect(full).toHaveText(original);
     await counts(initialUndo+1, 0);
+});
+
+test('YM-024 полные значения доступны касанием и с клавиатуры', async ({page, hasTouch}) => {
+    const press = await start(page, hasTouch);
+    await press('#open-properties');
+    const x = page.locator('#object-x');
+    await x.fill('7.998649691');
+    await press('#save-properties');
+    await expect(page.locator('#measurement-summary')).toContainText('Запад ≈ 8 м');
+    await expect(page.locator('.distance-label').first()).toHaveText('≈ 8 м');
+    const toggle = page.locator('#measurement-details summary');
+    if (hasTouch) await toggle.tap();
+    else await toggle.press('Enter');
+    const values = page.locator('#measurement-values');
+    await expect(values).toBeVisible();
+    await expect(values).toContainText('Запад 7,998649691 м');
+    await press('#open-properties');
+    await expect(x).toHaveValue('7.998649691');
+    await press('#save-properties');
+    await expect(values).toContainText('Запад 7,998649691 м');
 });

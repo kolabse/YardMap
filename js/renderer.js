@@ -1,7 +1,26 @@
 (() => {
     const api = globalThis.YardMap;
+    function metres(value) {
+        return String(value).replace('.', ',') + ' м';
+    }
+
     function compactDistance(value) {
-        return Number(value.toFixed(9)) + ' м';
+        if (value !== 0 && Math.abs(value) < 0.01) {
+            return value < 0 ? 'Выход < 0,01 м' : '< 0,01 м';
+        }
+        const rounded = Number(value.toFixed(2));
+        // Screen-to-metre conversion can add a few floating-point bits.
+        const noise = 8 * Number.EPSILON * Math.max(1, Math.abs(value));
+        return (Math.abs(rounded - value) <= noise ? '' : '≈ ') + metres(rounded);
+    }
+
+    function showMeasurements(notes, full) {
+        document.getElementById('measurement-summary').textContent =
+            notes.length ? 'Геометрические измерения. ' + notes.join(' · ') : '';
+        const details = document.getElementById('measurement-details');
+        details.hidden = !full.length;
+        if (details.hidden) details.open = false;
+        document.getElementById('measurement-values').textContent = full.join(' · ');
     }
 
     // Measure once after inserting all labels, then hide collisions in the same
@@ -67,7 +86,7 @@
             const analysis = this.analysis;
             this.plot.hidden = !project.plot;
             if (!project.plot) {
-                document.getElementById('measurement-summary').textContent = '';
+                showMeasurements([], []);
                 this.plot.replaceChildren();
                 this.elements.forEach(element => element.remove()); this.elements.clear();
                 this.waitingArea.replaceChildren();
@@ -310,10 +329,8 @@
         }
         renderMeasurements(project, selectedId, view, analysis) {
             document.querySelectorAll('.distance-line').forEach(element => element.remove());
-            const summary = document.getElementById('measurement-summary');
-            summary.textContent = '';
             const object = project.objects.find(item => item.id === selectedId);
-            if (!object || object.status !== 'placed') return;
+            if (!object || object.status !== 'placed') return showMeasurements([], []);
             const rect = api.objectRect(object);
             const centre = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
             const distances = api.borderDistances(project.plot, object);
@@ -323,31 +340,36 @@
                 top: [{ x: centre.x, y: 0 }, { x: centre.x, y: rect.top }],
                 bottom: [{ x: centre.x, y: rect.bottom }, { x: centre.x, y: project.plot.length }]
             };
-            const notes = [];
+            const notes = [], full = [];
+            const measure = (prefix, start, end, actual, required = null, options = {}) => {
+                const {text, exact} = this.distanceLine(start, end, actual, required, view, options);
+                notes.push(prefix + text);
+                full.push(prefix + exact);
+            };
             const names = {left:'Запад', right:'Восток', top:'Север', bottom:'Юг'};
             if (project.plot.kind === 'polygon') {
                 for (const m of api.boundaryMeasurements(project.plot, object)) {
-                    notes.push(m.label + ' ' + this.distanceLine(m.start, m.end, m.actual, null, view));
+                    measure(m.label + ' ', m.start, m.end, m.actual);
                 }
             } else {
                 for (const [side, points] of Object.entries(segments)) {
-                    notes.push(names[side] + ' ' + this.distanceLine(...points, distances[side], null, view));
+                    measure(names[side] + ' ', ...points, distances[side]);
                 }
             }
             const current=analysis.checks.find(c=>this.focusedCheck&&c.ruleId===this.focusedCheck.ruleId&&c.edgeId===this.focusedCheck.edgeId&&c.side===this.focusedCheck.side&&c.lineId===this.focusedCheck.lineId&&c.windowIndex===this.focusedCheck.windowIndex&&c.objectIds.join('|')===this.focusedCheck.objectIds.join('|'));
             if (current?.start && current.end) {
-                notes.push(current.title + ' — ' + this.distanceLine(current.start, current.end, current.actual,
-                    current.required, view, {pair:true, status:current.status}));
+                measure(current.title + ' — ', current.start, current.end, current.actual,
+                    current.required, {pair:true, status:current.status});
             }
             const objects = new Map(project.objects.map(item => [item.id, item.name]));
             for (const pair of analysis.pairs) {
                 if (!pair.objectIds.includes(object.id)) continue;
                 const reversed = pair.objectIds[1] === object.id;
-                const measurement = this.distanceLine(reversed ? pair.end : pair.start, reversed ? pair.start : pair.end,
-                    pair.distance, pair.required, view, { pair: true, status: pair.relation });
-                notes.push(objects.get(pair.objectIds[reversed ? 0 : 1]) + ' — ' + measurement);
+                measure(objects.get(pair.objectIds[reversed ? 0 : 1]) + ' — ',
+                    reversed ? pair.end : pair.start, reversed ? pair.start : pair.end,
+                    pair.distance, pair.required, { pair: true, status: pair.relation });
             }
-            summary.textContent = 'Геометрические измерения. ' + notes.join(' · ');
+            showMeasurements(notes, full.some((value, i) => value !== notes[i]) ? full : []);
             fitMeasurements(this.container);
         }
         distanceLine(start, end, actual, required, view, options = {}) {
@@ -374,10 +396,13 @@
                 borderColor: color
             });
             this.container.appendChild(label);
-            if (options.status === 'allowed-overlay') return 'Наложение зон / кроны (разрешено геометрией)';
-            if (options.status === 'overlap') return 'Пересечение контуров';
+            if (options.status === 'allowed-overlay' || options.status === 'overlap') {
+                const text = options.status === 'overlap' ? 'Пересечение контуров' : 'Наложение зон / кроны (разрешено геометрией)';
+                return {text, exact:text};
+            }
             const minimum = required == null ? '' : ` (минимум по выбранному правилу ${required} м)`;
-            return label.textContent + minimum + (options.status === 'touching' ? ' — касание' : '');
+            const suffix = minimum + (options.status === 'touching' ? ' — касание' : '');
+            return {text:label.textContent + suffix, exact:metres(actual) + suffix};
         }
     }
     api.Renderer = Renderer;
