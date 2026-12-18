@@ -129,8 +129,36 @@ for (const id of ['object-name','object-width','object-length','object-x','objec
 }
 document.addEventListener('keydown',handleObjectKeyDown);
 document.addEventListener('keydown',handleHistoryKeyDown);
-document.getElementById('undo-action').addEventListener('click',undoAction);
-document.getElementById('redo-action').addEventListener('click',redoAction);
+function bindHistoryButton(id, action) {
+    const button = document.getElementById(id);
+    button.addEventListener('click', action);
+    // Chromium can suppress the click immediately after a fast drag.
+    // Consume only a completed single-finger tap and reuse the native button action.
+    let start;
+    button.addEventListener('touchstart', event => {
+        start = !button.disabled && event.touches.length === 1 ? event.touches[0] : null;
+    }, {passive:true});
+    const isTap = point => start && point && point.identifier === start.identifier &&
+        Math.hypot(point.clientX-start.clientX, point.clientY-start.clientY) <= 8;
+    button.addEventListener('touchmove', event => {
+        if (event.touches.length !== 1 || !isTap(event.touches[0])) start = null;
+    }, {passive:true});
+    button.addEventListener('touchcancel', () => { start = null; });
+    button.addEventListener('contextmenu', () => { start = null; });
+    button.addEventListener('touchend', event => {
+        const point = event.changedTouches[0];
+        const tap = isTap(point);
+        start = null;
+        if (!tap || event.touches.length || !event.cancelable || button.disabled) return;
+        const box = button.getBoundingClientRect();
+        if (point.clientX < box.left || point.clientX > box.right ||
+            point.clientY < box.top || point.clientY > box.bottom) return;
+        event.preventDefault();
+        button.click();
+    }, {passive:false});
+}
+bindHistoryButton('undo-action', undoAction);
+bindHistoryButton('redo-action', redoAction);
 document.getElementById('variant-select').addEventListener('change', event => switchVariant(event.target.value));
 document.getElementById('create-variant').addEventListener('click', createVariant);
 document.getElementById('copy-variant').addEventListener('click', copyVariant);

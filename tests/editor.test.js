@@ -1379,3 +1379,36 @@ test('apply and show centers the edited object once and preserves the form on fa
     app.run('undoAction()');
     assert.equal(app.state().objects[0].status,'waiting');
 });
+
+test('YM-023 only a completed single touch activates history without a browser click', () => {
+    const app = editor();
+    app.add();
+    app.place(3,4);
+    const button = app.get('undo-action');
+    const handlers = button.listeners;
+    button.getBoundingClientRect = () => ({left:0,top:0,right:44,bottom:44});
+    button.click = () => handlers.click();
+    const point = {identifier:1,clientX:40,clientY:20};
+    const start = () => handlers.touchstart({touches:[point]});
+    let consumed = 0;
+    const end = (overrides={}) => handlers.touchend({
+        changedTouches:[point],touches:[],cancelable:true,
+        preventDefault:()=>consumed++, ...overrides
+    });
+    const counts = () => app.run('JSON.stringify(history.counts())');
+    const before = counts();
+    start(); handlers.touchcancel(); end();
+    start(); handlers.contextmenu(); end();
+    start(); handlers.touchmove({touches:[{...point,clientX:25}]}); end();
+    start(); end({changedTouches:[{...point,clientX:46}]});
+    start(); end({changedTouches:[{...point,identifier:2}]});
+    start(); end({cancelable:false});
+    handlers.touchstart({touches:[point,{...point,identifier:2}]}); end();
+    assert.equal(counts(),before);
+    assert.equal(consumed,0);
+    start(); end(); end();
+    assert.equal(consumed,1);
+    assert.equal(app.run('history.counts().redo'),1);
+    app.get('redo-action').listeners.click();
+    assert.equal(counts(),before);
+});
