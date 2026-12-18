@@ -1171,8 +1171,8 @@ test('YM-016 compact offsets and a single readable summary even at the boundary'
     assert.match(summary.textContent, /Запад 3 м · Восток 12 м · Север 4 м · Юг 25 м/);
     assert.doesNotMatch(summary.textContent, /минимум/);
     app.place(0, 0.00001);
-    assert.equal(labels(), '0 м|15 м|0.00001 м|28.99999 м');
-    assert.match(summary.textContent, /Запад 0 м .*Север 0.00001 м/);
+    assert.equal(labels(), '0 м|15 м|< 0,01 м|≈ 29 м');
+    assert.match(summary.textContent, /Запад 0 м .*Север < 0,01 м/);
     app.run('selectedId = null; render()');
     assert.equal(summary.textContent, '');
 });
@@ -1206,7 +1206,31 @@ test('near-threshold labels do not round an insufficient offset up to its thresh
     app.run('project.assessment.territory="gardening"; project.plot.borders.west="neighbor"; Object.assign(project.objects[0].assessment,{ownership:"own",purpose:"house",measurement:"wall",projections:{left:0,right:0,top:0,bottom:0}}); render()');
     assert.match(app.run('document.querySelectorAll(".rule-result").find(el=>el.dataset.ruleId==="B01"&&el.dataset.status==="violation").children[0].textContent'), /2\.99999 м/);
     app.place(-0.00001, 4);
-    assert.match(app.run('document.querySelectorAll(".distance-label")[0].textContent'), /^-0\.00001 /);
+    assert.equal(app.run('document.querySelectorAll(".distance-label")[0].textContent'), 'Выход < 0,01 м');
+});
+
+test('YM-024 compact labels preserve exact values across property save and JSON', () => {
+    const app = editor(); app.add();
+    app.run('YardMap.placeObject(project, project.objects[0].id, 7.998649691234, 4.25); render()');
+    assert.match(app.get('measurement-summary').textContent, /Запад ≈ 8 м .*Север 4,25 м/);
+    const details = app.get('measurement-details');
+    assert.equal(details.hidden,false);
+    assert.match(app.get('measurement-values').textContent,/Запад 7,998649691234 м/);
+    app.run('applyObjectProperties()');
+    assert.equal(app.run('YardMap.parseProject(YardMap.serializeProject(project)).objects[0].x'),7.998649691234);
+    app.run('selectedId=null; render()');
+    assert.equal(details.hidden,true);
+    assert.equal(app.get('measurement-values').textContent,'');
+});
+
+test('YM-024 identical rounded offsets still have different rule results', () => {
+    const app = editor(); app.add();
+    app.run('project.assessment.territory="gardening"; project.plot.borders.west="neighbor"; Object.assign(project.objects[0].assessment,{ownership:"own",purpose:"house",measurement:"wall",projections:{left:0,right:0,top:0,bottom:0}})');
+    for (const [x,status] of [[2.99999,'violation'],[3.00001,'pass']]) {
+        app.place(x,4);
+        assert.match(app.get('measurement-summary').textContent,/Запад ≈ 3 м/);
+        assert.equal(app.run('renderer.analysis.checks.find(c=>c.ruleId==="B01" && c.required===3 && c.actual!=null).status'),status);
+    }
 });
 
 test('user restriction lines persist, focus and undo independently of normative profile',()=>{
