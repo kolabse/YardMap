@@ -105,13 +105,17 @@ test('Перенос и прокрутка рядом с домом', async ({pa
     const house = await page.locator('.selected-building').boundingBox();
     const x = house.x + house.width / 2, y = house.y + house.height / 2;
     const session = hasTouch && await page.context().newCDPSession(page);
-    async function swipe(x, y, dx, dy) {
+    const history = page.locator('#history-status');
+    const initialUndo = Number((await history.textContent()).match(/\d+/)[0]);
+    const counts = (undo, redo) => expect(history).toContainText(
+        `Действий для отмены: ${undo}; для повтора: ${redo}.`);
+    async function swipe(x, y, dx, dy, end = 'touchEnd') {
         const send = (type, touchPoints) => session.send('Input.dispatchTouchEvent', {type, touchPoints});
         await send('touchStart', [{x,y}]);
         for (let i=1; i<=8; i++) {
             await send('touchMove', [{x:x+dx*i/8, y:y+dy*i/8}]);
         }
-        await send('touchEnd', []);
+        await send(end, []);
     }
     if (hasTouch) await swipe(x,y,house.width,house.height);
     else {
@@ -129,12 +133,17 @@ test('Перенос и прокрутка рядом с домом', async ({pa
     [8,7,10,19].forEach((metres,i) => {
         expect(Math.abs(distances[i]-metres)).toBeLessThan(5/house.width);
     });
-    // Separate the next tap from the drag gesture in Chromium's touch recognizer.
-    if (hasTouch) await page.waitForTimeout(400);
     await press('#undo-action');
     await expect(summary).toHaveText(before);
+    await counts(initialUndo, 1);
     await press('#redo-action');
     await expect(summary).toHaveText(moved);
+    await counts(initialUndo+1, 0);
+    if (hasTouch) {
+        const undo = await page.locator('#undo-action').boundingBox();
+        await swipe(undo.x+undo.width/2,undo.y+undo.height/2,0,-2,'touchCancel');
+        await counts(initialUndo+1, 0);
+    }
     const scroll = () => page.evaluate(()=>window.scrollY);
     const initial = await scroll();
     if (hasTouch) await swipe(x,y+house.height,0,-80);
@@ -144,4 +153,5 @@ test('Перенос и прокрутка рядом с домом', async ({pa
     }
     await expect.poll(scroll).toBeGreaterThan(initial);
     await expect(summary).toHaveText(moved);
+    await counts(initialUndo+1, 0);
 });
