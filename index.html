@@ -19,9 +19,26 @@
                 <div class="view-buttons">
                     <button id="zoom-in" aria-label="Увеличить вид">+</button>
                     <button id="zoom-out" aria-label="Уменьшить вид">−</button>
-                    <button id="fit-view" title="Показать весь участок">Весь участок</button>
-                    <button id="pan-mode" aria-pressed="false" title="Перемещать вид">Сдвиг</button>
-                    <button id="open-catalog" aria-controls="catalog-panel" aria-haspopup="dialog" hidden>＋ Добавить</button>
+                    <button id="fit-view" aria-label="Весь участок" title="Показать весь участок">
+                        <svg class="compact-tool" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><rect x="8" y="7" width="8" height="10"/>
+                        </svg><span>Весь участок</span>
+                    </button>
+                    <button id="pan-mode" aria-pressed="false" aria-label="Сдвиг" title="Перемещать вид">
+                        <svg class="compact-tool" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4"/>
+                        </svg><span>Сдвиг</span>
+                    </button>
+                    <button id="ruler-mode" aria-pressed="false" aria-label="Линейка" title="Линейка" hidden>
+                        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+                            <path d="M2 16 16 2l6 6L8 22zM6 12l3 3m0-6 2 2m1-5 3 3"/>
+                        </svg><span>Линейка</span>
+                    </button>
+                    <button id="open-catalog" aria-controls="catalog-panel" aria-haspopup="dialog" aria-label="Добавить" title="Добавить объект" hidden>
+                        <svg class="compact-tool" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12h10M12 7v10"/>
+                        </svg><span>＋ Добавить</span>
+                    </button>
                 </div>
                 <div id="placement-bar" hidden>
                     <span id="placement-hint" role="status"></span>
@@ -31,6 +48,9 @@
             <div class="plan-workspace" role="region" aria-label="План участка">
               <div class="plot-container">
                 <div id="plot"></div>
+                <div id="ruler-line" hidden></div>
+                <div id="ruler-start" class="ruler-point" hidden></div>
+                <div id="ruler-end" class="ruler-point" hidden></div>
                 <div id="plot-start" hidden>
                     <strong>Создайте план участка</strong>
                     <button id="open-size" aria-controls="plot-settings">Задать размеры</button>
@@ -51,6 +71,10 @@
                         <p>В полях ввода сочетания редактируют текст. Escape закрывает подсказку.</p>
                     </div>
                 </section>
+                <div id="ruler-bar" hidden>
+                    <span id="ruler-status" role="status"></span>
+                    <button id="ruler-exit">Завершить</button>
+                </div>
             </div>
             <dialog id="quick-properties" aria-labelledby="quick-title">
                 <header><h2 id="quick-title">Свойства объекта</h2>

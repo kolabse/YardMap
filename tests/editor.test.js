@@ -1488,3 +1488,35 @@ test('YM-025 nudges preview unsaved offsets and commit as one history step', () 
     click('nudge-east');
     assert.equal(get('object-x').value,'3.2');
 });
+
+test('YM-026 ruler keeps metre points through zoom and pan without editing the project', () => {
+    const storage=memoryStorage(), app=editor({storage}), get=app.get;
+    app.add(); app.place(3,4);
+    const snapshot=()=>app.run('JSON.stringify([project,selectedId,history.counts()])');
+    const before=snapshot(), writes=storage.writes;
+    const click=id=>get(id).listeners.click();
+    const tap=(x,y)=>{
+        const p=app.run(`YardMap.toScreen({x:${x},y:${y}},view)`);
+        get('container').listeners.click({clientX:p.x,clientY:p.y,target:get('plot')});
+    };
+    assert.equal(typeof get('ruler-mode').listeners.click,'function','missing ruler control');
+    click('ruler-mode');
+    tap(4,5);
+    click('zoom-in'); click('pan-right');
+    tap(7,9);
+    const line=get('ruler-line');
+    const check=()=>{
+        assert.equal(line.hidden,false);
+        assert.match(get('ruler-status').textContent,/5 м/);
+        assert.ok(Math.abs(parseFloat(line.style.width)-5*app.run('view.scale'))<1e-8);
+        assert.ok(Math.abs(parseFloat(line.style.left)-app.run('YardMap.toScreen({x:4,y:5},view).x'))<1e-8);
+    };
+    check();
+    click('pan-left'); click('zoom-out'); check();
+    tap(1,1);
+    assert.equal(line.hidden,true);
+    click('ruler-exit');
+    assert.equal(get('ruler-bar').hidden,true);
+    assert.equal(snapshot(),before);
+    assert.equal(storage.writes,writes);
+});

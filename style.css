@@ -496,6 +496,31 @@ body { padding: 12px; }
 .view-controls > .view-buttons:first-child { display: flex; flex-wrap: nowrap; gap: 6px; }
 .view-controls button { margin: 0; padding: 6px; font-size: 14px; min-width: 0; }
 #zoom-in, #zoom-out { flex: 0 0 44px; }
+.compact-tool { display: none; }
+#ruler-mode { display: flex; align-items: center; justify-content: center; gap: 4px; }
+#ruler-mode[aria-pressed="true"], #ruler-exit { background: #15598a; }
+@media (max-width: 600px) {
+    #ruler-mode { flex: 0 0 44px; }
+    #ruler-mode span { display: none; }
+}
+.plot-container.measuring:not(.pan-mode) { cursor: crosshair; }
+.plot-container.measuring .building, .plot-container.measuring .distance-line,
+.measuring ~ #open-properties, .measuring ~ #history-controls { pointer-events: none; }
+.plot-container.measuring .distance-line, .measuring ~ #open-properties,
+.measuring ~ #history-controls { visibility: hidden; }
+#ruler-line, .ruler-point {
+    position: absolute; z-index: 60; background: #15598a; pointer-events: none;
+    box-shadow: 0 0 0 2px white;
+}
+#ruler-line { height: 3px; margin-top: -1.5px; transform-origin: left center; }
+.ruler-point { width: 12px; height: 12px; border-radius: 50%; transform: translate(-50%,-50%); }
+#ruler-bar {
+    position: absolute; inset: auto 8px 8px; z-index: 102; display: flex;
+    align-items: center; justify-content: space-between; gap: 6px; padding: 5px 5px 5px 10px;
+    border: 1px solid #b0cadc; border-radius: 8px; background: #f3f9ff;
+    color: #123d5c; font-size: 14px; font-weight: bold; box-sizing: border-box;
+}
+#ruler-exit { width: auto; margin: 0; border-radius: 5px; font-size: 14px; }
 .view-settings label { display: block; }
 .plot-container { height: clamp(300px, calc(100dvh - 136px), 700px); }
 #view-status, #interaction-status, #autosave-status { font-size: 13px; overflow-wrap: anywhere; }
@@ -613,6 +638,12 @@ body { padding: 12px; }
     #open-catalog { flex: 0 0 84px; }
 }
 #fit-view { scroll-margin-top: 8px; }
+@media (max-width: 410px) {
+    .view-controls > .view-buttons:first-child { gap: 3px; }
+    .view-controls .view-buttons span, #pan-mode[aria-pressed="true"]::before { display: none; }
+    .compact-tool { display: block; margin: auto; }
+    #open-catalog, #fit-view, #pan-mode, #ruler-mode { flex: 1 0 44px; }
+}
 @media (max-width: 1100px) {
     .plot-container:has(#plot-start:not([hidden])) { height: 300px; }
 }
@@ -637,6 +668,7 @@ body { padding: 12px; }
         inset: auto;
     }
     .plan-workspace .history-controls { grid-column: 2; grid-row: 2; }
+    #ruler-bar { position: relative; inset: auto; grid-column: 1 / -1; grid-row: 2; }
     .plan-workspace #open-properties { grid-column: 1; grid-row: 2; width: min(100%, 210px); }
     .history-tooltip { max-height: calc(100dvh - 90px); overflow-y: auto; }
     #quick-properties, #catalog-panel { max-height: 96dvh; }
