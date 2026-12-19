@@ -405,5 +405,6 @@
             return {text:label.textContent + suffix, exact:metres(actual) + suffix};
         }
     }
+    api.compactDistance = compactDistance;
     api.Renderer = Renderer;
 })();

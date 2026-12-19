@@ -179,3 +179,35 @@ test('YM-024 полные значения доступны касанием и 
     await press('#save-properties');
     await expect(values).toContainText('Запад 7,998649691 м');
 });
+
+test('YM-025 точное перемещение на экране 360 пикселей', async ({page, hasTouch}) => {
+    await page.setViewportSize({width:360,height:740});
+    const press = await start(page,hasTouch);
+    await press('#open-properties');
+    const preview = page.locator('#nudge-preview');
+    const panel = page.locator('#nudge-panel');
+    await panel.scrollIntoViewIfNeeded();
+    await expect(page.locator('#nudge-step')).toHaveValue('0.1');
+    expect(await page.locator('#quick-properties').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    for (const button of await panel.locator('button').all()) {
+        const box = await button.boundingBox();
+        expect(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(44);
+    }
+    await press('#nudge-east');
+    await press('#nudge-north');
+    await expect(preview).toContainText('Запад 3,1 м · Восток 11,9 м · Север 3,9 м');
+    await expect(page.locator('#measurement-summary')).toContainText('Запад 3 м');
+    await press('#cancel-properties');
+    await press('#open-properties');
+    await expect(page.locator('#object-x')).toHaveValue('3');
+    await page.locator('#nudge-step').selectOption('1');
+    await press('#nudge-west');
+    await press('#nudge-south');
+    await press('#save-properties');
+    const summary = page.locator('#measurement-summary');
+    await expect(summary).toContainText('Запад 2 м · Восток 13 м · Север 5 м');
+    await press('#undo-action');
+    await expect(summary).toContainText('Запад 3 м · Восток 12 м · Север 4 м');
+    await press('#redo-action');
+    await expect(summary).toContainText('Запад 2 м · Восток 13 м · Север 5 м');
+});
