@@ -743,6 +743,16 @@ body { padding: 12px; }
     position: sticky; top: 0; background: white; z-index: 1; min-height: 56px;
 }
 #comparison-title { margin: 0; font-size: clamp(17px, 4vw, 21px); }
+#print-comparison {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    flex: none; width: auto; min-width: 44px; margin: 0 0 0 auto;
+    padding: 6px 10px; background: #e8f4ec; color: #145633; border-radius: 6px;
+}
+#print-comparison:hover { background: #d3eada; }
+#comparison-pair p { margin: 6px 0; }
+@media screen and (max-width: 500px) {
+    #print-comparison span { display: none; }
+}
 #close-comparison { flex: 0 0 44px; margin: 0; background: transparent; color: #145633; font-size: 24px; }
 .comparison-selectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .comparison-selectors label { min-width: 0; font-weight: bold; font-size: 14px; }
@@ -761,6 +771,31 @@ body { padding: 12px; }
     #comparison th, #comparison td { padding: 7px 3px; }
     #comparison th:first-child { width: 31%; }
     #comparison thead th:last-child { width: 26%; }
+}
+
+@media print {
+    @page comparison-sheet { size: A4 portrait; margin: 14mm 15mm; }
+    body:has(#comparison[open]) {
+        page: comparison-sheet; margin: 0; padding: 0; max-width: none; background: white;
+    }
+    body:has(#comparison[open]) > :not(#comparison),
+    #comparison::backdrop, #comparison button, #comparison .comparison-selectors { display: none !important; }
+    #comparison[open] {
+        position: static; width: 100%; max-height: none; height: auto; margin: 0;
+        padding: 0; border: 0; overflow: visible; color: #172f25;
+    }
+    #comparison header, #comparison thead { position: static; }
+    #comparison header { min-height: 0; border-bottom: 2pt solid #145633; padding-bottom: 3mm; }
+    #comparison-title { font-size: 19pt; }
+    #comparison header::after { content: 'ПланДач'; color: #145633; font-weight: bold; }
+    #comparison p { font-size: 9pt; margin: 3mm 0; line-height: 1.35; }
+    #comparison-pair p { font-size: 10pt; font-weight: bold; color: #172f25; }
+    #comparison table { border-collapse: collapse; font-size: 10pt; line-height: 1.2; }
+    #comparison td:last-child { background: none; }
+    #comparison tr { break-inside: avoid; }
+    #comparison th, #comparison td { padding: 2mm; border-bottom: .8pt solid #b5c5bd; }
+    #comparison thead, #comparison th[colspan] { background: none; color: #145633; }
+    #comparison thead th, #comparison th[colspan] { border-bottom: 1pt solid #145633; }
 }
 #restore-options { max-height: 35vh; overflow-y: auto; overflow-wrap: anywhere; }
 #restore-options label { display: block; padding: 6px 0; cursor: pointer; }
