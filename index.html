@@ -472,13 +472,21 @@
     <dialog id="comparison" aria-labelledby="comparison-title">
         <header>
             <h2 id="comparison-title">Сравнение вариантов</h2>
+            <button type="button" id="print-comparison" title="Печать или сохранение в PDF" aria-label="Печать или сохранение сравнения в PDF">
+                <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                    <path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM16 11h2"/>
+                </svg><span>Печать / PDF</span>
+            </button>
             <button type="button" id="close-comparison" aria-label="Закрыть сравнение">×</button>
         </header>
         <div class="comparison-selectors">
             <label>Вариант А<select id="compare-a"></select></label>
             <label>Вариант Б<select id="compare-b"></select></label>
         </div>
-        <p id="comparison-pair" role="status"></p>
+        <div id="comparison-pair" role="status">
+            <p id="comparison-name-a"></p>
+            <p id="comparison-name-b"></p>
+        </div>
         <p>Б − А — изменение относительно А. Доли сравниваются в процентных пунктах (п. п.).</p>
         <table aria-label="Показатели двух вариантов">
             <thead><tr><th scope="col">Показатель</th><th scope="col">А</th><th scope="col">Б</th><th scope="col">Б − А</th></tr></thead>

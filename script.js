@@ -243,6 +243,7 @@ const compareA = document.getElementById('compare-a');
 const compareB = document.getElementById('compare-b');
 document.getElementById('compare-variants').addEventListener('click', openComparison);
 document.getElementById('close-comparison').addEventListener('click',()=>comparison.close());
+document.getElementById('print-comparison').addEventListener('click',()=>window.print());
 comparison.addEventListener('keydown',event=>event.stopPropagation());
 for (const [select,other] of [[compareA,compareB],[compareB,compareA]]) {
     select.addEventListener('change',()=>{
@@ -1004,7 +1005,8 @@ function renderComparison() {
         names.push(plan.name);
         summaries.push(YardMap.compareSummary(plan));
     }
-    document.getElementById('comparison-pair').textContent = 'А — '+names[0]+' · Б — '+names[1];
+    document.getElementById('comparison-name-a').textContent = 'А — '+names[0];
+    document.getElementById('comparison-name-b').textContent = 'Б — '+names[1];
     const rows = document.getElementById('comparison-rows');
     rows.replaceChildren();
     function row(label, read, unit='шт.') {
