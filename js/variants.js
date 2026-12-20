@@ -21,7 +21,18 @@
     }
     function serializeLayouts(layouts) { return JSON.stringify(normalizeLayouts(layouts)); }
     function parseLayouts(text) { return normalizeLayouts(JSON.parse(text.replace(/^\uFEFF/,''))); }
-    const api = { normalizeLayouts, cloneProject, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants };
+    function compareSummary(plan) {
+        const node = typeof module !== 'undefined' && module.exports;
+        const geometry = node ? require('./geometry.js') : globalThis.YardMap;
+        const placement = node ? require('./placement.js') : globalThis.YardMap;
+        const {plot,covered,percent,categories} = geometry.areaSummary(plan);
+        const statuses = {violation:0, insufficient_data:0, source_pending:0, pass:0, not_applicable:0};
+        for (const check of placement.analyzePlacement(plan).checks) statuses[check.status]++;
+        const placed = plan.objects.filter(item=>item.status==='placed').length;
+        return {placed, waiting:plan.objects.length-placed, plot:plan.plot ? plot : null,
+            covered, percent, categories, statuses};
+    }
+    const api = { normalizeLayouts, cloneProject, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants, compareSummary };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else Object.assign(globalThis.YardMap ||= {},api);
 })();

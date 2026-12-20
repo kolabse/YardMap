@@ -138,6 +138,8 @@
                 <select id="variant-select"></select>
                 <button id="create-variant">Новый вариант</button>
                 <button id="copy-variant">Копировать вариант</button>
+                <button id="compare-variants" aria-haspopup="dialog" aria-controls="comparison">Сравнить варианты</button>
+                <p id="compare-hint">Создайте второй вариант для сравнения.</p>
                 <button id="delete-variant" class="secondary-button">Удалить вариант</button>
                 <p id="active-variant-summary" role="status"></p>
                 <p id="variant-status" role="status"></p>
@@ -440,6 +442,24 @@
     </div>
         </div>
     </div>
+
+    <dialog id="comparison" aria-labelledby="comparison-title">
+        <header>
+            <h2 id="comparison-title">Сравнение вариантов</h2>
+            <button type="button" id="close-comparison" aria-label="Закрыть сравнение">×</button>
+        </header>
+        <div class="comparison-selectors">
+            <label>Вариант А<select id="compare-a"></select></label>
+            <label>Вариант Б<select id="compare-b"></select></label>
+        </div>
+        <p id="comparison-pair" role="status"></p>
+        <table aria-label="Показатели двух вариантов">
+            <thead><tr><th scope="col">Показатель</th><th scope="col">А</th><th scope="col">Б</th></tr></thead>
+            <tbody id="comparison-rows"></tbody>
+        </table>
+        <p>Покрытие внутри участка рассчитано приблизительно. Пересечения категорий в общем покрытии учтены один раз. Прочерк означает, что участок не задан.</p>
+        <p>Показаны все проверки правил независимо от фильтра. Количество отклонений зависит от исходных данных и числа объектов.</p>
+    </dialog>
 
     <script src="js/catalog.js"></script>
     <script src="js/assessment.js"></script>
