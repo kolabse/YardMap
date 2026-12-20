@@ -163,6 +163,11 @@ test('Перенос и прокрутка рядом с домом', async ({pa
 test('YM-024 полные значения доступны касанием и с клавиатуры', async ({page, hasTouch}) => {
     const press = await start(page, hasTouch);
     await press('#open-properties');
+    const footer=await page.locator('#quick-properties footer').boundingBox();
+    for (const arrow of await page.locator('.nudge-buttons button').all()) {
+        const box=await arrow.boundingBox();
+        expect(box.y+box.height).toBeLessThanOrEqual(footer.y);
+    }
     const x = page.locator('#object-x');
     await x.fill('7.998649691');
     await press('#save-properties');
