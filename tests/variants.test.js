@@ -8,6 +8,24 @@ function fixture() {
     const project=model.createProject(); model.setPlot(project,20,35);
     return variants.createLayoutCollection(project);
 }
+test('YM-029 backup round-trip retains 1 and 50 variants, contours and images',()=>{
+    const data=fixture();
+    const image={name:'Фон.png',dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jk9sAAAAASUVORK5CYII=',
+        pixelWidth:1,pixelHeight:1,metresPerPixel:1,x:0,y:0,opacity:.5,locked:false,visible:true};
+    model.setBackground(data.variants[0].project,image);
+    assert.deepEqual(variants.parseLayouts(variants.serializeLayouts(data)),data);
+    for(let i=2;i<=50;i++){
+        const project=model.createProject();
+        project.name='План '+i;
+        model.setPolygon(project,[[0,0],[10,0],[8,6],[2,6]].map(([x,y],j)=>({id:'vertex-'+(j+1),x,y})));
+        model.setBackground(project,{...image,x:i});
+        data.variants.push({id:'variant-'+i,project});
+    }
+    data.activeId='variant-23';
+    data.nextVariantId=51;
+    data.variants.reverse();
+    assert.deepEqual(variants.parseLayouts(variants.serializeLayouts(data)),data);
+});
 test('collection validator rejects missing active variant, duplicate IDs, corrupt inactive project and counters',()=>{
     const mutations=[p=>p.workspaceVersion=2,p=>p.activeId='variant-99',p=>p.nextVariantId=1,
         p=>p.variants.push(p.variants[0]),p=>p.variants=[],

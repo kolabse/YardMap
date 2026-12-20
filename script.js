@@ -250,6 +250,7 @@ document.getElementById('cancel-storage-replacement').addEventListener('click', 
 });
 document.getElementById('download-conflict').addEventListener('click',exportProject);
 document.getElementById('export-project').addEventListener('click', exportProject);
+document.getElementById('export-layouts').addEventListener('click', exportLayouts);
 document.getElementById('import-project').addEventListener('change', readProjectFile);
 document.getElementById('confirm-import').addEventListener('click', confirmProjectImport);
 document.getElementById('cancel-import').addEventListener('click', cancelProjectImport);
@@ -678,15 +679,35 @@ function syncProjectFields({keepView = false} = {}) {
     for (const id of [...sizeFields,'building-type']) setFieldError(id,'');
     for (const id of ['building-section','waiting-section','rules-info']) document.getElementById(id).style.display = project.plot ? 'block' : 'none';
 }
+function downloadJson(text, filename) {
+    const url = URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url; link.download = filename;
+    document.body.appendChild(link);
+    try { link.click(); }
+    finally {
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url),1000);
+    }
+}
+function exportLayouts() {
+    cancelDrag();
+    const status = document.getElementById('project-file-status');
+    try {
+        const collection = currentLayouts(project);
+        const text = YardMap.serializeLayouts(collection);
+        const missing = collection.variants
+            .filter(item => item.project.background?.dataUrl === null)
+            .map(item => '«' + item.project.name + '»');
+        downloadJson(text, 'yardmap-backup.json');
+        status.textContent = `Копия подготовлена. Вариантов в файле — ${collection.variants.length}.` +
+            (missing.length ? ` Подложки без изображения у вариантов ${missing.join(', ')}. Сохранены только настройки.` : '');
+    } catch (error) { status.textContent = 'Не удалось подготовить копию. ' + error.message; }
+}
 function exportProject() {
     cancelDrag();
     try {
-        const text = YardMap.serializeProject(project);
-        const url = URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));
-        const link = document.createElement('a');
-        link.href = url; link.download = 'yardmap-project.json';
-        document.body.appendChild(link); link.click(); link.remove();
-        setTimeout(() => URL.revokeObjectURL(url),1000);
+        downloadJson(YardMap.serializeProject(project), 'yardmap-project.json');
         document.getElementById('project-file-status').textContent = 'JSON подготовлен для скачивания. Сохраните файл на устройстве.';
     } catch (error) { document.getElementById('project-file-status').textContent = error.message; }
 }
@@ -722,6 +743,10 @@ function restoreSavedProject() {
         setSaveStatus('blocked',`Сохранённый проект не удалось открыть: ${result.error} Автосохранение приостановлено; прежняя запись сохранена до подтверждения замены.`);
     } else setSaveStatus('empty','Сохранённого проекта пока нет. Изменения будут сохраняться в этом браузере.');
 }
+function currentLayouts(snapshot) {
+    return { ...layouts, variants: layouts.variants.map(item =>
+        item.id === layouts.activeId ? { ...item, project: snapshot } : item) };
+}
 function saveCommittedProject(recordHistory = true) {
     // Other completed edits may occur during a drag; persist its starting footprint.
     const snapshot = activeDrag ? { ...project, objects: project.objects.map(object =>
@@ -729,8 +754,7 @@ function saveCommittedProject(recordHistory = true) {
     if (recordHistory !== false) history.record(snapshot);
     renderHistory();
     if (storageBlocked) return;
-    const storedLayouts = { ...layouts, variants: layouts.variants.map(item =>
-        item.id === layouts.activeId ? { ...item, project: snapshot } : item) };
+    const storedLayouts = currentLayouts(snapshot);
     try {
         const source = layouts;
         const text = YardMap.serializeLayouts(storedLayouts);
