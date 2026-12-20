@@ -1,4 +1,20 @@
 :root {
+    --paper: #f5f6f1;
+    --surface: #fff;
+    --ink: #172f29;
+    --muted: #4a6259;
+    --line: #d3ded7;
+    --field-line: #899f94;
+    --accent: #13624d;
+    --accent-hover: #0e503f;
+    --accent-down: #083d31;
+    --mint: #e6f3eb;
+    --danger: #a02b26;
+    --focus: #99470d;
+    --space: 8px;
+    --radius: 9px;
+    --panel-radius: 14px;
+    --ui-font: "Segoe UI", system-ui, sans-serif;
     --border-margin: 40px;
     --border-thickness: 30px;
 }
@@ -7,7 +23,9 @@
 
 body {
     box-sizing: border-box;
-    font-family: Arial, sans-serif;
+    font-family: var(--ui-font);
+    color: var(--ink);
+    background: var(--paper);
     max-width: 1200px;
     margin: 0 auto;
     padding: 20px;
@@ -23,8 +41,9 @@ body {
     overflow: hidden;
     position: relative;
     height: 700px;
-    border: 2px solid #333;
-    background-color: #f9f9f9;
+    border: 2px solid var(--line);
+    border-radius: var(--panel-radius);
+    background: radial-gradient(circle, #dce5df .8px, transparent 1px) 0 0 / 16px 16px, #fafcf9;
 }
 
 #plot {
@@ -97,7 +116,7 @@ body {
 .view-controls label { display: block; }
 .view-controls input[type="checkbox"] { width: auto; }
 .plot-container.pan-mode, .plot-container.pan-mode .building { cursor: grab; }
-button:disabled { opacity: 0.5; cursor: default; }
+button:disabled { cursor: not-allowed; }
 #measurement-summary:empty { display: none; }
 #measurement-details { font-size: 14px; color: #37474f; overflow-wrap: anywhere; }
 #measurement-details summary { color: #145633; }
@@ -115,11 +134,11 @@ button:disabled { opacity: 0.5; cursor: default; }
     z-index: 20;
 }
 
-.field-error { color: #b71c1c; font-size: 13px; margin: 0 0 8px; }
+.field-error { color: var(--danger); font-size: 13px; margin: 0 0 var(--space); }
 .field-error:empty, .outside-warning:empty, #plot-summary:empty { display: none; }
 [aria-invalid="true"] { border: 2px solid #b71c1c; }
-.secondary-button { background: #546e7a; }
-.secondary-button:hover { background: #37474f; }
+.secondary-button { background: var(--surface); color: var(--accent); box-shadow: inset 0 0 0 1px var(--field-line); }
+.secondary-button:hover { background: var(--mint); }
 .confirmation-panel { padding: 12px; border: 1px solid #ef6c00; background: #fff3e0; }
 .outside-warning { padding: 12px; border: 1px solid #c62828; background: #ffebee; color: #b71c1c; }
 .outside-building { outline: 3px dashed #c62828; outline-offset: 3px; }
@@ -190,14 +209,23 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 
 select, input, button {
-    padding: 8px;
+    padding: var(--space);
+    font-family: inherit;
+    border-radius: var(--radius);
     margin: 5px 0;
     width: 100%;
     box-sizing: border-box;
 }
 
+input, select {
+    color: var(--ink);
+    background-color: var(--surface);
+    accent-color: var(--accent);
+    border: 1px solid var(--field-line);
+}
+input::placeholder { color: var(--muted); }
 button {
-    background-color: #28733c;
+    background-color: var(--accent);
     color: white;
     border: none;
     cursor: pointer;
@@ -205,7 +233,7 @@ button {
 }
 
 button:hover {
-    background-color: #205c30;
+    background-color: var(--accent-hover);
 }
 
 .side-control {
@@ -250,7 +278,7 @@ button:hover {
 }
 
 select option[disabled] {
-    color: #999;
+    color: var(--muted);
     font-style: italic;
 }
 
@@ -403,7 +431,7 @@ select option[disabled] {
 summary { cursor: pointer; font-weight: bold; min-height: 44px; display: list-item; align-content: center; }
 input, select, button { min-height: 44px; font-size: 16px; }
 input[type="checkbox"] { min-height: 24px; width: 24px !important; height: 24px; vertical-align: middle; }
-button:focus-visible, a:focus-visible, summary:focus-visible, .building:focus-visible { outline: 3px solid #0d47a1; outline-offset: 2px; }
+:is(button, a, summary, input, select, .building):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .plot-container.pan-mode { touch-action: none; }
 .distance-label { pointer-events: none; }
 .input-section { overflow-wrap: anywhere; }
@@ -494,8 +522,15 @@ button:focus-visible, a:focus-visible, summary:focus-visible, .building:focus-vi
 
 /* Компактная компоновка: полотно начинается сразу под заголовком и панелью вида. */
 body { padding: 12px; }
-.app-title { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 12px; font-size: 26px; white-space: nowrap; }
-.app-title span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 18px; font-weight: normal; }
+.app-title {
+    display: flex; align-items: center; gap: 10px; margin: 0 0 12px;
+    font-size: 26px; line-height: 1.2; letter-spacing: -.04em; font-weight: 750; white-space: nowrap;
+}
+.brand-mark { flex: none; color: var(--accent); }
+.app-title span {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 500;
+    letter-spacing: normal; color: var(--muted); border-left: 1px solid var(--field-line); padding-left: 12px;
+}
 .main-container { margin-top: 0; padding: 8px; gap: 12px; align-items: flex-start; }
 .left-column, .right-column { flex: 0 0 230px; min-width: 0; }
 .center-column { flex: 1; }
@@ -552,11 +587,12 @@ body { padding: 12px; }
 }
 @media (max-width: 480px) {
     .app-title { font-size: 20px; gap: 6px; }
-    .app-title span { font-size: 13px; }
+    .app-title span { font-size: 12px; padding-left: 6px; }
+    .brand-mark { width: 28px; height: 28px; }
     .view-controls button { font-size: 12px; }
 }
 
-.editor-surface { background: #f5f5f5; border-radius: 5px; }
+.editor-surface { background: #eaf0eb; border-radius: 18px; }
 .editor-footer { padding: 0 8px 8px; }
 .editor-footer .input-section { padding: 8px; margin-bottom: 8px; }
 #rules-info { padding: 0 8px; }
@@ -569,12 +605,12 @@ body { padding: 12px; }
     justify-items: center;
     gap: 8px;
 }
-#plot-start strong { font-size: 19px; margin-bottom: 6px; }
-#plot-start button { margin: 0; border-radius: 4px; }
+#plot-start strong { font-size: 20px; letter-spacing: -.025em; margin-bottom: 6px; }
+#plot-start button { margin: 0; }
 #pan-mode[aria-pressed="true"] { background: #143e27; box-shadow: inset 0 0 0 3px #8cd89a; }
 #pan-mode[aria-pressed="true"]::before { content: '✓ '; }
 #autosave-status[data-state="conflict"] { color: #922a13; font-weight: bold; }
-#open-catalog { background: #145633; flex: 1.35; border-radius: 5px; }
+#open-catalog { flex: 1.35; }
 #open-properties {
     position: absolute;
     bottom: 8px;
@@ -700,6 +736,8 @@ body { padding: 12px; }
     .plot-container:has(#plot-start:not([hidden])) { height: 300px; }
 }
 @media (max-height: 520px) {
+    .brand-mark { width: 22px; height: 22px; }
+    #plot-start svg { display: none; }
     body { padding: 4px 8px; }
     .app-title { font-size: 18px; margin: 0 0 4px; }
     .app-title span { font-size: 14px; }
@@ -771,6 +809,66 @@ body { padding: 12px; }
     #comparison th, #comparison td { padding: 7px 3px; }
     #comparison th:first-child { width: 31%; }
     #comparison thead th:last-child { width: 26%; }
+}
+
+@media screen {
+    .left-column .input-section, .editor-footer .input-section, #buildings-legend,
+    .center-column > .input-section, .placement-report {
+        background: var(--surface);
+        border-radius: var(--panel-radius);
+        box-shadow: 0 1px 3px #14372a0d, inset 0 0 0 1px var(--line);
+    }
+    .left-column .input-section, .center-column > .input-section { padding: 4px 12px; }
+    .input-section[open] { padding-bottom: 12px; }
+    .input-section summary { font-size: 15px; line-height: 1.25; font-weight: 650; }
+    .input-section summary::marker { color: var(--accent); font-size: .82em; }
+    .input-section summary:hover { color: var(--accent); }
+    #autosave-status { color: var(--muted); margin: 8px 10px 12px; }
+    #buildings-legend h2 { font-size: 19px; letter-spacing: -.02em; }
+    #buildings-legend p { color: var(--muted); font-size: 14px; }
+    .legend-category { color: var(--muted); font-size: 14px; margin: 16px 4px 6px; }
+    .legend-item { border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; font-weight: 600; }
+    .legend-count { background: var(--mint); color: var(--accent-down); }
+    .view-buttons button:not(#open-catalog) {
+        background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line);
+    }
+    .view-buttons button:not(#open-catalog):hover { background: var(--mint); }
+    .view-buttons button[aria-pressed="true"]:not(#open-catalog) {
+        background: var(--accent-down); color: white; box-shadow: inset 0 0 0 2px var(--accent);
+    }
+    #zoom-in, #zoom-out { font-size: 20px; }
+    #quick-properties, #catalog-panel { border-color: var(--line); color: var(--ink); }
+    #quick-properties label, .input-section label { font-size: 14px; font-weight: 600; }
+    #quick-properties input, #quick-properties select, #quick-properties button { border-radius: var(--radius); }
+    #quick-properties header { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+    #quick-properties footer { border-top: 1px solid var(--line); }
+    #quick-fields .property-pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 12px;
+        align-items: end;
+    }
+    #quick-fields .property-pair > div { min-width: 0; }
+    #quick-fields .property-pair select { padding-inline: 4px; }
+    #nudge-panel { background: var(--mint); }
+    .nudge-buttons button { color: var(--accent-down); background: white; box-shadow: inset 0 0 0 1px var(--field-line); }
+    .nudge-buttons button:hover { background: #d3e8dc; }
+    :is(#delete-variant,#delete-object,#remove-background) {
+        background: #fff6f4; color: var(--danger); box-shadow: inset 0 0 0 1px #d79690;
+    }
+    :is(#confirm-delete-variant,#confirm-delete-object,#confirm-new-project,#confirm-storage-replacement,#confirm-import),
+    :is(#delete-variant,#delete-object,#remove-background):hover {
+        color: white; background: var(--danger);
+    }
+    button:enabled:active { transform: translateY(1px); }
+    button:enabled:active:where(:not(.legend-item,[id^="delete"],[id^="confirm-"],#remove-background)) {
+        background-color: var(--accent-down); color: white;
+    }
+    button:disabled, .history-controls button:disabled, .view-buttons button:not(#open-catalog):disabled,
+    #quick-properties button:disabled {
+        color: #536760; background: #e1e8e3; box-shadow: inset 0 0 0 1px var(--line);
+    }
+    input[aria-invalid="true"] { border-color: var(--danger); background: #fff6f4; }
 }
 
 @media print {

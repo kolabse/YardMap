@@ -7,7 +7,14 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1 class="app-title">ПланДач <span title="Планирование участка в СНТ">— Планирование участка в СНТ</span></h1>
+    <h1 class="app-title">
+        <svg class="brand-mark" aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none">
+            <rect width="36" height="36" rx="10" fill="currentColor"/>
+            <circle cx="25" cy="10" r="4" fill="#ffca72"/>
+            <path d="M7 21v-7l7-6 7 6v4M7 22l22-6M7 28l22-6M16 20l5 8M25 25l2 3" stroke="#fffdf5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        ПланДач <span title="Планирование участка в СНТ">Планирование участка в СНТ</span>
+    </h1>
     <div class="editor-surface">
     <div class="main-container">
         <div class="center-column" id="planner">
@@ -57,6 +64,15 @@
                 <div id="ruler-start" class="ruler-point" hidden></div>
                 <div id="ruler-end" class="ruler-point" hidden></div>
                 <div id="plot-start" hidden>
+                    <svg aria-hidden="true" width="96" height="64" viewBox="0 0 96 64" fill="none">
+                        <path d="M4 39 45 18l46 19-43 23z" fill="#d0e9d8" stroke="#36795e" stroke-width="1.6"/>
+                        <path d="m18 32 45 20M32 25l46 19M33 53l42-22M18 46l42-22" stroke="#87b69b"/>
+                        <path d="M29 33V20l12-10 13 10v13L41 40z" fill="#fffdf5" stroke="#155641" stroke-width="2" stroke-linejoin="round"/>
+                        <path d="M41 40V26l13-6v13z" fill="#92c8aa" stroke="#155641" stroke-width="1.6"/>
+                        <path d="m25 21 15-14 18 12-17 8-11-7z" fill="#16644d" stroke="#155641" stroke-width="1.6" stroke-linejoin="round"/>
+                        <path d="M34 35v-8l4 2v8M69 34V19" stroke="#155641" stroke-width="2"/>
+                        <ellipse cx="69" cy="17" rx="8" ry="12" fill="#edb75c" stroke="#155641" stroke-width="1.6"/>
+                    </svg>
                     <strong>Создайте план участка</strong>
                     <button id="open-size" aria-controls="plot-settings">Задать размеры</button>
                     <button id="open-json" class="secondary-button" aria-controls="file-panel">Открыть JSON</button>
@@ -316,12 +332,19 @@
                     <div id="property-slot">
                     <div id="basic-properties">
                     <label for="object-name">Название</label><input id="object-name" maxlength="200" aria-describedby="object-properties-error">
-                    <p id="object-anchor-note"></p><label id="object-width-label" for="object-width">Ширина (м)</label><input id="object-width" type="number" step="any" min="0" aria-describedby="object-properties-error">
-                    <label id="object-length-label" for="object-length">Длина (м)</label><input id="object-length" type="number" step="any" min="0" aria-describedby="object-properties-error">
-                    <label for="object-status">Размещение</label><select id="object-status"><option value="waiting">В ожидании</option><option value="placed">На участке</option></select>
-                    <label for="object-x">X от запада (м)</label><input id="object-x" type="number" step="any" aria-describedby="object-properties-error">
-                    <label for="object-y">Y от севера (м)</label><input id="object-y" type="number" step="any" aria-describedby="object-properties-error">
-                    <label for="object-rotation">Поворот</label><select id="object-rotation"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
+                    <p id="object-anchor-note"></p>
+                    <div class="property-pair">
+                        <div><label id="object-width-label" for="object-width">Ширина (м)</label><input id="object-width" type="number" step="any" min="0" aria-describedby="object-properties-error"></div>
+                        <div><label id="object-length-label" for="object-length">Длина (м)</label><input id="object-length" type="number" step="any" min="0" aria-describedby="object-properties-error"></div>
+                    </div>
+                    <div class="property-pair">
+                        <div><label for="object-status">Размещение</label><select id="object-status"><option value="waiting">В ожидании</option><option value="placed">На участке</option></select></div>
+                        <div><label for="object-rotation">Поворот</label><select id="object-rotation"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></div>
+                    </div>
+                    <div class="property-pair">
+                        <div><label for="object-x">X от запада (м)</label><input id="object-x" type="number" step="any" aria-describedby="object-properties-error"></div>
+                        <div><label for="object-y">Y от севера (м)</label><input id="object-y" type="number" step="any" aria-describedby="object-properties-error"></div>
+                    </div>
                     </div>
                     </div>
 <details class="assessment-properties"><summary>Назначение и условия размещения</summary><label for="object-ownership">Участок объекта</label><select id="object-ownership"><option value="unknown">Неизвестно</option><option value="own">Мой участок</option><option value="neighbor">Соседний участок</option></select>
