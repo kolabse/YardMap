@@ -50,7 +50,14 @@
         }
         return {workspaceVersion:1,activeId:activeId ?? variants[0].id,nextVariantId,variants};
     }
-    const api = { normalizeLayouts, cloneProject, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants, compareSummary, appendLayouts };
+    function formatDifference(a,b,unit) {
+        if (a == null || b == null) return '—';
+        const delta = b-a;
+        const magnitude = Math.abs(delta).toFixed(unit==='шт.' ? 0 : 2);
+        const sign = Number(magnitude)===0 ? '' : delta>0 ? '+' : '−';
+        return sign + magnitude.replace('.',',') + ' ' + unit;
+    }
+    const api = { normalizeLayouts, cloneProject, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants, compareSummary, appendLayouts, formatDifference };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else Object.assign(globalThis.YardMap ||= {},api);
 })();

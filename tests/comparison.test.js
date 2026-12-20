@@ -2,7 +2,18 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const model = require('../js/model.js');
 const api = {...require('../js/geometry.js'), ...require('../js/placement.js')};
-const {compareSummary} = require('../js/variants.js');
+const {compareSummary,formatDifference} = require('../js/variants.js');
+
+test('YM-032 разница Б минус А, единицы, округление и пропуски',()=>{
+    assert.equal(formatDifference(350,700,'м²'),'+350,00 м²');
+    assert.equal(formatDifference(700,350,'м²'),'−350,00 м²');
+    assert.equal(formatDifference(10,12.5,'п. п.'),'+2,50 п. п.');
+    assert.equal(formatDifference(2,1,'шт.'),'−1 шт.');
+    assert.equal(formatDifference(1,1,'шт.'),'0 шт.');
+    assert.equal(formatDifference(1.002,1,'м²'),'0,00 м²');
+    assert.equal(formatDifference(null,0,'м²'),'—');
+    assert.equal(formatDifference(0,null,'п. п.'),'—');
+});
 
 test('YM-028 comparison matches the individual plans without modifying either', () => {
     const first = model.createProject();
