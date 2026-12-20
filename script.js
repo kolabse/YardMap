@@ -1007,33 +1007,37 @@ function renderComparison() {
     document.getElementById('comparison-pair').textContent = 'А — '+names[0]+' · Б — '+names[1];
     const rows = document.getElementById('comparison-rows');
     rows.replaceChildren();
-    function row(label, read) {
+    function row(label, read, unit='шт.') {
         const tr = document.createElement('tr');
         const th = document.createElement('th');
         th.scope = 'row';
         th.textContent = label;
         tr.appendChild(th);
-        for (const summary of summaries) {
+        const values = summaries.map(read);
+        for (const value of values) {
             const td = document.createElement('td');
-            td.textContent = String(read(summary));
+            td.textContent = value===null ? '—' : unit==='шт.' ? String(value) : number(value);
             tr.appendChild(td);
         }
+        const difference = document.createElement('td');
+        difference.textContent = YardMap.formatDifference(values[0],values[1],unit);
+        tr.appendChild(difference);
         rows.appendChild(tr);
     }
     function section(label) {
         const tr = document.createElement('tr');
         const th = document.createElement('th');
-        th.colSpan = 3;
+        th.colSpan = 4;
         th.textContent = label;
         tr.appendChild(th);
         rows.appendChild(tr);
     }
     const number = value => value.toFixed(2).replace('.',',');
-    const area = (label,read) => row(label, s=>s.plot===null ? '—' : number(read(s)));
+    const area = (label,read,unit='м²') => row(label, s=>s.plot===null ? null : read(s),unit);
     row('Размещено',s=>s.placed);
     row('В ожидании',s=>s.waiting);
     area('Площадь участка, м²',s=>s.plot);
-    area('Доля покрытия, %',s=>s.percent);
+    area('Доля покрытия, %',s=>s.percent,'п. п.');
     section('Покрытие внутри участка, м²');
     area('Всего',s=>s.covered);
     for (const [key,label] of Object.entries(YardMap.categoryLabels)) area(label,s=>s.categories[key]);
@@ -1041,7 +1045,7 @@ function renderComparison() {
     const labels = {violation:'Отклонения', insufficient_data:'Недостаточно данных',
         source_pending:'Источник не проверен полностью', pass:'Расстояние выдержано',
         not_applicable:'Не применяется'};
-    for (const [key,label] of Object.entries(labels)) row(label,s=>s.plot===null ? '—' : s.statuses[key]);
+    for (const [key,label] of Object.entries(labels)) row(label,s=>s.plot===null ? null : s.statuses[key]);
 }
 
 function prepareVariantChange() {

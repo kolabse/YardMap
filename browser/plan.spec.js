@@ -227,13 +227,19 @@ test('YM-028 сравнение вариантов без переключени
     await press('#compare-variants');
     const dialog = page.locator('#comparison');
     const values = name => dialog.getByRole('row',{name:new RegExp('^'+name+' ')}).locator('td');
-    await expect(values('Размещено')).toHaveText(['0','1']);
-    await expect(values('Площадь участка, м²')).toHaveText(['350,00','700,00']);
-    await expect(values('Постройки')).toHaveText(['0,00','30,00']);
+    await expect(values('Размещено')).toHaveText(['0','1','+1 шт.']);
+    await expect(values('В ожидании')).toHaveText(['0','0','0 шт.']);
+    await expect(values('Площадь участка, м²')).toHaveText(['350,00','700,00','+350,00 м²']);
+    await expect(values('Постройки')).toHaveText(['0,00','30,00','+30,00 м²']);
+    await expect(values('Доля покрытия, %')).toHaveText(['0,00','4,29','+4,29 п. п.']);
+    await expect(values('Отклонения').last()).toHaveText(/шт\.$/);
     await page.locator('#compare-a').selectOption('variant-1');
-    await expect(values('Доля покрытия, %')).toHaveText(['4,29','0,00']);
+    await expect(values('Доля покрытия, %')).toHaveText(['4,29','0,00','−4,29 п. п.']);
+    await expect(values('Площадь участка, м²').last()).toHaveText('−350,00 м²');
     await expect(page.locator('#compare-b')).toHaveValue(active);
     await page.setViewportSize({width:320,height:640});
+    expect(await dialog.locator('tbody tr:has(td)').evaluateAll(rows=>rows.every(row=>
+        row.cells.length===4 && [...row.cells].every(cell=>cell.scrollWidth<=cell.clientWidth)))).toBe(true);
     expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await press('#close-comparison');
