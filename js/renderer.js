@@ -152,11 +152,12 @@
                 if(!definition.solid)element.className+=' overlay-object';
                 element.title = object.geometry?.kind==='circle'?`${object.name}: крона диаметром ${object.width} м; координаты ствола`:object.geometry?.kind==='line'?`${object.name}: линия ${Math.hypot(object.geometry.dx,object.geometry.dy).toFixed(2)} м`:`${object.name} ${object.width} × ${object.length} м`;
                 if (outside) element.title += ' — За границами участка';
+                else if (analysis.invalidObjectIds.has(object.id)) element.title += ' — Есть предупреждение';
                 if (object.locked) element.title += ' — Положение закреплено';
                 element.setAttribute('aria-label', element.title);
                 element.style.backgroundColor = definition.color;
                 element.style.borderColor = definition.color.replace('0.7', '1');
-                element.style.boxShadow = highlightedType === object.type ? `0 0 0 2px ${definition.color.replace('0.7', '1')}` : '';
+                if (highlightedType === object.type && (!this.placedOnly || !waiting)) element.className += ' highlighted-type';
                 const scale = waiting ? Math.min(12, 48 / Math.max(size.width, size.length)) : view.scale;
                 element.dataset.renderScale=String(scale);
                 element.style.width = Math.max(object.geometry?.kind==='line'?12:0,size.width * scale) + 'px';
@@ -263,9 +264,23 @@
         }
         renderLegend(project,highlightedType) {
             const legend = document.getElementById('legend-content');
+            const scroll = legend.scrollTop;
             legend.replaceChildren();
+            const counts = new Map();
+            let placed = 0;
+            for (const object of project.objects) {
+                if (object.status==='placed') placed++;
+                else if (this.placedOnly) continue;
+                counts.set(object.type,(counts.get(object.type)||0)+1);
+            }
+            document.getElementById('legend-all').setAttribute('aria-pressed',String(!this.placedOnly));
+            document.getElementById('legend-placed').setAttribute('aria-pressed',String(!!this.placedOnly));
+            document.getElementById('legend-summary').textContent =
+                this.placedOnly && !placed ? 'На плане пока нет объектов' :
+                `На плане — ${placed} · В ожидании — ${project.objects.length-placed}`;
             let lastCategory=null;
             for (const [type, definition] of Object.entries(api.definitions).sort(([,a],[,b])=>Object.keys(api.categoryLabels).indexOf(a.category)-Object.keys(api.categoryLabels).indexOf(b.category))) {
+                if (this.placedOnly && !counts.has(type)) continue;
                 if(lastCategory!==definition.category){const heading=document.createElement('h3');heading.className='legend-category';heading.textContent=api.categoryLabels[definition.category];legend.appendChild(heading);lastCategory=definition.category;}
                 const item = document.createElement('button');
                 item.type = 'button';
@@ -277,11 +292,12 @@
                 name.className = 'legend-name'; name.textContent = definition.name;
                 const count = document.createElement('div');
                 count.className = 'legend-count';
-                count.textContent = String(project.objects.filter(object => object.type === type).length);
+                count.textContent = String(counts.get(type)||0);
                 item.append(swatch, name, count);
                 item.addEventListener('click', () => this.onHighlight(type));
                 legend.appendChild(item);
             }
+            legend.scrollTop = scroll;
         }
         renderPlacementReport(project, analysis) {
             document.getElementById('placement-report').hidden = !project.plot;

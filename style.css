@@ -527,7 +527,8 @@ body { padding: 12px; }
     font-size: 26px; line-height: 1.2; letter-spacing: -.04em; font-weight: 750; white-space: nowrap;
 }
 .brand-mark { flex: none; color: var(--accent); }
-.app-title span {
+#workspace-name {
+    flex: 1; white-space: nowrap;
     min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 500;
     letter-spacing: normal; color: var(--muted); border-left: 1px solid var(--field-line); padding-left: 12px;
 }
@@ -583,11 +584,11 @@ body { padding: 12px; }
     .main-container { align-items: stretch; }
     .left-column, .right-column { flex: auto; }
     .app-title { font-size: 24px; }
-    .app-title span { font-size: 16px; }
+    #workspace-name { font-size: 16px; }
 }
 @media (max-width: 480px) {
     .app-title { font-size: 20px; gap: 6px; }
-    .app-title span { font-size: 12px; padding-left: 6px; }
+    #workspace-name { font-size: 13px; padding-left: 6px; }
     .brand-mark { width: 28px; height: 28px; }
     .view-controls button { font-size: 12px; }
 }
@@ -608,7 +609,6 @@ body { padding: 12px; }
 #plot-start strong { font-size: 20px; letter-spacing: -.025em; margin-bottom: 6px; }
 #plot-start button { margin: 0; }
 #pan-mode[aria-pressed="true"] { background: #143e27; box-shadow: inset 0 0 0 3px #8cd89a; }
-#pan-mode[aria-pressed="true"]::before { content: '✓ '; }
 #autosave-status[data-state="conflict"] { color: #922a13; font-weight: bold; }
 #open-catalog { flex: 1.35; }
 #open-properties {
@@ -721,7 +721,7 @@ body { padding: 12px; }
 #fit-view { scroll-margin-top: 8px; }
 @media (max-width: 480px) {
     .view-controls > .view-buttons:first-child { gap: 3px; }
-    .view-controls .view-buttons span, #pan-mode[aria-pressed="true"]::before { display: none; }
+    .view-controls .view-buttons span { display: none; }
     .compact-tool { display: block; margin: auto; }
     #open-catalog, #fit-view, #pan-mode, #ruler-mode, #zoom-in, #zoom-out, #open-search { flex: 1 1 0; }
 }
@@ -740,7 +740,7 @@ body { padding: 12px; }
     #plot-start svg { display: none; }
     body { padding: 4px 8px; }
     .app-title { font-size: 18px; margin: 0 0 4px; }
-    .app-title span { font-size: 14px; }
+    #workspace-name { font-size: 14px; }
     .main-container { padding: 4px; }
     .view-controls { margin-bottom: 4px; }
     .plan-workspace {
@@ -897,3 +897,67 @@ body { padding: 12px; }
 }
 #restore-options { max-height: 35vh; overflow-y: auto; overflow-wrap: anywhere; }
 #restore-options label { display: block; padding: 6px 0; cursor: pointer; }
+
+@media screen {
+    .workspace-header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .workspace-header h1 { margin: 0; }
+    #save-badge {
+        font-size: 13px; font-weight: 600; padding: 5px 9px; border-radius: 20px;
+        background: var(--mint); color: var(--accent-down);
+    }
+    #save-badge[data-state="saved"]::before { content: '✓ '; }
+    #save-badge:is([data-state="blocked"],[data-state="conflict"],[data-state="error"]) {
+        background: #ffe9db; color: #842d10;
+    }
+    #open-legend, #close-legend {
+        display: none; flex: 0 0 44px; margin: 0; padding: 0;
+        color: var(--accent-down); background: var(--surface); font-size: 22px;
+    }
+    .tool-group { display: contents; }
+    .tool-group button { position: relative; }
+    .tool-group button:not(:last-child) { border-end-end-radius: 4px; border-start-end-radius: 4px; }
+    .tool-group button:not(:first-child) { border-start-start-radius: 4px; border-end-start-radius: 4px; }
+    :is(#pan-mode,#ruler-mode)[aria-pressed=true]::after,
+    .selected-building::before, .building:is(.outside-building,.invalid-building)::after {
+        content: '✓'; position: absolute; top: -5px; right: -3px; pointer-events: none;
+        border-radius: 50%; width: 16px; text-align: center; background: #153f36; color: white;
+        font: bold 12px/16px sans-serif; box-shadow: 0 0 0 2px white;
+    }
+    .selected-building::before { left: -7px; right: auto; top: auto; bottom: -7px; }
+    .building:is(.outside-building,.invalid-building)::after { content: '!'; background: #ac291d; }
+    .highlighted-type { box-shadow: 0 0 0 4px white, 0 0 0 7px var(--accent-down); }
+    #waiting-area { border-radius: var(--radius); background: var(--mint); }
+    #buildings-legend {
+        box-sizing: border-box; height: auto; max-height: min(764px, 100dvh - 84px);
+        display: flex; flex-direction: column;
+    }
+    #buildings-legend header { display: flex; align-items: center; justify-content: space-between; }
+    #buildings-legend h2 { margin: 8px 4px 12px; }
+    .legend-switch { display: flex; gap: 4px; }
+    .legend-switch button { margin: 0; font-size: 14px; padding: 4px; }
+    .legend-switch button[aria-pressed=false] { background: var(--mint); color: var(--accent-down); }
+    .legend-switch button[aria-pressed=true]::before, .legend-item[aria-pressed=true] .legend-name::before { content: '✓ '; }
+    #buildings-legend #legend-summary { margin: 8px 2px; font-size: 12px; }
+    #legend-content { overflow-y: auto; padding: 4px; }
+    .legend-category { margin-top: 6px; }
+    .legend-item[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); background: var(--mint); }
+    .legend-name { overflow-wrap: anywhere; min-width: 0; }
+    .legend-color, .legend-count { flex-shrink: 0; }
+    #legend-dialog { padding: 0; width: min(440px, 96vw); border: none; border-radius: var(--panel-radius); color: inherit; }
+    #legend-dialog::backdrop { background: rgb(17 43 40 / 45%); }
+    #legend-dialog #buildings-legend { max-height: 90dvh; margin: 0; }
+    #legend-dialog #close-legend { display: block; }
+}
+@media screen and (min-width: 390px) {
+    #ruler-mode, #open-catalog { margin-left: clamp(4px, 1vw, 10px); }
+}
+@media screen and (max-width: 1100px) {
+    .workspace-header { gap: 6px; margin-bottom: 4px; }
+    #save-badge { padding: 4px 6px; font-size: 12px; }
+    #open-legend { display: grid; place-items: center; }
+    #legend-slot { display: none; }
+    #legend-content { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media screen and (max-width: 369px) {
+    .workspace-header h1 { font-size: 0; gap: 0; }
+}
