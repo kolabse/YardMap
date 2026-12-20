@@ -110,6 +110,7 @@
             this.renderBackground(project,view);
             this.renderBorders(project.plot, view);
             this.renderConstraints(project, view);
+            const waitingScroll = this.waitingArea.scrollLeft;
             this.waitingArea.replaceChildren();
             const liveIds = new Set(project.objects.map(object => object.id));
             const outsideObjects = [];
@@ -156,7 +157,7 @@
                 element.style.backgroundColor = definition.color;
                 element.style.borderColor = definition.color.replace('0.7', '1');
                 element.style.boxShadow = highlightedType === object.type ? `0 0 0 2px ${definition.color.replace('0.7', '1')}` : '';
-                const scale = waiting ? Math.min(view.scale, 12, 160 / Math.max(size.width, size.length)) : view.scale;
+                const scale = waiting ? Math.min(12, 48 / Math.max(size.width, size.length)) : view.scale;
                 element.dataset.renderScale=String(scale);
                 element.style.width = Math.max(object.geometry?.kind==='line'?12:0,size.width * scale) + 'px';
                 element.style.height = Math.max(object.geometry?.kind==='line'?12:0,size.length * scale) + 'px';
@@ -172,6 +173,14 @@
                 if (waiting) {
                     const card = document.createElement('div');
                     card.className = 'waiting-card';
+                    card.title = element.title;
+                    card.dataset.id = object.id;
+                    card.addEventListener('pointerdown',event=>{
+                        if (event.pointerType === 'mouse' && !element.contains(event.target)) this.onDrag(event);
+                    });
+                    card.addEventListener('click',event=>{
+                        if (!element.contains(event.target)) this.onSelect(object.id,event);
+                    });
                     const caption = document.createElement('div');
                     caption.className = 'waiting-caption';
                     caption.textContent = element.title;
@@ -187,6 +196,7 @@
                 }
                 element.style.zIndex = object.id === selectedId ? '100' : '10';
             }
+            this.waitingArea.scrollLeft = waitingScroll;
             document.getElementById('outside-warning').textContent = outsideObjects.length
                 ? `За границами участка: ${outsideObjects.length} (${outsideObjects.map(object => object.name).join(', ')}). Объекты сохранены. Увеличьте участок или переместите их.` : '';
             this.renderMeasurements(project, selectedId, view, analysis);

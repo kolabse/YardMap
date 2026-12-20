@@ -339,6 +339,10 @@ function render() {
     document.getElementById('open-search').hidden = !project.plot;
     renderHistory();
     renderVariants();
+    const waitingCount = project.objects.filter(item=>item.status==='waiting').length;
+    // Keep the map transform stable until the last waiting object is released.
+    document.getElementById('waiting-section').hidden = !waitingCount && activeDrag?.before.status !== 'waiting';
+    document.getElementById('waiting-count').textContent = waitingCount ? '(' + waitingCount + ')' : '';
     view = renderer.render(project, selectedId, highlightedType, viewState);
     renderViewControls();
     renderObjectProperties();
@@ -417,6 +421,7 @@ function finishBuilding(draft, point) {
     if (catalog.open) catalog.close();
     selectedId = object.id;
     render();
+    if (!point) revealWaitingCard(object.id);
     saveCommittedProject();
     document.getElementById('interaction-status').textContent =
         object.name + (point ? ' на участке.' : ' в зоне ожидания.');
@@ -504,6 +509,13 @@ function objectChoice(item,index) {
     return option;
 }
 
+function revealWaitingCard(id) {
+    renderer.elements.get(id)?.parentElement?.scrollIntoView?.({block:'nearest',inline:'nearest'});
+    if (window.innerHeight > 520 && plotContainer.getBoundingClientRect().top < 0) {
+        plotContainer.scrollIntoView?.({block:'start'});
+    }
+}
+
 function renderSearchResults() {
     const query = searchField.value.trim().toLowerCase();
     searchResults.replaceChildren();
@@ -518,7 +530,7 @@ function renderSearchResults() {
             else {
                 const element = renderer.elements.get(item.id);
                 element.focus({preventScroll:true});
-                element.scrollIntoView({block:'center'});
+                revealWaitingCard(item.id);
             }
         });
         searchResults.appendChild(option);
@@ -576,17 +588,18 @@ function startDrag(event) {
     }
     const id = object.id;
     const element = renderer.elements.get(id);
-    selectObject(id);
-    element.focus?.();
-    if (object.locked) { event.preventDefault(); return; }
+    const fromCard = object.status === 'waiting' && event.currentTarget !== element;
     const rect = element.getBoundingClientRect();
+    selectObject(id,true);
+    element.focus?.({preventScroll:true});
+    if (object.locked) { event.preventDefault(); return; }
     const size = YardMap.objectSize(object);
     const footprint=YardMap.objectRect({...object,x:object.x??0,y:object.y??0});
     const drawScale=Number(element.dataset.renderScale)||rect.width/size.width;
     activeDrag = {
         id, before: { ...object }, pointerId:event.pointerId ?? null,
-        offsetX: (event.clientX - rect.left) / drawScale - ((object.x??0)-footprint.left),
-        offsetY: (event.clientY - rect.top) / drawScale - ((object.y??0)-footprint.top)
+        offsetX: (fromCard ? size.width/2 : (event.clientX - rect.left) / drawScale) - ((object.x??0)-footprint.left),
+        offsetY: (fromCard ? size.length/2 : (event.clientY - rect.top) / drawScale) - ((object.y??0)-footprint.top)
     };
     selectedId = id;
     document.addEventListener('pointermove', drag);
@@ -1244,7 +1257,7 @@ function handleHistoryKeyDown(event) {
     if (key === 'z' || key === 'я') { event.preventDefault(); event.shiftKey ? redoAction() : undoAction(); }
     else if ((key === 'y' || key === 'н') && event.ctrlKey && !event.shiftKey) { event.preventDefault(); redoAction(); }
 }
-function selectObject(id) {
+function selectObject(id,preventScroll=false) {
     if(selectedId===id && !activeDrag)return;
     cancelDrag(); cancelObjectDeletion();
     renderer.focusedCheck=null;
@@ -1252,7 +1265,7 @@ function selectObject(id) {
     objectPanelDirty=false; objectPanelId=null;
     document.getElementById('object-panel').open=true;
     render();
-    renderer.elements.get(selectedId)?.focus?.();
+    renderer.elements.get(selectedId)?.focus?.({preventScroll});
 }
 function renderObjectProperties() {
     const select=document.getElementById('object-select');select.replaceChildren();
@@ -1427,7 +1440,9 @@ function applyObjectProperties() {
     });
 }
 function rotateSelectedObject() { editSelectedObject(object=>YardMap.updateObject(project,object.id,{rotation:(object.rotation+90)%360})); }
-function copySelectedObject() { editSelectedObject(object=>{ selectedId=YardMap.copyObject(project,object.id).id; }); }
+function copySelectedObject() {
+    if (editSelectedObject(object=>{ selectedId=YardMap.copyObject(project,object.id).id; })) revealWaitingCard(selectedId);
+}
 function toggleObjectLock() { editSelectedObject(object=>YardMap.updateObject(project,object.id,{locked:!object.locked})); }
 function requestObjectDeletion() {
     cancelDrag();const object=selectedObject();if(!object)return;
@@ -1441,7 +1456,7 @@ function confirmObjectDeletion() {
     editSelectedObject(object=>{YardMap.deleteObject(project,object.id);selectedId=null;});
 }
 function handleObjectKeyDown(event) {
-    if (ruler || quick.open || catalog.open || overlapPicker.open || searchDialog.open) return;
+    if (event.target === waitingArea || ruler || quick.open || catalog.open || overlapPicker.open || searchDialog.open) return;
     const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if(!directions[event.key] || activeDrag || viewState.panMode || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)return;
     const target=event.target;

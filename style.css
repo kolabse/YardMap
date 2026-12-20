@@ -57,26 +57,39 @@ body {
 #object-properties label { display: block; margin-top: 8px; }
 #object-properties input, #object-properties select { box-sizing: border-box; max-width: 100%; width: 100%; }
 #plot { box-sizing: border-box; }
+#waiting-title { font-size: 15px; line-height: 20px; margin: 6px 0 4px; color: #143e27; }
+#waiting-count { font-weight: normal; }
+#waiting-title small { float: right; font-weight: normal; color: #43584c; }
+@media (max-width: 520px) {
+    #waiting-title small { display: none; }
+}
 #waiting-area {
     display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    padding: 16px;
-    min-height: 80px;
-    border: 1px dashed #78909c;
-    background: #eceff1;
+    overflow-x: auto;
+    gap: 8px;
+    padding: 5px;
+    min-height: 64px;
+    background: #e4ede7;
+    border-radius: 6px;
 }
 .waiting-card {
+    cursor: grab;
+    user-select: none;
     display: flex;
-    flex-direction: column;
+    flex: 0 0 174px;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     padding: 8px;
     background: white;
-    border-radius: 4px;
+    border-radius: 5px;
 }
-.waiting-building { position: relative; }
-.waiting-caption { font-size: 12px; }
+.waiting-building { position: relative; flex: none; }
+.waiting-caption {
+    font-size: 13px; line-height: 16px; max-height: 48px; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.waiting-card:has(.selected-building) { box-shadow: inset 0 0 0 2px #145633; }
+.waiting-card:has(.locked-building) { cursor: default; }
 .center-column { min-width: 0; }
 .view-controls { padding: 12px; background: white; margin-bottom: 12px; }
 .view-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -523,6 +536,11 @@ body { padding: 12px; }
 #ruler-exit { width: auto; margin: 0; border-radius: 5px; font-size: 14px; }
 .view-settings label { display: block; }
 .plot-container { height: clamp(300px, calc(100dvh - 136px), 700px); }
+@media (min-height: 521px) {
+    .plan-workspace:has(+ #waiting-section:not([hidden])) .plot-container {
+        height: clamp(250px, calc(100dvh - 256px), 700px);
+    }
+}
 #view-status, #interaction-status, #autosave-status { font-size: 13px; overflow-wrap: anywhere; }
 #buildings-legend { padding: 8px; }
 #buildings-legend h2 { margin-top: 8px; }

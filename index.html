@@ -81,6 +81,12 @@
                     <button id="ruler-exit">Завершить</button>
                 </div>
             </div>
+            <section id="waiting-section" style="display: none;" aria-labelledby="waiting-title" hidden>
+                <h3 id="waiting-title">Неразмещённые объекты <span id="waiting-count"></span>
+                    <small>Перетащите на участок</small>
+                </h3>
+                <div id="waiting-area" tabindex="0" role="group" aria-labelledby="waiting-title"></div>
+            </section>
             <dialog id="search-dialog" aria-labelledby="search-title">
                 <header>
                     <h2 id="search-title">Поиск объектов</h2>
@@ -139,11 +145,6 @@
                 <label for="rule-filter">Показать проверки</label><select id="rule-filter"><option value="warnings">Отклонения и неполные проверки</option><option value="violations">Только отклонения</option><option value="all">Все результаты</option></select><ul id="placement-issues"></ul>
                 <p>Результат относится к указанному пункту документа. Неполные данные и непроверенные источники показаны отдельно. Геометрические пересечения не заменяют нормативную оценку.</p>
             </section>
-            <div id="waiting-section" style="display: none;">
-                <h3>Неразмещённые объекты</h3>
-                <p>Перетащите объект на участок. Объекты в этой области не участвуют в проверке расстояний.</p>
-                <div id="waiting-area"></div>
-            </div>
         </div>
 
         <div class="left-column">
