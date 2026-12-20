@@ -23,6 +23,26 @@ let storageBlocked = false;
 let committedSaveStatus = { state: 'empty', text: 'Сохранённого проекта пока нет.' };
 const renderer = new YardMap.Renderer(plotContainer, waitingArea, startDrag, highlightBuildings, chooseObject);
 const overlapPicker = document.getElementById('overlap-picker');
+const searchDialog = document.getElementById('search-dialog');
+const searchField = document.getElementById('object-search');
+const searchResults = document.getElementById('search-results');
+document.getElementById('open-search').addEventListener('click',()=>{
+    if (activeDrag || pendingPlacement) return;
+    searchField.value = '';
+    renderSearchResults();
+    searchDialog.showModal();
+    searchField.focus();
+});
+document.getElementById('close-search').addEventListener('click',()=>searchDialog.close());
+searchField.addEventListener('input',renderSearchResults);
+searchField.addEventListener('keydown',event=>{
+    if (event.isComposing) return;
+    if (event.key === 'Enter' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (event.key === 'Enter') searchResults.firstElementChild?.click();
+        else searchResults.firstElementChild?.focus();
+    }
+});
 document.getElementById('close-overlap').addEventListener('click',()=>overlapPicker.close());
 
 function openPanel(panelId, fieldId) {
@@ -316,6 +336,7 @@ function render() {
     if(typeof assessmentProjectIdentity!=='undefined'&&assessmentProjectIdentity!==project)renderer.focusedCheck=null;
     document.getElementById('plot-start').hidden = !!project.plot;
     document.getElementById('open-catalog').hidden = !project.plot;
+    document.getElementById('open-search').hidden = !project.plot;
     renderHistory();
     renderVariants();
     view = renderer.render(project, selectedId, highlightedType, viewState);
@@ -473,6 +494,40 @@ function objectsAtPoint(point) {
     });
 }
 
+function objectChoice(item,index) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    const metres = value => String(value).replace('.',',')+' м';
+    const position = item.status === 'placed' ? 'X '+metres(item.x)+' · Y '+metres(item.y) : 'Не размещён';
+    option.textContent = item.name+' · №'+(index+1)+'\n'+
+        YardMap.definitions[item.type].name+' · '+position+(item.locked ? ' · Закреплён' : '');
+    return option;
+}
+
+function renderSearchResults() {
+    const query = searchField.value.trim().toLowerCase();
+    searchResults.replaceChildren();
+    project.objects.forEach((item,index)=>{
+        if (![item.name,YardMap.definitions[item.type].name].some(name=>name.toLowerCase().includes(query))) return;
+        const option = objectChoice(item,index);
+        option.addEventListener('click',()=>{
+            searchDialog.close();
+            if (ruler || viewState.panMode) setRuler(false);
+            selectObject(item.id);
+            if (item.status === 'placed') centerSelectedObject();
+            else {
+                const element = renderer.elements.get(item.id);
+                element.focus({preventScroll:true});
+                element.scrollIntoView({block:'center'});
+            }
+        });
+        searchResults.appendChild(option);
+    });
+    searchResults.scrollTop = 0;
+    const count = searchResults.childElementCount;
+    document.getElementById('search-count').textContent = count ? 'Найдено объектов — '+count : 'Объектов не найдено';
+}
+
 function chooseObject(id,event) {
     if (pendingPlacement || ruler || viewState.panMode || overlapPicker.open) return;
     const object = project.objects.find(item=>item.id===id);
@@ -490,13 +545,8 @@ function chooseObject(id,event) {
     }
     const list = document.getElementById('overlap-options');
     list.replaceChildren();
-    const metres = value => String(value).replace('.',',')+' м';
     for (const item of candidates) {
-        const option = document.createElement('button');
-        option.type = 'button';
-        option.textContent = item.name+' · №'+(project.objects.indexOf(item)+1)+'\n'+
-            YardMap.definitions[item.type].name+' · X '+metres(item.x)+' · Y '+metres(item.y)+
-            (item.locked ? ' · Закреплён' : '');
+        const option = objectChoice(item,project.objects.indexOf(item));
         option.addEventListener('click',()=>{
             overlapPicker.close();
             selectObject(item.id);
@@ -1186,7 +1236,7 @@ function restoreHistory(direction) {
 function undoAction() { restoreHistory('undo'); }
 function redoAction() { restoreHistory('redo'); }
 function handleHistoryKeyDown(event) {
-    if (quick.open || catalog.open || overlapPicker.open) return;
+    if (quick.open || catalog.open || overlapPicker.open || searchDialog.open) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
     const target = event.target;
     if (['INPUT','SELECT','TEXTAREA'].includes(target?.tagName) || target?.isContentEditable) return;
@@ -1332,6 +1382,9 @@ function applyAndShow() {
     if (document.getElementById('object-status').value !== 'placed' || !applyObjectProperties()) return;
     closeProperties(false);
     if (committedSaveStatus.state === 'conflict') return;
+    centerSelectedObject();
+}
+function centerSelectedObject() {
     stopPan();
     renderer.focusedCheck = null;
     const bounds = YardMap.objectRect(selectedObject());
@@ -1388,7 +1441,7 @@ function confirmObjectDeletion() {
     editSelectedObject(object=>{YardMap.deleteObject(project,object.id);selectedId=null;});
 }
 function handleObjectKeyDown(event) {
-    if (ruler || quick.open || catalog.open || overlapPicker.open) return;
+    if (ruler || quick.open || catalog.open || overlapPicker.open || searchDialog.open) return;
     const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if(!directions[event.key] || activeDrag || viewState.panMode || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)return;
     const target=event.target;

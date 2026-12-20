@@ -303,6 +303,11 @@ test('YM-027 выбор одноимённых домов без перенос�
     await press('#place-exact');
     const houses = page.locator('.plot-container .building');
     await expect(houses).toHaveCount(2);
+    // Rendering precedes the asynchronous Web Locks write. Compare settled snapshots.
+    await expect.poll(()=>page.evaluate(()=>{
+        const saved=JSON.parse(localStorage.getItem(YardMap.projectStorageKey));
+        return saved?.variants.find(item=>item.id===saved.activeId)?.project.objects.length;
+    })).toBe(2);
     const saved = await page.evaluate(()=>JSON.stringify(localStorage));
     const history = await page.locator('#history-status').textContent();
     const order = () => houses.evaluateAll(items=>items.map(el=>el.dataset.id));

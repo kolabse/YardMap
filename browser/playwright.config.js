@@ -17,7 +17,7 @@ module.exports = defineConfig({
     reporter: 'list',
     use: {baseURL: live ? 'https://yardmap.mikefedd.ru' : origin, actionTimeout: 7000},
     webServer: live ? undefined : {
-        command: 'python -m http.server 8791 --bind 127.0.0.1 --directory ..',
+        command: 'python serve.py',
         url: origin, stderr:'ignore'
     },
     projects: [
