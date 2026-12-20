@@ -3,6 +3,8 @@ const model=require('../js/model');
 const {createLayoutCollection,serializeLayouts}=require('../js/variants');
 
 test('YM-031 поиск и переход среди 100 объектов без изменения проекта',async ({page,hasTouch})=>{
+    page.on('pageerror',error=>console.error(error.stack));
+    page.on('requestfailed',request=>console.error(request.url(),request.failure()?.errorText));
     const plan=model.createProject();
     model.setPlot(plan,20,35);
     for(let i=0;i<100;i++){
