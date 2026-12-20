@@ -19,7 +19,9 @@ const projectStore = YardMap.createProjectStore(() => window.localStorage);
 const history = YardMap.createHistory();
 let storageBlocked = false;
 let committedSaveStatus = { state: 'empty', text: 'Сохранённого проекта пока нет.' };
-const renderer = new YardMap.Renderer(plotContainer, waitingArea, startDrag, highlightBuildings, selectObject);
+const renderer = new YardMap.Renderer(plotContainer, waitingArea, startDrag, highlightBuildings, chooseObject);
+const overlapPicker = document.getElementById('overlap-picker');
+document.getElementById('close-overlap').addEventListener('click',()=>overlapPicker.close());
 
 function openPanel(panelId, fieldId) {
     document.getElementById(panelId).open = true;
@@ -441,20 +443,77 @@ function confirmNewProject() {
     returnToPlan();
 }
 
+function objectsAtPoint(point) {
+    // A zero-radius circle lets the geometry engine test the actual shape,
+    // including the transparent corners of a crown or a diagonal line.
+    const probe = {...point,geometry:{kind:'circle',radius:0}};
+    return project.objects.filter(object => {
+        if (object.status !== 'placed') return false;
+        const tolerance = object.geometry?.kind === 'line' ? 6/view.scale : YardMap.geometryEpsilon;
+        return YardMap.objectMeasurement(probe,object).distance <= tolerance;
+    });
+}
+
+function chooseObject(id,event) {
+    if (pendingPlacement || ruler || viewState.panMode || overlapPicker.open) return;
+    const object = project.objects.find(item=>item.id===id);
+    if (!object) return;
+    if (event?.type === 'focus' || object.status !== 'placed') return selectObject(id);
+    // Keyboard activation has no pointer location. Include all shapes touching
+    // the focused object, even when their centres are outside the intersection.
+    const candidates = event?.detail
+        ? objectsAtPoint(pointerMetres(event))
+        : project.objects.filter(item => item.status === 'placed' &&
+            (item.id === id || YardMap.objectMeasurement(object,item).distance <= YardMap.geometryEpsilon));
+    if (candidates.length < 2) {
+        if (candidates.length) selectObject(candidates[0].id);
+        return;
+    }
+    const list = document.getElementById('overlap-options');
+    list.replaceChildren();
+    const metres = value => String(value).replace('.',',')+' м';
+    for (const item of candidates) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.textContent = item.name+' · №'+(project.objects.indexOf(item)+1)+'\n'+
+            YardMap.definitions[item.type].name+' · X '+metres(item.x)+' · Y '+metres(item.y)+
+            (item.locked ? ' · Закреплён' : '');
+        option.addEventListener('click',()=>{
+            overlapPicker.close();
+            selectObject(item.id);
+            renderer.elements.get(item.id)?.focus?.({preventScroll:true});
+        });
+        list.appendChild(option);
+    }
+    overlapPicker.showModal();
+    list.children[0].focus?.();
+}
+
 function startDrag(event) {
     if (pendingPlacement || ruler) return;
     if (event.button !== 0 || event.isPrimary===false || !view || activeDrag || activePan) return;
     if (viewState.panMode) return;
-    const id = event.currentTarget.dataset.id;
-    const object = project.objects.find(item => item.id === id);
+    let object = project.objects.find(item => item.id === event.currentTarget.dataset.id);
     if (!object) return;
+    if (object.status === 'placed') {
+        const hits = objectsAtPoint(pointerMetres(event));
+        // Keep the native hit on a rendered border despite subpixel rounding.
+        // Transparent space inside a diagonal line's box is not a target.
+        if (hits.length > 1 || (!hits.length && object.geometry?.kind === 'line')) {
+            event.preventDefault();
+            return;
+        }
+        object = hits[0] || object;
+    }
+    const id = object.id;
+    const element = renderer.elements.get(id);
     selectObject(id);
-    event.currentTarget.focus?.();
+    element.focus?.();
     if (object.locked) { event.preventDefault(); return; }
-    const rect = event.currentTarget.getBoundingClientRect();
+    const rect = element.getBoundingClientRect();
     const size = YardMap.objectSize(object);
     const footprint=YardMap.objectRect({...object,x:object.x??0,y:object.y??0});
-    const drawScale=Number(event.currentTarget.dataset.renderScale)||rect.width/size.width;
+    const drawScale=Number(element.dataset.renderScale)||rect.width/size.width;
     activeDrag = {
         id, before: { ...object }, pointerId:event.pointerId ?? null,
         offsetX: (event.clientX - rect.left) / drawScale - ((object.x??0)-footprint.left),
@@ -932,7 +991,7 @@ function restoreHistory(direction) {
 function undoAction() { restoreHistory('undo'); }
 function redoAction() { restoreHistory('redo'); }
 function handleHistoryKeyDown(event) {
-    if (quick.open || catalog.open) return;
+    if (quick.open || catalog.open || overlapPicker.open) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
     const target = event.target;
     if (['INPUT','SELECT','TEXTAREA'].includes(target?.tagName) || target?.isContentEditable) return;
@@ -1134,7 +1193,7 @@ function confirmObjectDeletion() {
     editSelectedObject(object=>{YardMap.deleteObject(project,object.id);selectedId=null;});
 }
 function handleObjectKeyDown(event) {
-    if (ruler || quick.open || catalog.open) return;
+    if (ruler || quick.open || catalog.open || overlapPicker.open) return;
     const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if(!directions[event.key] || activeDrag || viewState.panMode || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)return;
     const target=event.target;
