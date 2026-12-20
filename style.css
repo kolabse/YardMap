@@ -603,26 +603,32 @@ body { padding: 12px; }
 #cancel-placement { flex: 0 0 80px; }
 .plot-container.placing { cursor: crosshair; }
 .plot-container.placing .building { pointer-events: none; }
-#overlap-picker {
+#open-search { flex: 0 0 44px; }
+#open-search svg { display: block; margin: auto; }
+#object-search { width: 100%; box-sizing: border-box; font-size: 16px; }
+#search-count { margin: 8px 0; font-size: 14px; }
+#search-results { overflow-y: auto; max-height: 48dvh; overscroll-behavior: contain; }
+#search-dialog, #overlap-picker {
     width: min(390px, 94vw); box-sizing: border-box; max-height: 85dvh;
     padding: 0 14px 14px; border: 1px solid #c6d6cb; border-radius: 12px;
     color: #143e27; overscroll-behavior: contain;
 }
-#overlap-picker::backdrop { background: #102a2040; }
-#overlap-picker header {
+#search-dialog::backdrop, #overlap-picker::backdrop { background: #102a2040; }
+#search-dialog header, #overlap-picker header {
     display: flex; justify-content: space-between; align-items: center;
     background: white; position: sticky; top: 0; padding: 6px 0;
 }
-#overlap-title { font-size: 19px; margin: 0; }
-#close-overlap { width: 44px; margin: 0; font-size: 24px; background: transparent; color: #145633; }
-#overlap-options { display: grid; gap: 8px; }
-#overlap-options button {
+#search-title, #overlap-title { font-size: 19px; margin: 0; }
+#close-search, #close-overlap { width: 44px; margin: 0; font-size: 24px; background: transparent; color: #145633; }
+#search-results, #overlap-options { display: grid; gap: 8px; }
+#search-results button, #overlap-options button {
     margin: 0; padding: 10px 12px; text-align: left; white-space: pre-line;
     overflow-wrap: anywhere; font-weight: normal; font-size: 14px; line-height: 1.5;
     color: #17432d; background: #f4f8f5; border: 1px solid #c6d6cb;
     border-radius: 6px; scroll-margin-top: 64px;
 }
-#overlap-options button::first-line { font-size: 16px; font-weight: bold; }
+#search-results button::first-line, #overlap-options button::first-line { font-size: 16px; font-weight: bold; }
+#search-results button:hover, #search-results button:focus-visible,
 #overlap-options button:hover, #overlap-options button:focus-visible { background: #dcefe1; }
 #catalog-panel, #quick-properties {
     box-sizing: border-box;
@@ -659,11 +665,18 @@ body { padding: 12px; }
     #open-catalog { flex: 0 0 84px; }
 }
 #fit-view { scroll-margin-top: 8px; }
-@media (max-width: 410px) {
+@media (max-width: 480px) {
     .view-controls > .view-buttons:first-child { gap: 3px; }
     .view-controls .view-buttons span, #pan-mode[aria-pressed="true"]::before { display: none; }
     .compact-tool { display: block; margin: auto; }
-    #open-catalog, #fit-view, #pan-mode, #ruler-mode { flex: 1 0 44px; }
+    #open-catalog, #fit-view, #pan-mode, #ruler-mode, #zoom-in, #zoom-out, #open-search { flex: 1 1 0; }
+}
+@media (max-width: 366px) {
+    /* Seven 44px targets and six gaps. Borrow only the necessary page padding. */
+    .view-controls > .view-buttons:first-child {
+        gap: 1px;
+        margin-inline: min(0px, (100% - 314px) / 2);
+    }
 }
 @media (max-width: 1100px) {
     .plot-container:has(#plot-start:not([hidden])) { height: 300px; }
