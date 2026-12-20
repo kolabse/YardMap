@@ -154,10 +154,12 @@
                 <summary>Сохранение и открытие JSON</summary>
                 <label for="project-name">Название варианта</label>
                 <input id="project-name" type="text" maxlength="200" value="Мой участок">
-                <button id="export-project">Скачать JSON</button>
-                <label for="import-project">Открыть JSON</label>
-                <input id="import-project" type="file" accept=".json,application/json">
+                <button id="export-project">Скачать текущий вариант (JSON)</button>
+                <button id="export-layouts" type="button" class="secondary-button">Скачать все варианты (JSON)</button>
+                <p>Резервная копия содержит все варианты этой вкладки. Открыть её целиком пока нельзя.</p>
                 <p id="project-file-status" role="status" aria-live="polite"></p>
+                <label for="import-project">Открыть JSON одного варианта</label>
+                <input id="import-project" type="file" accept=".json,application/json">
                 <button id="retry-autosave" class="secondary-button" hidden>Повторить сохранение</button>
                 <button id="replace-stored-project" class="secondary-button" hidden>Заменить сохранённую запись</button>
                 <div id="storage-replacement-confirmation" class="confirmation-panel" hidden>
