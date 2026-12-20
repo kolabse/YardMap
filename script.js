@@ -70,7 +70,54 @@ document.getElementById('save-properties').addEventListener('click', () => {
     else if (applyObjectProperties()) closeProperties(false);
 });
 let pendingPlacement = null;
+// Ruler points belong to the view, never to the saved project or its history.
+const rulerButton = document.getElementById('ruler-mode');
+let ruler = null;
+function setRuler(enabled) {
+    if (enabled) {
+        if (!view || pendingPlacement) return;
+        cancelDrag();
+        ruler = [];
+    } else {
+        ruler = null;
+    }
+    stopPan();
+    viewState.panMode = false;
+    renderViewControls();
+}
+function drawRuler() {
+    const start = document.getElementById('ruler-start');
+    const end = document.getElementById('ruler-end');
+    const line = document.getElementById('ruler-line');
+    const status = document.getElementById('ruler-status');
+    rulerButton.hidden = !view;
+    rulerButton.setAttribute('aria-pressed',String(!!ruler));
+    plotContainer.classList.toggle('measuring',!!ruler);
+    document.getElementById('ruler-bar').hidden = !ruler;
+    start.hidden = !ruler?.length;
+    end.hidden = line.hidden = ruler?.length !== 2;
+    if (!ruler) return;
+    const [a,b] = ruler.map(point=>YardMap.toScreen(point,view));
+    if (a) Object.assign(start.style,{left:a.x+'px',top:a.y+'px'});
+    let message = a ? 'Укажите вторую точку' : 'Укажите первую точку';
+    if (b) {
+        Object.assign(end.style,{left:b.x+'px',top:b.y+'px'});
+        const dx = b.x-a.x, dy = b.y-a.y;
+        Object.assign(line.style,{left:a.x+'px',top:a.y+'px',width:Math.hypot(dx,dy)+'px',
+            transform:`rotate(${Math.atan2(dy,dx)}rad)`});
+        const length = Math.hypot(ruler[1].x-ruler[0].x,ruler[1].y-ruler[0].y);
+        message = 'Линейка: '+YardMap.compactDistance(length);
+    }
+    if (viewState.panMode) message = (b ? message+' · ' : '') + 'Сдвиг включён';
+    if (status.textContent !== message) status.textContent = message;
+}
+rulerButton.addEventListener('click',()=>setRuler(!ruler));
+document.getElementById('ruler-exit').addEventListener('click',()=>{
+    setRuler(false);
+    rulerButton.focus?.({preventScroll:true});
+});
 document.getElementById('open-catalog').addEventListener('click', () => {
+    if (ruler) setRuler(false);
     cancelPlacement();
     for (const id of ['catalog-x','catalog-y']) {
         document.getElementById(id).value = '';
@@ -88,6 +135,13 @@ document.addEventListener('keydown', event => {
     if (pendingPlacement && event.key === 'Escape') cancelPlacement();
 });
 plotContainer.addEventListener('click', event => {
+    if (ruler && view && !viewState.panMode) {
+        const point = pointerMetres(event);
+        if (ruler.length === 2) ruler = [];
+        ruler.push(viewState.snapEnabled ? YardMap.snapPoint(point,viewState.step) : point);
+        drawRuler();
+        return;
+    }
     if (!pendingPlacement || !view || event.target.closest?.('#history-controls')) return;
     const point = pointerMetres(event);
     finishBuilding(pendingPlacement, viewState.snapEnabled ? YardMap.snapPoint(point, viewState.step) : point);
@@ -220,13 +274,18 @@ for (const dialog of [quick, catalog]) {
 window.addEventListener('resize',resizeView);
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeView).observe(plotContainer);
 window.addEventListener('blur',()=>cancelPointerGesture());
-document.addEventListener('keydown',event=>{if(event.key==='Escape')cancelPointerGesture();});
+document.addEventListener('keydown',event=>{
+    if (event.key !== 'Escape') return;
+    cancelPointerGesture();
+    if (ruler) setRuler(false);
+});
 renderCatalogChoices();
 restoreSavedProject();
 history.reset(project);
 render();
 
 function render() {
+    if (ruler) setRuler(false);
     if (pendingPlacement) cancelPlacement();
     if (propertyDraft && propertyDraft.id !== selectedId) closeProperties(false);
     const selection = selectedObject();
@@ -383,7 +442,7 @@ function confirmNewProject() {
 }
 
 function startDrag(event) {
-    if (pendingPlacement) return;
+    if (pendingPlacement || ruler) return;
     if (event.button !== 0 || event.isPrimary===false || !view || activeDrag || activePan) return;
     if (viewState.panMode) return;
     const id = event.currentTarget.dataset.id;
@@ -770,6 +829,7 @@ function resizeView() {
     revealPlanControls();
 }
 function renderViewControls() {
+    drawRuler();
     document.getElementById('zoom-in').disabled=!view || viewState.zoom>=YardMap.maxZoom;
     document.getElementById('zoom-out').disabled=!view || viewState.zoom<=YardMap.minZoom;
     for(const id of ['fit-view','pan-mode','pan-left','pan-right','pan-up','pan-down']) document.getElementById(id).disabled=!view;
@@ -1074,7 +1134,7 @@ function confirmObjectDeletion() {
     editSelectedObject(object=>{YardMap.deleteObject(project,object.id);selectedId=null;});
 }
 function handleObjectKeyDown(event) {
-    if (quick.open || catalog.open) return;
+    if (ruler || quick.open || catalog.open) return;
     const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if(!directions[event.key] || activeDrag || viewState.panMode || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)return;
     const target=event.target;

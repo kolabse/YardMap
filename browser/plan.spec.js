@@ -211,3 +211,53 @@ test('YM-025 точное перемещение на экране 360 пикс�
     await press('#redo-action');
     await expect(summary).toContainText('Запад 2 м · Восток 13 м · Север 5 м');
 });
+
+test('YM-026 линейка поверх дома, масштаб, сдвиг и выход', async ({page, hasTouch}) => {
+    if (hasTouch) await page.setViewportSize({width:360,height:740});
+    const press = await start(page,hasTouch);
+    const history = page.locator('#history-status');
+    const counts = await history.textContent();
+    const saved = await page.evaluate(()=>JSON.stringify(localStorage));
+    await press('#view-settings summary');
+    await page.locator('#snap-enabled').check();
+    await press('#apply-view-settings');
+    await page.locator('#fit-view').evaluate(el=>el.scrollIntoView({block:'start'}));
+    await visible(page,'#open-catalog','#ruler-mode','#fit-view','#pan-mode');
+    await press('#ruler-mode');
+    const tap = async (x,y) => {
+        const plot = await page.locator('#plot').boundingBox();
+        const point = [plot.x+x*plot.width/20,plot.y+y*plot.height/35];
+        if (hasTouch) await page.touchscreen.tap(...point);
+        else await page.mouse.click(...point);
+    };
+    await tap(4,5);
+    await expect(page.locator('#ruler-start')).toBeVisible();
+    await tap(7,9);
+    const result = page.locator('#ruler-status');
+    await expect(result).toHaveText('Линейка: 5 м');
+    const length = () => page.locator('#ruler-line').evaluate(el=>parseFloat(el.style.width));
+    const initial = await length();
+    await press('#zoom-in');
+    expect(await length()).toBeCloseTo(initial*1.25,2);
+    const marker = page.locator('#ruler-start');
+    const left = await marker.evaluate(el=>parseFloat(el.style.left));
+    await press('#pan-right');
+    expect(await marker.evaluate(el=>parseFloat(el.style.left))).toBeCloseTo(left+50,2);
+    await expect(result).toHaveText('Линейка: 5 м');
+    await press('#ruler-exit');
+    await expect(page.locator('#ruler-line')).toBeHidden();
+    await press('#ruler-mode');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#ruler-bar')).toBeHidden();
+    await page.setViewportSize({width:320,height:640});
+    for (const id of ['fit-view','ruler-mode','pan-mode','open-catalog']) {
+        const button = page.locator('#'+id);
+        const box = await button.boundingBox();
+        expect(box.width, id).toBeGreaterThanOrEqual(44);
+        expect(box.x+box.width, id).toBeLessThanOrEqual(320);
+        expect(await button.evaluate(el=>el.scrollWidth<=el.clientWidth),id).toBe(true);
+    }
+    await expect(history).toHaveText(counts);
+    await expect(page.locator('#measurement-summary')).toContainText('Запад 3 м · Восток 12 м');
+    expect(await page.evaluate(()=>JSON.stringify(localStorage))).toBe(saved);
+});
