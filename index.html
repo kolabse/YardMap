@@ -7,14 +7,22 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <header class="workspace-header">
     <h1 class="app-title">
         <svg class="brand-mark" aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none">
             <rect width="36" height="36" rx="10" fill="currentColor"/>
             <circle cx="25" cy="10" r="4" fill="#ffca72"/>
             <path d="M7 21v-7l7-6 7 6v4M7 22l22-6M7 28l22-6M16 20l5 8M25 25l2 3" stroke="#fffdf5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        ПланДач <span title="Планирование участка в СНТ">Планирование участка в СНТ</span>
+        ПланДач
     </h1>
+    <span id="workspace-name"></span>
+    <span id="save-badge"></span>
+    <button id="open-legend" aria-label="Легенда объектов" aria-haspopup="dialog" aria-controls="legend-dialog">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+    </button>
+    </header>
+    <dialog id="legend-dialog" aria-labelledby="legend-title"></dialog>
     <div class="editor-surface">
     <div class="main-container">
         <div class="center-column" id="planner">
@@ -24,6 +32,7 @@
             </div>
             <section class="view-controls" aria-label="Управление видом">
                 <div class="view-buttons">
+                    <div class="tool-group" role="group" aria-label="Масштаб и вид">
                     <button id="zoom-in" aria-label="Увеличить вид">+</button>
                     <button id="zoom-out" aria-label="Уменьшить вид">−</button>
                     <button id="fit-view" aria-label="Весь участок" title="Показать весь участок">
@@ -36,6 +45,8 @@
                             <path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4"/>
                         </svg><span>Сдвиг</span>
                     </button>
+                    </div>
+                    <div class="tool-group" role="group" aria-label="Измерение и поиск">
                     <button id="ruler-mode" aria-pressed="false" aria-label="Линейка" title="Линейка" hidden>
                         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
                             <path d="M2 16 16 2l6 6L8 22zM6 12l3 3m0-6 2 2m1-5 3 3"/>
@@ -46,11 +57,14 @@
                             <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
                         </svg>
                     </button>
+                    </div>
+                    <div class="tool-group" role="group" aria-label="Размещение объектов">
                     <button id="open-catalog" aria-controls="catalog-panel" aria-haspopup="dialog" aria-label="Добавить" title="Добавить объект" hidden>
                         <svg class="compact-tool" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12h10M12 7v10"/>
                         </svg><span>＋ Добавить</span>
                     </button>
+                    </div>
                 </div>
                 <div id="placement-bar" hidden>
                     <span id="placement-hint" role="status"></span>
@@ -430,10 +444,16 @@
             </dialog>
         </div>
 
-        <div class="right-column">
+        <div class="right-column" id="legend-slot">
             <div id="buildings-legend" class="input-section">
-                <h2>Легенда объектов</h2>
-                <p>Кликните на тип объекта для выделения</p>
+                <header><h2 id="legend-title">Легенда объектов</h2>
+                    <button id="close-legend" aria-label="Закрыть легенду">×</button>
+                </header>
+                <div class="legend-switch" role="group" aria-label="Показывать типы объектов">
+                    <button id="legend-all" aria-pressed="true">Все</button>
+                    <button id="legend-placed" aria-pressed="false">На плане</button>
+                </div>
+                <p id="legend-summary"></p>
                 <div id="legend-content"></div>
             </div>
         </div>

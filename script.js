@@ -22,6 +22,24 @@ const history = YardMap.createHistory();
 let storageBlocked = false;
 let committedSaveStatus = { state: 'empty', text: 'Сохранённого проекта пока нет.' };
 const renderer = new YardMap.Renderer(plotContainer, waitingArea, startDrag, highlightBuildings, chooseObject);
+const legendDialog = document.getElementById('legend-dialog');
+document.getElementById('open-legend').addEventListener('click',()=>{
+    legendDialog.appendChild(document.getElementById('buildings-legend'));
+    legendDialog.showModal();
+});
+document.getElementById('close-legend').addEventListener('click',()=>legendDialog.close());
+legendDialog.addEventListener('close',()=>{
+    document.getElementById('legend-slot').appendChild(document.getElementById('buildings-legend'));
+});
+for (const id of ['legend-all','legend-placed']) {
+    document.getElementById(id).addEventListener('click',()=>{
+        renderer.placedOnly = id==='legend-placed';
+        highlightedType = null;
+        document.getElementById('legend-content').scrollTop = 0;
+        renderer.renderLegend(project,highlightedType);
+        renderViewport();
+    });
+}
 const overlapPicker = document.getElementById('overlap-picker');
 const searchDialog = document.getElementById('search-dialog');
 const searchField = document.getElementById('object-search');
@@ -681,9 +699,10 @@ function cancelDrag() {
 }
 
 function highlightBuildings(type) {
-    highlightedType = type;
-    render();
-    document.querySelector(`.legend-item[data-type="${type}"]`)?.focus?.();
+    highlightedType = highlightedType===type ? null : type;
+    renderer.renderLegend(project,highlightedType);
+    renderViewport();
+    document.querySelector(`.legend-item[data-type="${type}"]`)?.focus?.({preventScroll:true});
 }
 
 function stageProjectImport(text) {
@@ -866,6 +885,11 @@ function exportProject() {
 }
 
 function showSaveStatus(state,text) {
+    const badge = document.getElementById('save-badge');
+    badge.dataset.state = state;
+    badge.textContent = {saved:'Сохранено',empty:'Новый план',dirty:'Есть правки',error:'Не сохранено',
+        conflict:'Конфликт',blocked:'Запись остановлена'}[state] || text;
+    badge.title = text;
     const status = document.getElementById('autosave-status');
     status.dataset.state = state; status.textContent = text;
     document.getElementById('retry-autosave').hidden = state !== 'error';
@@ -961,6 +985,8 @@ function confirmStorageReplacement() {
 }
 
 function renderVariants() {
+    const name = document.getElementById('workspace-name');
+    name.textContent = name.title = project.name || 'Без названия';
     const single = layouts.variants.length < 2;
     document.getElementById('compare-variants').disabled = single;
     document.getElementById('compare-hint').hidden = !single;
@@ -1255,7 +1281,7 @@ function restoreHistory(direction) {
 function undoAction() { restoreHistory('undo'); }
 function redoAction() { restoreHistory('redo'); }
 function handleHistoryKeyDown(event) {
-    if (quick.open || catalog.open || overlapPicker.open || searchDialog.open) return;
+    if (quick.open || catalog.open || overlapPicker.open || searchDialog.open || legendDialog.open) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
     const target = event.target;
     if (['INPUT','SELECT','TEXTAREA'].includes(target?.tagName) || target?.isContentEditable) return;
@@ -1462,7 +1488,7 @@ function confirmObjectDeletion() {
     editSelectedObject(object=>{YardMap.deleteObject(project,object.id);selectedId=null;});
 }
 function handleObjectKeyDown(event) {
-    if (event.target === waitingArea || ruler || quick.open || catalog.open || overlapPicker.open || searchDialog.open) return;
+    if (event.target === waitingArea || ruler || quick.open || catalog.open || overlapPicker.open || searchDialog.open || legendDialog.open) return;
     const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if(!directions[event.key] || activeDrag || viewState.panMode || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)return;
     const target=event.target;
