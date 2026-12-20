@@ -1,0 +1,102 @@
+const {test,expect}=require('@playwright/test');
+const {createProject,setPlot}=require('../js/model');
+const {createLayoutCollection,serializeLayouts}=require('../js/variants');
+
+function backup(){
+    const first=createProject(),second=createProject();
+    setPlot(first,20,35);
+    setPlot(second,10,35);
+    second.name='Сад';
+    const data=createLayoutCollection(first);
+    data.variants.push({id:'variant-2',project:second});
+    data.activeId='variant-2';
+    data.nextVariantId=3;
+    return data;
+}
+const file=text=>({name:'yardmap-backup.json',mimeType:'application/json',buffer:Buffer.from(text)});
+const state=page=>page.evaluate(()=>JSON.stringify([layouts,localStorage]));
+
+test('YM-030 перенос файла между профилями, лимит и конфликт записи',async ({page,browser,baseURL})=>{
+    await page.goto('/');
+    await page.locator('#open-size').click();
+    await page.locator('#create-plot').click();
+    await page.locator('#variants-panel summary').click();
+    await page.locator('#copy-variant').click();
+    await page.locator('#file-panel summary').click();
+    const pending=page.waitForEvent('download');
+    await page.locator('#export-layouts').click();
+    const path=await (await pending).path();
+    const source=await page.evaluate(()=>layouts);
+    const target=await browser.newPage();
+    try {
+        await target.goto(baseURL);
+        await target.locator('#file-panel summary').click();
+        const input=target.locator('#import-layouts');
+        await input.setInputFiles(path);
+        const confirm=target.locator('#confirm-restore');
+        await confirm.click();
+        await expect(target.locator('#project-file-status')).toContainText('Добавлено');
+        const restored=await target.evaluate(()=>layouts);
+        expect(restored.variants.map(item=>item.project)).toEqual(source.variants.map(item=>item.project));
+        expect(restored.activeId).toBe(restored.variants[1].id);
+        const full=backup();
+        while(full.nextVariantId<=50) full.variants.push({id:'variant-'+full.nextVariantId++,project:createProject()});
+        const before=await state(target);
+        await input.setInputFiles(file(serializeLayouts(full)));
+        await expect(confirm).toBeDisabled();
+        expect(await state(target)).toBe(before);
+        await input.setInputFiles(path);
+        await target.evaluate(text=>localStorage.setItem(YardMap.projectStorageKey,text),serializeLayouts(backup()));
+        const changed=await state(target);
+        await confirm.click();
+        await expect(target.locator('#project-file-status')).toContainText('другой вкладке');
+        expect(await state(target)).toBe(changed);
+    } finally {await target.close();}
+});
+
+test('YM-030 восстановление в пустом браузере и добавление выбранной копии',async ({page})=>{
+    await page.goto('/');
+    await page.locator('#file-panel summary').click();
+    const input=page.locator('#import-layouts');
+    await expect(input).toBeVisible();
+    const data=backup();
+    const source=file(serializeLayouts(data));
+    const initial=await state(page);
+    await input.setInputFiles(source);
+    await expect(page.locator('#restore-summary')).toContainText('50');
+    await page.locator('#cancel-restore').click();
+    expect(await state(page)).toBe(initial);
+    await input.setInputFiles(source);
+    await page.locator('#confirm-restore').click();
+    await expect(page.locator('#project-file-status')).toContainText('Добавлено');
+    await page.reload();
+    const current=await page.evaluate(()=>layouts);
+    expect(current.variants.map(v=>v.project)).toEqual(data.variants.map(v=>v.project));
+    expect(current.activeId).toBe(current.variants[1].id);
+    await page.locator('#file-panel summary').click();
+    const before=await state(page);
+    await input.setInputFiles(source);
+    await expect(page.locator('#restore-summary')).toContainText('48');
+    await expect(page.locator('#restore-options')).toContainText('совпадает');
+    await page.locator('#restore-options input').first().uncheck();
+    await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw new Error('Нет места');};});
+    await page.locator('#confirm-restore').click();
+    await expect(page.locator('#project-file-status')).toContainText('Нет места');
+    expect(await state(page)).toBe(before);
+    await page.reload();
+    await page.locator('#file-panel summary').click();
+    data.variants[1].project.version=99;
+    await input.setInputFiles(file(JSON.stringify(data)));
+    await expect(page.locator('#restore-confirmation')).toBeHidden();
+    expect(await state(page)).toBe(before);
+    await input.setInputFiles(source);
+    await page.locator('#restore-options input').first().uncheck();
+    await page.locator('#confirm-restore').click();
+    await expect(page.locator('#project-file-status')).toContainText('Добавлено');
+    await page.reload();
+    const result=await page.evaluate(()=>layouts);
+    expect(result.variants.slice(0,2)).toEqual(current.variants);
+    expect(result.activeId).toBe(current.activeId);
+    expect(result.variants[2].project).toEqual(current.variants[1].project);
+    expect(new Set(result.variants.map(v=>v.id)).size).toBe(3);
+});

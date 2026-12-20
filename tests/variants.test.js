@@ -46,3 +46,21 @@ test('store blocks a damaged inactive variant without writing partial recovery',
     const store=createProjectStore(()=>({getItem:key=>key===projectStorageKey?raw:null,setItem(){writes++;}}));
     assert.equal(store.load().state,'blocked');assert.equal(writes,0);
 });
+test('YM-030 selected copies use fresh IDs, preserve active plan and cannot overflow',()=>{
+    const source=fixture();
+    source.variants.push({id:'variant-2',project:model.createProject()});
+    source.nextVariantId=3;
+    const ids=new Set(['variant-2']);
+    const restored=variants.appendLayouts(null,source,ids);
+    assert.equal(restored.activeId,'variant-3');
+    restored.variants[0].project.name='Иное имя';
+    assert.notEqual(source.variants[1].project.name,'Иное имя');
+    const filled=fixture();
+    while(filled.nextVariantId<=49) filled.variants.push({id:'variant-'+filled.nextVariantId++,project:model.createProject()});
+    const result=variants.appendLayouts(filled,source,ids);
+    assert.equal(result.variants.length,50);
+    assert.equal(result.activeId,filled.activeId);
+    assert.equal(filled.variants.length,49);
+    assert.throws(()=>variants.appendLayouts(result,source,ids),/лимит/);
+    assert.throws(()=>variants.appendLayouts(filled,source,new Set()),/Выберите/);
+});
