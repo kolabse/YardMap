@@ -216,6 +216,18 @@ function bindHistoryButton(id, action) {
 bindHistoryButton('undo-action', undoAction);
 bindHistoryButton('redo-action', redoAction);
 document.getElementById('variant-select').addEventListener('change', event => switchVariant(event.target.value));
+const comparison = document.getElementById('comparison');
+const compareA = document.getElementById('compare-a');
+const compareB = document.getElementById('compare-b');
+document.getElementById('compare-variants').addEventListener('click', openComparison);
+document.getElementById('close-comparison').addEventListener('click',()=>comparison.close());
+comparison.addEventListener('keydown',event=>event.stopPropagation());
+for (const [select,other] of [[compareA,compareB],[compareB,compareA]]) {
+    select.addEventListener('change',()=>{
+        if (select.value===other.value) other.value = select.dataset.previous;
+        renderComparison();
+    });
+}
 document.getElementById('create-variant').addEventListener('click', createVariant);
 document.getElementById('copy-variant').addEventListener('click', copyVariant);
 document.getElementById('delete-variant').addEventListener('click', requestVariantDeletion);
@@ -772,6 +784,9 @@ function confirmStorageReplacement() {
 }
 
 function renderVariants() {
+    const single = layouts.variants.length < 2;
+    document.getElementById('compare-variants').disabled = single;
+    document.getElementById('compare-hint').hidden = !single;
     const select = document.getElementById('variant-select');
     select.replaceChildren();
     for (const variant of layouts.variants) {
@@ -786,6 +801,73 @@ function renderVariants() {
     document.getElementById('delete-variant').disabled = layouts.variants.length <= 1;
     for (const id of ['create-variant','copy-variant']) document.getElementById(id).disabled = layouts.variants.length >= YardMap.maxVariants;
 }
+function openComparison() {
+    if (layouts.variants.length < 2 || activeDrag) return;
+    for (const select of [compareA,compareB]) {
+        select.replaceChildren();
+        layouts.variants.forEach(({id,project:plan},index)=>{
+            const option = document.createElement('option');
+            option.value = id;
+            option.textContent = (index+1)+' · '+(id===layouts.activeId ? project : plan).name;
+            select.appendChild(option);
+        });
+    }
+    compareA.value = layouts.activeId;
+    compareB.value = layouts.variants.find(item=>item.id!==layouts.activeId).id;
+    renderComparison();
+    comparison.showModal();
+    comparison.scrollTop = 0;
+}
+
+function renderComparison() {
+    const names = [], summaries = [];
+    for (const select of [compareA,compareB]) {
+        select.dataset.previous = select.value;
+        const variant = layouts.variants.find(item=>item.id===select.value);
+        const plan = variant.id===layouts.activeId ? project : variant.project;
+        names.push(plan.name);
+        summaries.push(YardMap.compareSummary(plan));
+    }
+    document.getElementById('comparison-pair').textContent = 'А — '+names[0]+' · Б — '+names[1];
+    const rows = document.getElementById('comparison-rows');
+    rows.replaceChildren();
+    function row(label, read) {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = label;
+        tr.appendChild(th);
+        for (const summary of summaries) {
+            const td = document.createElement('td');
+            td.textContent = String(read(summary));
+            tr.appendChild(td);
+        }
+        rows.appendChild(tr);
+    }
+    function section(label) {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.colSpan = 3;
+        th.textContent = label;
+        tr.appendChild(th);
+        rows.appendChild(tr);
+    }
+    const number = value => value.toFixed(2).replace('.',',');
+    const area = (label,read) => row(label, s=>s.plot===null ? '—' : number(read(s)));
+    row('Размещено',s=>s.placed);
+    row('В ожидании',s=>s.waiting);
+    area('Площадь участка, м²',s=>s.plot);
+    area('Доля покрытия, %',s=>s.percent);
+    section('Покрытие внутри участка, м²');
+    area('Всего',s=>s.covered);
+    for (const [key,label] of Object.entries(YardMap.categoryLabels)) area(label,s=>s.categories[key]);
+    section('Проверки правил');
+    const labels = {violation:'Отклонения', insufficient_data:'Недостаточно данных',
+        source_pending:'Источник не проверен полностью', pass:'Расстояние выдержано',
+        not_applicable:'Не применяется'};
+    for (const [key,label] of Object.entries(labels)) row(label,s=>s.plot===null ? '—' : s.statuses[key]);
+}
+
 function prepareVariantChange() {
     cancelDrag();
     try { YardMap.serializeProject(project); }

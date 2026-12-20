@@ -212,6 +212,38 @@ test('YM-025 точное перемещение на экране 360 пикс�
     await expect(summary).toContainText('Запад 2 м · Восток 13 м · Север 5 м');
 });
 
+test('YM-028 сравнение вариантов без переключения и сброса истории', async ({page, hasTouch}) => {
+    const press = await start(page,hasTouch);
+    await press('#variants-panel summary');
+    await expect(page.locator('#compare-variants')).toBeDisabled();
+    await press('#create-variant');
+    await press('#plot-settings summary');
+    await page.locator('#plot-width').fill('10');
+    await press('#create-plot');
+    await expect(page.locator('#area-summary')).toContainText('350.00 м²');
+    const saved = await page.evaluate(()=>JSON.stringify(localStorage));
+    const history = await page.locator('#history-status').textContent();
+    const active = await page.locator('#variant-select').inputValue();
+    await press('#compare-variants');
+    const dialog = page.locator('#comparison');
+    const values = name => dialog.getByRole('row',{name:new RegExp('^'+name+' ')}).locator('td');
+    await expect(values('Размещено')).toHaveText(['0','1']);
+    await expect(values('Площадь участка, м²')).toHaveText(['350,00','700,00']);
+    await expect(values('Постройки')).toHaveText(['0,00','30,00']);
+    await page.locator('#compare-a').selectOption('variant-1');
+    await expect(values('Доля покрытия, %')).toHaveText(['4,29','0,00']);
+    await expect(page.locator('#compare-b')).toHaveValue(active);
+    await page.setViewportSize({width:320,height:640});
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await press('#close-comparison');
+    await expect(page.locator('#variant-select')).toHaveValue(active);
+    await expect(page.locator('#history-status')).toHaveText(history);
+    expect(await page.evaluate(()=>JSON.stringify(localStorage))).toBe(saved);
+    await press('#undo-action');
+    await expect(page.locator('#area-summary')).toContainText('700.00 м²');
+});
+
 test('YM-026 линейка поверх дома, масштаб, сдвиг и выход', async ({page, hasTouch}) => {
     if (hasTouch) await page.setViewportSize({width:360,height:740});
     const press = await start(page,hasTouch);
