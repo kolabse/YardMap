@@ -727,3 +727,5 @@ body { padding: 12px; }
     #comparison table { font-size: 14px; }
     #comparison th, #comparison td { padding: 7px 3px; }
 }
+#restore-options { max-height: 35vh; overflow-y: auto; overflow-wrap: anywhere; }
+#restore-options label { display: block; padding: 6px 0; cursor: pointer; }

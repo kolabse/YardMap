@@ -32,7 +32,25 @@
         return {placed, waiting:plan.objects.length-placed, plot:plan.plot ? plot : null,
             covered, percent, categories, statuses};
     }
-    const api = { normalizeLayouts, cloneProject, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants, compareSummary };
+    // Both inputs are validated collections. A null destination is a fresh browser.
+    function appendLayouts(destination, backup, selected) {
+        const items = backup.variants.filter(item=>selected.has(item.id));
+        if (!items.length) throw new Error('Выберите хотя бы один вариант.');
+        const variants = destination ? [...destination.variants] : [];
+        if (variants.length + items.length > maxVariants) throw new Error('Превышен лимит в 50 вариантов.');
+        let nextVariantId = destination?.nextVariantId ?? 1;
+        const sourceIds = new Set(backup.variants.map(item=>item.id));
+        let activeId = destination?.activeId;
+        for (const item of items) {
+            while (sourceIds.has('variant-'+nextVariantId)) nextVariantId++;
+            if (nextVariantId >= Number.MAX_SAFE_INTEGER-1) throw new Error('Исчерпаны номера вариантов.');
+            const id = 'variant-'+nextVariantId++;
+            variants.push({id,project:cloneProject(item.project)});
+            if (!destination && item.id===backup.activeId) activeId=id;
+        }
+        return {workspaceVersion:1,activeId:activeId ?? variants[0].id,nextVariantId,variants};
+    }
+    const api = { normalizeLayouts, cloneProject, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants, compareSummary, appendLayouts };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else Object.assign(globalThis.YardMap ||= {},api);
 })();

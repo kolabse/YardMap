@@ -156,10 +156,18 @@
                 <input id="project-name" type="text" maxlength="200" value="Мой участок">
                 <button id="export-project">Скачать текущий вариант (JSON)</button>
                 <button id="export-layouts" type="button" class="secondary-button">Скачать все варианты (JSON)</button>
-                <p>Резервная копия содержит все варианты этой вкладки. Открыть её целиком пока нельзя.</p>
-                <p id="project-file-status" role="status" aria-live="polite"></p>
                 <label for="import-project">Открыть JSON одного варианта</label>
                 <input id="import-project" type="file" accept=".json,application/json">
+                <label for="import-layouts">Восстановить из резервной копии</label>
+                <input id="import-layouts" type="file" accept=".json,application/json">
+                <div id="restore-confirmation" class="confirmation-panel" hidden>
+                    <p>Выберите варианты. Текущие планы сохранятся, даже если названия совпадают.</p>
+                    <div id="restore-options"></div>
+                    <p id="restore-summary" role="status"></p>
+                    <button id="confirm-restore" type="button">Добавить выбранные</button>
+                    <button id="cancel-restore" type="button" class="secondary-button">Отмена</button>
+                </div>
+                <p id="project-file-status" role="status" aria-live="polite"></p>
                 <button id="retry-autosave" class="secondary-button" hidden>Повторить сохранение</button>
                 <button id="replace-stored-project" class="secondary-button" hidden>Заменить сохранённую запись</button>
                 <div id="storage-replacement-confirmation" class="confirmation-panel" hidden>

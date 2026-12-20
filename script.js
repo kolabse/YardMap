@@ -1,6 +1,8 @@
 // UI/controller state is deliberately separate from serializable project data.
 let project = YardMap.createProject();
 let layouts = YardMap.createLayoutCollection(project);
+const emptyWorkspace = JSON.stringify(layouts);
+let pendingRestore = null;
 let pendingVariantDeletion = null;
 let pendingObjectDeletion = null;
 let objectPanelId = null;
@@ -252,6 +254,10 @@ document.getElementById('download-conflict').addEventListener('click',exportProj
 document.getElementById('export-project').addEventListener('click', exportProject);
 document.getElementById('export-layouts').addEventListener('click', exportLayouts);
 document.getElementById('import-project').addEventListener('change', readProjectFile);
+document.getElementById('import-layouts').addEventListener('change', event=>readProjectFile(event,true));
+document.getElementById('restore-options').addEventListener('change', updateRestoreSelection);
+document.getElementById('cancel-restore').addEventListener('click',cancelProjectImport);
+document.getElementById('confirm-restore').addEventListener('click',confirmRestore);
 document.getElementById('confirm-import').addEventListener('click', confirmProjectImport);
 document.getElementById('cancel-import').addEventListener('click', cancelProjectImport);
 document.getElementById('building-type').addEventListener('change', () => {
@@ -628,16 +634,96 @@ function stageProjectImport(text) {
         document.getElementById('project-file-status').textContent = error.message;
     }
 }
-async function readProjectFile(event) {
+function freshWorkspace() {
+    return committedSaveStatus.state === 'empty' && JSON.stringify(currentLayouts(project)) === emptyWorkspace;
+}
+function stageRestore(text) {
+    const backup = YardMap.parseLayouts(text);
+    const fresh = freshWorkspace();
+    const names = new Set(fresh ? [] : layouts.variants.map(item=>item.project.name.trim()));
+    const seen = new Set();
+    for (const {project:plan} of backup.variants) {
+        const name = plan.name.trim();
+        if (seen.has(name)) names.add(name);
+        seen.add(name);
+    }
+    const options = document.getElementById('restore-options');
+    options.replaceChildren();
+    const inputs = backup.variants.map((item,index)=>{
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = item.id;
+        input.checked = true;
+        const notes = [`объектов — ${item.project.objects.length}`];
+        if (item.id === backup.activeId) notes.push('активный в копии');
+        if (names.has(item.project.name.trim())) notes.push('название совпадает');
+        if (item.project.background?.dataUrl === null) notes.push('без изображения подложки');
+        label.append(input, ` ${index+1}. `+[item.project.name, ...notes].join(' · '));
+        options.appendChild(label);
+        return input;
+    });
+    pendingRestore = {backup,inputs};
+    document.getElementById('restore-confirmation').hidden = false;
+    document.getElementById('project-file-status').textContent = 'Копия проверена. Выберите варианты для добавления.';
+    updateRestoreSelection();
+}
+function updateRestoreSelection() {
+    if (!pendingRestore) return;
+    const selected = new Set(pendingRestore.inputs.filter(input=>input.checked).map(input=>input.value));
+    const free = YardMap.maxVariants - (freshWorkspace() ? 0 : layouts.variants.length);
+    const excess = selected.size > free;
+    document.getElementById('restore-summary').textContent =
+        `Выбрано ${selected.size} из ${pendingRestore.inputs.length}. Свободных мест — ${free}.` +
+        (free === 0 ? ' Достигнут лимит в 50 вариантов.' : excess ? ' Снимите лишние отметки.' : '');
+    document.getElementById('confirm-restore').disabled = !selected.size || excess;
+    return selected;
+}
+function confirmRestore() {
+    const request = pendingRestore;
+    if (!request) return;
+    withStorageLock(()=>{
+        if (request !== pendingRestore) return;
+        const status = document.getElementById('project-file-status');
+        try {
+            if (storageBlocked) throw new Error('Автосохранение приостановлено. Проверьте сохранённую запись.');
+            cancelDrag();
+            const selected = updateRestoreSelection();
+            const fresh = freshWorkspace();
+            const next = YardMap.appendLayouts(fresh ? null : currentLayouts(project), request.backup, selected);
+            const saved = projectStore.save(next);
+            if (saved.conflict) throw new Error('Данные изменились в другой вкладке. Сохраните свои изменения и обновите страницу.');
+            if (!saved.ok) throw new Error(saved.error);
+            layouts = next;
+            cancelProjectImport();
+            cancelVariantDeletion();
+            if (fresh) {
+                project = layouts.variants.find(item=>item.id===layouts.activeId).project;
+                selectedId = highlightedType = null;
+                history.reset(project);
+                syncProjectFields();
+                render();
+            } else renderVariants();
+            setSaveStatus('saved','Сохранено в этом браузере.');
+            status.textContent = `Добавлено вариантов — ${selected.size}. Откройте «Варианты планировки» для выбора.`;
+        } catch (error) { status.textContent = 'Не удалось восстановить копию. ' + error.message; }
+    });
+}
+async function readProjectFile(event, backup = false) {
     const file = event.target.files[0];
     cancelProjectImport();
     if (!file) return;
     const request = importRequest;
     document.getElementById('project-file-status').textContent = 'Чтение файла…';
     try {
-        if (file.size > YardMap.maxProjectFileBytes) throw new Error('Файл проекта слишком большой (максимум 2 МиБ).');
+        if (backup) {
+            if (file.size > YardMap.maxProjectFileBytes * YardMap.maxVariants + 65536) throw new Error('Файл резервной копии слишком большой.');
+        } else if (file.size > YardMap.maxProjectFileBytes) throw new Error('Файл проекта слишком большой (максимум 2 МиБ).');
         const text = await file.text();
-        if (request === importRequest) stageProjectImport(text);
+        if (request === importRequest) {
+            if (backup) stageRestore(text);
+            else stageProjectImport(text);
+        }
     } catch (error) {
         if (request === importRequest) document.getElementById('project-file-status').textContent = `Не удалось открыть файл: ${error.message}`;
     } finally {
@@ -646,6 +732,9 @@ async function readProjectFile(event) {
 }
 function cancelProjectImport() {
     importRequest++;
+    pendingRestore = null;
+    document.getElementById('restore-confirmation').hidden = true;
+    document.getElementById('restore-options').textContent = '';
     pendingImport = null;
     document.getElementById('import-confirmation').hidden = true;
     document.getElementById('project-file-status').textContent = '';
