@@ -122,10 +122,10 @@
                     element = document.createElement('div');
                     element.dataset.id = object.id;
                     element.addEventListener('pointerdown', this.onDrag);
-                    element.addEventListener('click',()=>this.onSelect(object.id));
-                    element.addEventListener('focus',()=>this.onSelect(object.id));
+                    element.addEventListener('click',event=>this.onSelect(object.id,event));
+                    element.addEventListener('focus',event=>this.onSelect(object.id,event));
                     element.addEventListener('keydown',event=>{
-                        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.onSelect(object.id); }
+                        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.onSelect(object.id,event); }
                     });
                     element.setAttribute('role','button'); element.tabIndex=0;
                     const label = document.createElement('span'); label.className='building-name'; element.appendChild(label);

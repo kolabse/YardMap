@@ -1520,3 +1520,43 @@ test('YM-026 ruler keeps metre points through zoom and pan without editing the p
     assert.equal(snapshot(),before);
     assert.equal(storage.writes,writes);
 });
+
+test('YM-027 overlapping houses offer a choice before drag and preserve history and order', () => {
+    const storage=memoryStorage(), app=editor({storage}), get=app.get;
+    app.add(); app.add();
+    app.run('YardMap.placeObject(project,project.objects[0].id,3,4); YardMap.placeObject(project,project.objects[1].id,4,5); project.objects[0].locked=true; selectedId=null; render()');
+    const dialog=get('overlap-picker');
+    dialog.showModal=()=>{dialog.open=true;};
+    dialog.close=()=>{dialog.open=false;};
+    const snapshot=()=>app.run('JSON.stringify([project,history.counts()])');
+    const before=snapshot(), writes=storage.writes;
+    const top=app.run('renderer.elements.get(project.objects[1].id)');
+    const point=app.run('YardMap.toScreen({x:5,y:6},view)');
+    const event={currentTarget:top,clientX:point.x,clientY:point.y,button:0,detail:1,preventDefault(){}};
+    top.listeners.pointerdown(event);
+    assert.equal(app.run('!!activeDrag'),false,'overlapping objects must not start a drag');
+    top.listeners.click(event);
+    assert.equal(dialog.open,true);
+    const choices=get('overlap-options').children;
+    assert.equal(choices.length,2);
+    assert.match(choices[0].textContent,/Дом.*3.*4.*закрепл/i);
+    assert.match(choices[1].textContent,/Дом.*4.*5/);
+    choices[0].listeners.click();
+    assert.equal(dialog.open,false);
+    assert.equal(app.run('selectedId===project.objects[0].id'),true);
+    assert.equal(snapshot(),before);
+    assert.equal(storage.writes,writes);
+});
+
+test('YM-027 tree and path hits respect the crown and exclude waiting objects', () => {
+    const app=editor(); app.add();
+    app.run('YardMap.placeObject(project,YardMap.addObject(project,"path",6,6).id,2,2); YardMap.placeObject(project,YardMap.addObject(project,"tree",4,4).id,5,5); render()');
+    assert.equal(app.run('typeof objectsAtPoint'),'function');
+    const types=(x,y)=>app.run(`objectsAtPoint({x:${x},y:${y}}).map(o=>o.type).join(",")`);
+    assert.equal(types(5,5),'path,tree');
+    assert.equal(types(3.1,3.1),'path');
+    assert.equal(types(1,1),'');
+    app.run('YardMap.placeObject(project,YardMap.addObject(project,"communication",6,6,{kind:"line",dx:6,dy:6}).id,2,2); render()');
+    assert.equal(types(5,5),'path,tree,communication');
+    assert.equal(types(2.5,7.5),'path');
+});

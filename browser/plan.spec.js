@@ -261,3 +261,80 @@ test('YM-026 линейка поверх дома, масштаб, сдвиг и
     await expect(page.locator('#measurement-summary')).toContainText('Запад 3 м · Восток 12 м');
     expect(await page.evaluate(()=>JSON.stringify(localStorage))).toBe(saved);
 });
+
+test('YM-027 выбор одноимённых домов без переноса и изменения истории', async ({page, hasTouch}) => {
+    const press = await start(page,hasTouch);
+    await press('#open-catalog');
+    await press('#catalog-coordinates summary');
+    await page.locator('#catalog-x').fill('4');
+    await page.locator('#catalog-y').fill('5');
+    await press('#place-exact');
+    const houses = page.locator('.plot-container .building');
+    await expect(houses).toHaveCount(2);
+    const saved = await page.evaluate(()=>JSON.stringify(localStorage));
+    const history = await page.locator('#history-status').textContent();
+    const order = () => houses.evaluateAll(items=>items.map(el=>el.dataset.id));
+    const ids = await order();
+    const dialog = page.locator('#overlap-picker');
+    const choices = page.locator('#overlap-options button');
+    const first = houses.first();
+    const tap = async () => {
+        const box = await first.boundingBox();
+        const point = [box.x+box.width/2, box.y+box.height/2];
+        if (hasTouch) await page.touchscreen.tap(...point);
+        else await page.mouse.click(...point);
+    };
+    await tap();
+    await expect(dialog).toBeVisible();
+    await expect(choices).toHaveCount(2);
+    await expect(choices.first()).toContainText('Дом · X 3 м · Y 4 м');
+    await expect(choices.last()).toContainText('Дом · X 4 м · Y 5 м');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(houses.last()).toHaveAttribute('aria-pressed','true');
+    await tap();
+    await press('#overlap-options button:first-child');
+    await expect(first).toHaveAttribute('aria-pressed','true');
+    await first.press('Enter');
+    await expect(choices.first()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(houses.last()).toHaveAttribute('aria-pressed','true');
+    await expect(dialog).toBeHidden();
+    expect(await order()).toEqual(ids);
+    await expect(page.locator('#history-status')).toHaveText(history);
+    expect(await page.evaluate(()=>JSON.stringify(localStorage))).toBe(saved);
+});
+
+test('YM-027 закреплённое дерево над дорожкой и одиночный выбор за краем кроны', async ({page, hasTouch}) => {
+    const press = await start(page,hasTouch);
+    for (const [type,width,coord] of [['path','6','10'],['tree','4','13']]) {
+        await press('#open-catalog');
+        await page.locator('#building-type').selectOption(type);
+        await page.locator('#building-width').fill(width);
+        if (type === 'path') await page.locator('#building-length').fill('6');
+        await press('#catalog-coordinates summary');
+        await page.locator('#catalog-x').fill(coord);
+        await page.locator('#catalog-y').fill(coord);
+        await press('#place-exact');
+    }
+    await press('#lock-object');
+    await page.locator('#fit-view').evaluate(el=>el.scrollIntoView({block:'start'}));
+    const tree = page.locator('.plot-container [data-type="tree"].building');
+    const path = page.locator('.plot-container [data-type="path"].building');
+    const hit = async fraction => {
+        const box = await tree.boundingBox();
+        const point = [box.x+box.width*fraction,box.y+box.height*fraction];
+        if (hasTouch) await page.touchscreen.tap(...point);
+        else await page.mouse.click(...point);
+    };
+    await hit(0.5);
+    const choices = page.locator('#overlap-options button');
+    await expect(choices).toHaveCount(2);
+    await expect(choices.last()).toContainText('Закреплён');
+    await press('#overlap-options button:last-child');
+    await expect(tree).toHaveAttribute('aria-pressed','true');
+    await hit(0.06);
+    await expect(page.locator('#overlap-picker')).toBeHidden();
+    await expect(path).toHaveAttribute('aria-pressed','true');
+});

@@ -603,6 +603,27 @@ body { padding: 12px; }
 #cancel-placement { flex: 0 0 80px; }
 .plot-container.placing { cursor: crosshair; }
 .plot-container.placing .building { pointer-events: none; }
+#overlap-picker {
+    width: min(390px, 94vw); box-sizing: border-box; max-height: 85dvh;
+    padding: 0 14px 14px; border: 1px solid #c6d6cb; border-radius: 12px;
+    color: #143e27; overscroll-behavior: contain;
+}
+#overlap-picker::backdrop { background: #102a2040; }
+#overlap-picker header {
+    display: flex; justify-content: space-between; align-items: center;
+    background: white; position: sticky; top: 0; padding: 6px 0;
+}
+#overlap-title { font-size: 19px; margin: 0; }
+#close-overlap { width: 44px; margin: 0; font-size: 24px; background: transparent; color: #145633; }
+#overlap-options { display: grid; gap: 8px; }
+#overlap-options button {
+    margin: 0; padding: 10px 12px; text-align: left; white-space: pre-line;
+    overflow-wrap: anywhere; font-weight: normal; font-size: 14px; line-height: 1.5;
+    color: #17432d; background: #f4f8f5; border: 1px solid #c6d6cb;
+    border-radius: 6px; scroll-margin-top: 64px;
+}
+#overlap-options button::first-line { font-size: 16px; font-weight: bold; }
+#overlap-options button:hover, #overlap-options button:focus-visible { background: #dcefe1; }
 #catalog-panel, #quick-properties {
     box-sizing: border-box;
     width: min(340px, 100%);
