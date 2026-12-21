@@ -106,12 +106,59 @@
         document.getElementById('measurement-values').textContent = full.join(' · ');
     }
 
+    // Reserve badges first. The selected object paints above the others, then
+    // equal z-index objects paint in DOM order. Never reorder drag targets.
+    function fitObjectLabels(container) {
+        const bounds = container.getBoundingClientRect();
+        const objects = [...container.children].filter(el=>el.classList.contains('building'))
+            .reverse().sort((a,b)=>b.style.zIndex-a.style.zIndex);
+        const occupied = [];
+        const changes = [];
+        const fits = box => box.left>=bounds.left && box.right<=bounds.right &&
+            box.top>=bounds.top && box.bottom<=bounds.bottom &&
+            !occupied.some(r=>box.left<r.right+2 && box.right>r.left-2 &&
+                box.top<r.bottom+2 && box.bottom>r.top-2);
+        for (const object of objects) {
+            for (const mark of object.children) {
+                if (!mark.classList.contains('building-mark')) continue;
+                const box = mark.getBoundingClientRect();
+                if (fits(box)) occupied.push(box);
+                else changes.push(()=>{ mark.hidden=true; });
+            }
+        }
+        for (const object of objects) {
+            const rect = object.getBoundingClientRect();
+            const name = object.children[0];
+            const box = name.getBoundingClientRect();
+            const gap = object.classList.contains('circle-object') ? rect.width*0.15 : 2;
+            const space = rect.height - box.height;
+            const left = rect.left + (rect.width-box.width)/2;
+            let placed = false;
+            if (box.width+2*gap<=rect.width && space>=2*gap) {
+                for (const offset of [gap, space-gap, space/2]) {
+                    const top = rect.top+offset;
+                    const candidate = {left,top,right:left+box.width,bottom:top+box.height};
+                    if (!fits(candidate)) continue;
+                    occupied.push(candidate);
+                    const inset = offset-object.clientTop;
+                    changes.push(()=>{ name.style.top = inset+'px'; });
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed) changes.push(()=>{ name.hidden=true; });
+            // Allow for the warning and focus outlines outside the border box.
+            occupied.push({left:rect.left-6, right:rect.right+6, top:rect.top-6, bottom:rect.bottom+6});
+        }
+        changes.forEach(apply=>apply());
+    }
+
     // Measure once after inserting all labels, then hide collisions in the same
     // order as the measurements. The summary retains every hidden value.
     function fitMeasurements(container) {
         const bounds = container.getBoundingClientRect();
         const buildings = [...container.children].filter(el => el.classList.contains('building'));
-        const occupied = [...buildings, document.getElementById('history-controls'), document.getElementById('selection-actions')]
+        const occupied = [...buildings, ...document.querySelectorAll('.building-mark'), document.getElementById('history-controls'), document.getElementById('selection-actions')]
             .filter(el => !el.hidden)
             .map(el => el.getBoundingClientRect());
         const changes = [];
@@ -236,6 +283,7 @@
                 if(object.assessment?.ownership==='neighbor')element.className+=' neighbor-building';
                 if(this.focusedCheck?.objectIds.includes(object.id))element.className+=' focused-building';
                 element.children[0].textContent = object.name;
+                element.children[0].hidden = waiting;
                 element.setAttribute('aria-pressed',String(object.id === selectedId));
                 element.dataset.type = object.type;
                 if(object.geometry?.kind==='circle')element.className+=' circle-object';
@@ -281,6 +329,15 @@
                     this.waitingArea.appendChild(card);
                 } else {
                     const bounds=api.objectRect(object);
+                    const mark = symbol => {
+                        const badge = document.createElement('span');
+                        badge.className = 'building-mark ' + (symbol==='!'?'warning-mark':'selection-mark');
+                        badge.setAttribute('aria-hidden','true');
+                        badge.textContent = symbol;
+                        element.appendChild(badge);
+                    };
+                    if (object.id===selectedId) mark('✓');
+                    if (outside || analysis.invalidObjectIds.has(object.id)) mark('!');
                     const position = api.toScreen({x:bounds.left,y:bounds.top}, view);
                     element.style.left = position.x + 'px';
                     element.style.top = position.y + 'px';
@@ -291,6 +348,7 @@
             this.waitingArea.scrollLeft = waitingScroll;
             document.getElementById('outside-warning').textContent = outsideObjects.length
                 ? `За границами участка: ${outsideObjects.length} (${outsideObjects.map(object => object.name).join(', ')}). Объекты сохранены. Увеличьте участок или переместите их.` : '';
+            fitObjectLabels(this.container);
             this.renderMeasurements(project, selectedId, view, analysis);
             return view;
         }
