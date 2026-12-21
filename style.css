@@ -1173,11 +1173,11 @@ body { padding: 12px; }
     #pan-mode .compact-tool { display: block; margin: auto; }
     #compact-tools { display: block; flex: none; margin: 0; }
     #compact-tools .view-buttons { gap: 4px; }
-    #compact-tools button { margin: 0; padding: 0; flex: 0 0 44px; border-radius: var(--radius); }
-    #compact-tools #open-catalog { flex-basis: 110px; }
+    #compact-tools button { margin: 0; padding: 0; flex: none; width: 44px; border-radius: var(--radius); }
+    #compact-tools #open-catalog { width: 110px; }
     #compact-tools #open-zoom {
         display: flex; align-items: center; justify-content: center;
-        gap: 5px; flex-basis: 76px; font-size: 14px; font-variant-numeric: tabular-nums;
+        gap: 5px; width: 76px; font-size: 14px; font-variant-numeric: tabular-nums;
     }
     #zoom-menu:popover-open {
         position: fixed; inset: 54px auto auto; margin: 0; padding: 6px;
@@ -1185,16 +1185,14 @@ body { padding: 12px; }
         border: 1px solid var(--line); border-radius: var(--panel-radius);
         box-shadow: 0 6px 24px #172f2933;
     }
-    #compact-tools #fit-view { flex-basis: 112px; }
-    #zoom-menu button { width: 44px; }
-    #zoom-menu #fit-view { width: 112px; }
+    #compact-tools #fit-view { width: 112px; }
     #plan-tools:has(#placement-bar[hidden]), body:has(#placement-bar:not([hidden])) #compact-tools { display: none; }
     .plan-workspace .plot-container { height: max(130px, calc(100dvh - 124px)); }
-    .workspace-header:has(#save-badge:not([data-state=saved])) #open-catalog { flex-basis: 44px; }
+    .workspace-header:has(#save-badge:not([data-state=saved])) #open-catalog { width: 44px; }
     .workspace-header:has(#save-badge:not([data-state=saved])) #open-catalog span { display: none; }
     .workspace-header:has(#save-badge:not([data-state=saved])) #open-catalog svg { display: block; margin: auto; }
     @media (max-width: 620px) {
-        #compact-tools #open-catalog { flex-basis: 44px; }
+        #compact-tools #open-catalog { width: 44px; }
         #open-catalog span { display: none; }
         #open-catalog svg { display: block; margin: auto; }
     }
