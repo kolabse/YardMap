@@ -21,7 +21,10 @@ assessmentField('add-window').addEventListener('click',function addWindow(){
         YardMap.updateObject(project,o.id,{assessment:a});
     });
 });
-assessmentField('rule-filter').addEventListener('change',render);
+assessmentField('rule-filter').addEventListener('change',()=>{
+    // Filtering does not change geometry. A full render would cancel the active tool.
+    renderer.renderPlacementReport(project,renderer.analysis);
+});
 function readObjectAssessment() {
     const a=YardMap.objectAssessment(selectedObject()?.assessment);
     for(const key of ['ownership','purpose','standalone','measurement','drainage'])a[key]=assessmentField('object-'+key).value;
