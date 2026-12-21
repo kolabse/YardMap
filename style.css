@@ -1169,6 +1169,8 @@ body { padding: 12px; }
         padding: 10px; margin: 6px 0; font-size: 15px; line-height: 1.4;
     }
     #check-incomplete li { background: #fff8df; border-color: #d69c26; }
+    #check-incomplete li[data-check="object-fields"] { background: var(--mint); border-color: var(--accent); }
+    #check-incomplete .check-action, #check-editor-title { overflow-wrap: anywhere; white-space: normal; }
     #check-incomplete .check-action { scroll-margin-block: 90px; min-height: 44px; }
     #check-editor form { padding: 14px 0; }
     #check-editor-title { font-size: 19px; margin: 0 0 12px; }

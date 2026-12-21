@@ -2,7 +2,7 @@
     const api = globalThis.YardMap;
     const sideNames = { left: 'западной', right: 'восточной', top: 'северной', bottom: 'южной' };
     function boundary(c) {
-        return c.edgeLabel?' — '+c.edgeLabel:c.side?' — '+sideNames[c.side]+' стороны':'';
+        return c.edgeLabel?' — '+c.edgeLabel:c.side?' — у '+sideNames[c.side]+' стороны':'';
     }
     function checkMetric(c) {
         if (c.metric==='condition') return 'Условие соединения/стока';
@@ -84,7 +84,41 @@
             addAction(parent,'Указать полосность',()=>globalThis.openPanel('assessment-panel','assessment-lanes-'+side));
         }
     }
-    function addCheckFields(item,check) {
+    function checkTitle(check) {
+        if(check.ruleId==='B01' && check.missing.includes('Назначение объекта'))
+            return 'Назначение не указано. Отступ до границы';
+        if(check.ruleId==='P01' && check.missing.includes('Назначение объектов'))
+            return 'Назначение не указано. Применимость условия «'+check.title+'» не определена';
+        return check.title;
+    }
+    function addPairFields(item,check,objects,names) {
+        for(const targetId of check.objectIds) {
+            const object=objects.get(targetId);
+            const a=object.assessment;
+            const fields=[];
+            for(const name of check.missing) {
+                if(a.purpose==='unknown' && (name==='Назначение объектов' ||
+                    name==='Назначение соседнего объекта' && a.ownership==='neighbor'))
+                    fields.push(['purpose','Назначение']);
+                if(name==='Принадлежность объектов' && a.ownership==='unknown')
+                    fields.push(['ownership','Принадлежность']);
+                if(a.measurement==='unknown' && (name==='Измеряемые контуры стен' ||
+                    name==='Стена соседнего объекта' && a.ownership==='neighbor'))
+                    fields.push(['measurement','Контур стены']);
+                if(name==='Отдельно стоящее сооружение' && a.purpose!=='house' && a.standalone==='unknown')
+                    fields.push(['standalone','Отдельно стоящий объект']);
+            }
+            for(const [field,label] of fields) {
+                const id='object-'+field;
+                const title=label+' · '+names.get(targetId);
+                const button=addAction(item,title,event=>
+                    globalThis.editCheckFields(title,[id],event.currentTarget,object));
+                button.dataset.field=id;
+                button.dataset.target=targetId;
+            }
+        }
+    }
+    function addCheckFields(item,check,shared) {
         const side={left:'west',right:'east',top:'north',bottom:'south'}[check.side];
         for(const name of check.missing) {
             let id=projectFields[name];
@@ -96,7 +130,11 @@
             if(name==='Контур стены и выступы') {
                 for(const direction of ['left','right','top','bottom']) ids.push('object-projection-'+direction);
             }
-            const button=addAction(item,'Указать '+name.toLowerCase(),
+            const common=id.startsWith('object-');
+            if(common && shared.querySelector('[data-field="'+id+'"]')) continue;
+            const label=id.endsWith('-side') ? 'соседство '+sideNames[check.side]+' стороны' :
+                id.startsWith('assessment-lanes-') ? 'полосность у '+sideNames[check.side]+' стороны' : name.toLowerCase();
+            const button=addAction(common?shared:item,'Указать '+label,
                 event=>globalThis.editCheckFields(name,ids,event.currentTarget));
             button.dataset.field=id;
         }
@@ -467,6 +505,7 @@
             legend.scrollTop = scroll;
         }
         renderObjectChecks(project, selectedId) {
+            const objectsById=new Map(project.objects.map(o=>[o.id,o]));
             const names=new Map(project.objects.map((o,i)=>[o.id,o.name+' · №'+(i+1)]));
             document.getElementById('object-check-title').textContent=names.get(selectedId);
             const related=c=>c.objectIds.includes(selectedId);
@@ -476,6 +515,11 @@
                 violations:issues.filter(c=>c.kind!=='overlap'),
                 incomplete:this.analysis.checks.filter(c=>related(c) && ['insufficient_data','source_pending'].includes(c.status))
             };
+            const shared=document.createElement('li');
+            shared.dataset.check='object-fields';
+            const heading=document.createElement('strong');
+            heading.textContent='Общие сведения об объекте';
+            shared.appendChild(heading);
             for(const [key,checks] of Object.entries(groups)) {
                 const section=document.getElementById('check-'+key);
                 section.hidden=!checks.length;
@@ -485,7 +529,7 @@
                     const item=document.createElement('li');
                     const title=document.createElement('strong');
                     const objects=check.objectIds.map(id=>names.get(id)).join(' ↔ ');
-                    title.textContent=check.objectIds.length>1 ? objects : check.title || 'Выход за границы';
+                    title.textContent=check.objectIds.length>1 ? objects : checkTitle(check) || 'Выход за границы';
                     item.appendChild(title);
                     const text=document.createElement('p');
                     if(check.kind==='overlap') text.textContent='Контуры пересекаются. Разместите объекты без перекрытия.';
@@ -493,13 +537,15 @@
                         (check.sides.length?' ('+check.sides.map(side=>sideNames[side]).join(', ')+')':'')+'.';
                     else {
                         const parts=[];
-                        if(check.objectIds.length>1) parts.push(check.title+'.');
+                        if(check.objectIds.length>1) parts.push(checkTitle(check)+'.');
                         else title.textContent+=boundary(check);
                         if(check.category==='user' && !check.reason) parts.push('Пользовательское ограничение.');
                         if(check.status==='source_pending') parts.push('Источник не проверен полностью.');
                         if(check.actual!==null || check.metric==='condition') parts.push(checkMetric(check).replace(/(\d)\.(\d)/g,'$1,$2')+'.');
                         if(check.reason) parts.push(check.reason);
-                        if(check.missing.length) parts.push('Нужно указать: '+check.missing.join(', ')+'.');
+                        const missing=check.status==='insufficient_data' && check.objectIds.length===1
+                            ? check.missing.filter(name=>!objectFields[name]) : check.missing;
+                        if(missing.length) parts.push('Нужно указать: '+missing.join(', ')+'.');
                         text.textContent=parts.join(' ');
                     }
                     item.appendChild(text);
@@ -508,10 +554,12 @@
                         item.dataset.boundary=check.side || check.edgeId || '';
                         item.dataset.check=JSON.stringify([check.ruleId,check.objectIds,check.side,
                             check.edgeId,check.lineId,check.windowIndex,check.metric]);
-                        addCheckFields(item,check);
+                        addCheckFields(item,check,shared);
+                        if(check.objectIds.length>1) addPairFields(item,check,objectsById,names);
                     }
                     list.appendChild(item);
                 }
+                if(key==='incomplete' && shared.childElementCount>1) list.prepend(shared);
             }
         }
         renderPlacementReport(project, analysis) {
@@ -559,7 +607,7 @@
                 group.className='check-group';
                 group.dataset.ruleId=first.ruleId;
                 const heading=document.createElement('strong');
-                heading.textContent=first.ruleId==='PROFILE'?'Назначение территории':first.title+boundary(first);
+                heading.textContent=first.ruleId==='PROFILE'?'Назначение территории':checkTitle(first)+boundary(first);
                 const reason=document.createElement('p');
                 reason.textContent=first.ruleId==='PROFILE'
                     ? 'Выберите назначение участка, чтобы определить, какие правила применимы.'
@@ -607,7 +655,7 @@
                 }).join(' ↔ ');
                 const metric=checkMetric(c);
                 button.textContent=grouped ? `${names} — Показать на плане` :
-                    `${names}${boundary(c)}: ${c.title}. ${labels[c.status]}. ${metric}.`;
+                    `${names}${boundary(c)}: ${checkTitle(c)}. ${labels[c.status]}. ${metric}.`;
                 button.addEventListener('click',()=>globalThis.focusPlacementCheck(c));
                 item.appendChild(button);
                 if (!grouped || c.reason || c.actual!==null || c.required!==null) {
