@@ -1067,3 +1067,20 @@ body { padding: 12px; }
     .map-and-cards #waiting-title small { display: none; }
     .map-and-cards .plan-workspace { min-width: 0; }
 }
+
+@media screen {
+    .check-group {
+        margin: 10px 0; padding: 12px; border-radius: var(--radius);
+        background: var(--paper); border-left: 4px solid #d69c26; overflow-wrap: anywhere;
+    }
+    .check-group > p { margin: 6px 0; line-height: 1.4; font-size: 15px; }
+    .check-group summary { color: var(--accent-down); margin-top: 6px; }
+    .check-group .rule-result { border: 0; background: var(--surface); padding: 8px; }
+    .check-group .rule-result button { color: var(--accent-down); background: var(--mint); }
+    .check-group .rule-result a { font-size: 14px; line-height: 1.5; }
+    #placement-issues .check-action {
+        margin: 6px 0; display: block; width: auto; max-width: 100%; text-align: left;
+        background: var(--accent); color: white; font-size: 15px;
+    }
+    #placement-issues .check-action:hover { background: var(--accent-hover); }
+}

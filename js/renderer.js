@@ -1,5 +1,67 @@
 (() => {
     const api = globalThis.YardMap;
+    // Group missing inputs, never measured pairs or violations.
+    function reportRows(checks, filter) {
+        const rows = [], groups = new Map();
+        for (const check of checks) {
+            if (filter==='warnings' && ['pass','not_applicable'].includes(check.status)) continue;
+            if (filter==='violations' && check.status!=='violation') continue;
+            const pair=check.objectIds.length===2 && check.actual===null && check.required===null &&
+                ['P01','F01'].includes(check.ruleId);
+            if (check.status!=='insufficient_data' || !(check.objectIds.length===1 || pair) || !check.missing.length) {
+                rows.push([check]);
+                continue;
+            }
+            const {ruleId,side,edgeId,lineId,windowIndex,metric,actual,required,missing,reason,clause,sourceStatus}=check;
+            const key=JSON.stringify([ruleId,pair,side,edgeId,lineId,windowIndex,metric,actual,required,missing,reason,clause,sourceStatus]);
+            if (!groups.has(key)) {
+                const row=[];
+                groups.set(key,row);
+                rows.push(row);
+            }
+            groups.get(key).push(check);
+        }
+        return rows;
+    }
+
+    const projectFields = {
+        'Назначение территории':'assessment-territory',
+        'Наличие централизованной канализации':'assessment-sewer',
+        'Местный градостроительный отступ':'assessment-local-road'
+    };
+    const objectFields = {
+        'Принадлежность объекта':'ownership',
+        'Назначение объекта':'purpose',
+        'Назначение компостного сооружения':'purpose',
+        'Назначение системы стоков':'purpose',
+        'Категория взрослого дерева / кустарника':'tree-class',
+        'Категория взрослого растения':'tree-class',
+        'Тип и состав стоков':'septic-kind',
+        'Контур стены и выступы':'measurement',
+        'Контур сооружения':'measurement',
+        'Высота стороны постройки':'height',
+        'Направление стока с крыши':'drainage'
+    };
+    function addAction(parent, text, action) {
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='check-action';
+        button.textContent=text;
+        button.addEventListener('click',action);
+        parent.appendChild(button);
+    }
+    function addDataLink(parent, check) {
+        const missing = check.missing.find(name=>projectFields[name]);
+        if (missing) addAction(parent,'Указать '+missing.toLowerCase(),
+            ()=>globalThis.openPanel('assessment-panel',projectFields[missing]));
+        const side={left:'west',right:'east',top:'north',bottom:'south'}[check.side];
+        if (side && check.missing.includes('Соседство стороны')) {
+            addAction(parent,'Указать соседство стороны',()=>globalThis.openPanel('plot-settings',side+'-side'));
+        }
+        if (side && check.missing.includes('Полосность улицы/проезда')) {
+            addAction(parent,'Указать полосность',()=>globalThis.openPanel('assessment-panel','assessment-lanes-'+side));
+        }
+    }
     function metres(value) {
         return String(value).replace('.', ',') + ' м';
     }
@@ -331,26 +393,89 @@
             const countStatus=s=>analysis.checks.filter(c=>c.status===s).length;
             summary.textContent+=` По правилам: отклонений ${countStatus('violation')}, неполных проверок ${countStatus('insufficient_data')+countStatus('source_pending')}. Это не заключение о законности или безопасности участка.`;
             const filter=document.getElementById('rule-filter').value||'warnings';
-            for(const c of analysis.checks) {
-                if(filter==='warnings'&&['pass','not_applicable'].includes(c.status))continue;
-                if(filter==='violations'&&c.status!=='violation')continue;
+            const objects = new Map(project.objects.map((object,i)=>[object.id,{name:object.name,number:i+1}]));
+            const byNumber = (a,b)=>objects.get(a).number-objects.get(b).number;
+            for(const row of reportRows(analysis.checks,filter)) {
+                const first=row[0];
+                if(row.length===1) {
+                    const item=renderCheck(first,false);
+                    addDataLink(item,first);
+                    list.appendChild(item);
+                    continue;
+                }
+                const group=document.createElement('li');
+                group.className='check-group';
+                group.dataset.ruleId=first.ruleId;
+                const heading=document.createElement('strong');
+                heading.textContent=first.ruleId==='PROFILE'?'Назначение территории':first.title+boundary(first);
+                const reason=document.createElement('p');
+                reason.textContent=first.ruleId==='PROFILE'
+                    ? 'Выберите назначение участка, чтобы определить, какие правила применимы.'
+                    : 'Недостаточно данных. Нужно указать: '+first.missing.join(', ')+'.';
+                const details=document.createElement('details');
+                const toggle=document.createElement('summary');
+                const pairs=first.objectIds.length===2;
+                toggle.textContent=(pairs?'Пары и источники':'Объекты и источники')+' ('+row.length+')';
+                const items=document.createElement('ul');
+                // Pair counts grow quadratically. Build their links only on first expansion.
+                const populate=()=>{
+                    if (!details.open || items.children.length) return;
+                    const entries=row.map(check=>({check,ids:[...check.objectIds].sort(byNumber)}));
+                    entries.sort((a,b)=>byNumber(a.ids[0],b.ids[0]) || (pairs ? byNumber(a.ids[1],b.ids[1]) : 0));
+                    for(const {check,ids} of entries) items.appendChild(renderCheck(check,ids));
+                };
+                details.addEventListener('toggle',populate);
+                details.append(toggle,items);
+                group.append(heading,reason);
+                addDataLink(group,first);
+                if (pairs) {
+                    const field=first.ruleId==='P01'?'purpose':'ownership';
+                    const ids=new Set(row.flatMap(check=>check.objectIds));
+                    const target=project.objects.find(o=>ids.has(o.id) && o.assessment[field]==='unknown');
+                    if (target) addAction(group,'Указать сведения для №'+objects.get(target.id).number,
+                        ()=>openObjectField(target.id,field));
+                }
+                group.appendChild(details);
+                list.appendChild(group);
+            }
+            function boundary(c) {
+                return c.edgeLabel?' — '+c.edgeLabel:c.side?' — '+sideNames[c.side]+' стороны':'';
+            }
+            function openObjectField(id,field) {
+                globalThis.selectObject(id,true);
+                document.querySelector('.assessment-properties').open=true;
+                globalThis.openPanel('object-panel','object-'+field);
+            }
+            function renderCheck(c,groupedIds) {
+                const grouped=!!groupedIds;
                 const item=document.createElement('li');item.className='rule-result'+(c.status==='violation'?' placement-issue':'');
                 item.dataset.ruleId=c.ruleId;item.dataset.status=c.status;item.dataset.kind=c.side||c.edgeId?'border-gap':'object-gap';
                 const button=document.createElement('button');button.type='button';
-                const names=c.objectIds.map(id=>project.objects.find(o=>o.id===id)?.name).join(' ↔ ');
+                const names=(groupedIds || c.objectIds).map(id=>{
+                    const object=objects.get(id);
+                    return grouped ? object.name+' · №'+object.number : object.name;
+                }).join(' ↔ ');
                 const metric=c.metric==='condition'?'Условие соединения/стока':c.actual===null?'Расстояние не определено':`${distanceText(c.actual,c.required??0)} м${c.required===null?'':`; минимум ${c.required} м`}`;
-                button.textContent=`${names}${c.edgeLabel?' — '+c.edgeLabel:c.side?' — '+sideNames[c.side]+' стороны':''}: ${c.title}. ${labels[c.status]}. ${metric}.`;
+                button.textContent=grouped ? `${names} — Показать на плане` :
+                    `${names}${boundary(c)}: ${c.title}. ${labels[c.status]}. ${metric}.`;
                 button.addEventListener('click',()=>globalThis.focusPlacementCheck(c));
                 item.appendChild(button);
-                const explanation=document.createElement('p');
-                explanation.textContent=`${c.category==='user'?'Пользовательское ограничение':c.category==='geometry'?'Геометрия соединения':'Требование документа'}. ${c.reason||''}${c.missing.length?' Нужно указать: '+c.missing.join(', ')+'.':''}`;
-                item.appendChild(explanation);
+                if (!grouped || c.reason || c.actual!==null || c.required!==null) {
+                    const explanation=document.createElement('p');
+                    explanation.textContent=grouped ? [c.reason,metric+'.'].filter(Boolean).join(' ') :
+                        `${c.category==='user'?'Пользовательское ограничение':c.category==='geometry'?'Геометрия соединения':'Требование документа'}. ${c.reason||''}${c.missing.length?' Нужно указать: '+c.missing.join(', ')+'.':''}`;
+                    item.appendChild(explanation);
+                }
+                const field=c.missing.find(name=>objectFields[name]);
+                if (field && c.objectIds.length===1) {
+                    addAction(item,'Указать сведения об объекте',()=>openObjectField(c.objectIds[0],objectFields[field]));
+                }
                 if(c.source) {
                     const link=document.createElement('a');link.href=c.source.url;link.target='_blank';link.rel='noopener';
                     link.textContent=`${c.source.document}, п. ${c.clause}; редакция ${c.source.revision||"не сверена"}; проверено ${c.source.checkedAt}`;item.appendChild(link);
                     if(c.source.amendmentUrl){const amendment=document.createElement('a');amendment.href=c.source.amendmentUrl;amendment.target='_blank';amendment.rel='noopener';amendment.textContent=' Изменение №1';item.appendChild(amendment);}
                 }
-                list.appendChild(item);
+                return item;
             }
         }
         renderMeasurements(project, selectedId, view, analysis) {

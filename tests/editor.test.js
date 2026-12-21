@@ -328,6 +328,45 @@ test('moving a polygon vertex updates area and checks; selecting a check highlig
     app.run('undoAction()');assert.equal(app.run('YardMap.areaSummary(project).plot'),area);
 });
 
+test('YM-040 20 houses share a missing purpose prompt while retaining 190 pair checks',()=>{
+    const app=editor();
+    app.run(`
+        project.assessment.territory='gardening';
+        for(let i=0;i<20;i++) YardMap.placeObject(project,YardMap.addObject(project,'house',3,4).id,1+i%4*5,1+Math.floor(i/4)*7);
+        render();
+    `);
+    const rows=app.get('placement-issues').children.filter(row=>row.dataset.ruleId==='P01');
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].className,'check-group');
+    const details=rows[0].children.at(-1);
+    assert.equal(details.children[1].children.length,0);
+    details.open=true;
+    details.listeners.toggle();
+    details.listeners.toggle();
+    const pairs=app.run('document.querySelectorAll(".rule-result").filter(el=>el.dataset.ruleId==="P01")');
+    assert.equal(pairs.length,190);
+    assert.match(pairs[0].children[0].textContent,/№1 ↔ Дом · №2 /);
+    assert.equal(new Set(pairs.map(item=>item.children[0].textContent)).size,190);
+});
+
+test('YM-040 only matching incomplete checks share a row, violations stay separate',()=>{
+    const app=editor();
+    app.run(`
+        for (let i=0;i<5;i++) YardMap.placeObject(project,YardMap.addObject(project,'house',2,2).id,1,1+5*i);
+        const checks=YardMap.analyzePlacement(project).checks;
+        checks[2].missing=['Назначение объекта'];
+        for(const c of checks.slice(3)) Object.assign(c,{status:'violation',missing:[],actual:1,required:2});
+        renderer.renderPlacementReport(project,{issues:[],checks,checkedObjects:5,contacts:0});
+    `);
+    const rows=app.get('placement-issues').children;
+    assert.equal(rows.length,4);
+    assert.equal(rows[0].className,'check-group');
+    assert.equal(rows[1].dataset.status,'insufficient_data');
+    assert.equal(rows[2].dataset.status,'violation');
+    assert.equal(rows[3].dataset.status,'violation');
+    assert.match(app.get('placement-summary').textContent,/отклонений 2, неполных проверок 3/);
+});
+
 test('rule settings and object properties recompute warnings, focus pair and persist through undo',()=>{
     const app=editor();app.add();app.place(2,4);
     app.get('assessment-territory').value='gardening';app.get('assessment-sewer').value='no';
