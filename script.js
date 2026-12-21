@@ -147,7 +147,7 @@ checksButton.addEventListener('click',()=>{
 for (const id of ['close-object-checks','return-to-object']) {
     document.getElementById(id).addEventListener('click',()=>checksDialog.close());
 }
-checksDialog.addEventListener('close',()=>checksButton.focus({preventScroll:true}));
+checksDialog.addEventListener('close',()=>(checksButton.hidden ? propertiesButton : checksButton).focus({preventScroll:true}));
 checksDialog.addEventListener('keydown',event=>event.stopPropagation());
 const basicFields = ['name','width','length','x','y','rotation','status'];
 let invalidProperty = null;
