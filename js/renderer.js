@@ -1,5 +1,26 @@
 (() => {
     const api = globalThis.YardMap;
+    const sideNames = { left: 'западной', right: 'восточной', top: 'северной', bottom: 'южной' };
+    function boundary(c) {
+        return c.edgeLabel?' — '+c.edgeLabel:c.side?' — '+sideNames[c.side]+' стороны':'';
+    }
+    function checkMetric(c) {
+        if (c.metric==='condition') return 'Условие соединения/стока';
+        if (c.actual===null) return 'Расстояние не определено';
+        return distanceText(c.actual,c.required??0)+' м'+(c.required===null?'':'; минимум '+c.required+' м');
+    }
+    function appendSource(item,c) {
+        if (!c.source) return;
+        const link=document.createElement('a');
+        link.href=c.source.url;link.target='_blank';link.rel='noopener';
+        link.textContent=`${c.source.document}, п. ${c.clause}; редакция ${c.source.revision||"не сверена"}; проверено ${c.source.checkedAt}`;
+        item.appendChild(link);
+        if(c.source.amendmentUrl){
+            const amendment=document.createElement('a');
+            amendment.href=c.source.amendmentUrl;amendment.target='_blank';amendment.rel='noopener';
+            amendment.textContent=' Изменение №1';item.appendChild(amendment);
+        }
+    }
     // Group missing inputs, never measured pairs or violations.
     function reportRows(checks, filter) {
         const rows = [], groups = new Map();
@@ -90,7 +111,7 @@
     function fitMeasurements(container) {
         const bounds = container.getBoundingClientRect();
         const buildings = [...container.children].filter(el => el.classList.contains('building'));
-        const occupied = [...buildings, document.getElementById('history-controls'), document.getElementById('open-properties')]
+        const occupied = [...buildings, document.getElementById('history-controls'), document.getElementById('selection-actions')]
             .filter(el => !el.hidden)
             .map(el => el.getBoundingClientRect());
         const changes = [];
@@ -138,6 +159,14 @@
         }
         render(project, selectedId, highlightedType, viewState = api.createViewportState()) {
             this.analysis = api.analyzePlacement(project);
+            const button=document.getElementById('open-object-checks');
+            const warning=this.analysis.invalidObjectIds.has(selectedId);
+            button.hidden=!selectedId || !warning && !this.analysis.checks.some(c=>c.objectIds.includes(selectedId) &&
+                ['insufficient_data','source_pending'].includes(c.status));
+            document.getElementById('check-symbol').textContent=warning?'!':'?';
+            button.dataset.level=warning?'warning':'incomplete';
+            button.title=warning?'Предупреждения и проверки объекта':'Не хватает данных для проверки';
+            button.setAttribute('aria-label',button.title);
             this.renderAreas(project);
             this.renderPlacementReport(project, this.analysis);
             this.renderLegend(project,highlightedType);
@@ -361,6 +390,48 @@
             }
             legend.scrollTop = scroll;
         }
+        renderObjectChecks(project, selectedId) {
+            const names=new Map(project.objects.map((o,i)=>[o.id,o.name+' · №'+(i+1)]));
+            document.getElementById('object-check-title').textContent=names.get(selectedId);
+            const related=c=>c.objectIds.includes(selectedId);
+            const issues=this.analysis.issues.filter(related);
+            const groups={
+                overlaps:issues.filter(c=>c.kind==='overlap'),
+                violations:issues.filter(c=>c.kind!=='overlap'),
+                incomplete:this.analysis.checks.filter(c=>related(c) && ['insufficient_data','source_pending'].includes(c.status))
+            };
+            for(const [key,checks] of Object.entries(groups)) {
+                const section=document.getElementById('check-'+key);
+                section.hidden=!checks.length;
+                const list=section.querySelector('ul');
+                list.replaceChildren();
+                for(const check of checks) {
+                    const item=document.createElement('li');
+                    const title=document.createElement('strong');
+                    const objects=check.objectIds.map(id=>names.get(id)).join(' ↔ ');
+                    title.textContent=check.objectIds.length>1 ? objects : check.title || 'Выход за границы';
+                    item.appendChild(title);
+                    const text=document.createElement('p');
+                    if(check.kind==='overlap') text.textContent='Контуры пересекаются. Разместите объекты без перекрытия.';
+                    else if(check.kind==='outside') text.textContent='Объект выходит за контур участка'+
+                        (check.sides.length?' ('+check.sides.map(side=>sideNames[side]).join(', ')+')':'')+'.';
+                    else {
+                        const parts=[];
+                        if(check.objectIds.length>1) parts.push(check.title+'.');
+                        else title.textContent+=boundary(check);
+                        if(check.category==='user' && !check.reason) parts.push('Пользовательское ограничение.');
+                        if(check.status==='source_pending') parts.push('Источник не проверен полностью.');
+                        if(check.actual!==null || check.metric==='condition') parts.push(checkMetric(check).replace(/(\d)\.(\d)/g,'$1,$2')+'.');
+                        if(check.reason) parts.push(check.reason);
+                        if(check.missing.length) parts.push('Нужно указать: '+check.missing.join(', ')+'.');
+                        text.textContent=parts.join(' ');
+                    }
+                    item.appendChild(text);
+                    appendSource(item,check);
+                    list.appendChild(item);
+                }
+            }
+        }
         renderPlacementReport(project, analysis) {
             document.getElementById('placement-report').hidden = !project.plot;
             const summary = document.getElementById('placement-summary');
@@ -369,7 +440,6 @@
             summary.textContent = `Размещено: ${analysis.checkedObjects}. Пересечений: ${count('overlap')}. Выходов за участок: ${count('outside')}. Недостаточных отступов: ${count('border-gap') + count('object-gap')}. Касаний: ${analysis.contacts}.`;
             const list = document.getElementById('placement-issues');
             list.replaceChildren();
-            const sideNames = { left: 'западной', right: 'восточной', top: 'северной', bottom: 'южной' };
             for (const issue of analysis.issues) {
                 const names = issue.objectIds.map(id => project.objects.find(object => object.id === id).name);
                 if(issue.ruleId)continue;
@@ -438,9 +508,6 @@
                 group.appendChild(details);
                 list.appendChild(group);
             }
-            function boundary(c) {
-                return c.edgeLabel?' — '+c.edgeLabel:c.side?' — '+sideNames[c.side]+' стороны':'';
-            }
             function openObjectField(id,field) {
                 globalThis.selectObject(id,true);
                 document.querySelector('.assessment-properties').open=true;
@@ -455,7 +522,7 @@
                     const object=objects.get(id);
                     return grouped ? object.name+' · №'+object.number : object.name;
                 }).join(' ↔ ');
-                const metric=c.metric==='condition'?'Условие соединения/стока':c.actual===null?'Расстояние не определено':`${distanceText(c.actual,c.required??0)} м${c.required===null?'':`; минимум ${c.required} м`}`;
+                const metric=checkMetric(c);
                 button.textContent=grouped ? `${names} — Показать на плане` :
                     `${names}${boundary(c)}: ${c.title}. ${labels[c.status]}. ${metric}.`;
                 button.addEventListener('click',()=>globalThis.focusPlacementCheck(c));
@@ -470,11 +537,7 @@
                 if (field && c.objectIds.length===1) {
                     addAction(item,'Указать сведения об объекте',()=>openObjectField(c.objectIds[0],objectFields[field]));
                 }
-                if(c.source) {
-                    const link=document.createElement('a');link.href=c.source.url;link.target='_blank';link.rel='noopener';
-                    link.textContent=`${c.source.document}, п. ${c.clause}; редакция ${c.source.revision||"не сверена"}; проверено ${c.source.checkedAt}`;item.appendChild(link);
-                    if(c.source.amendmentUrl){const amendment=document.createElement('a');amendment.href=c.source.amendmentUrl;amendment.target='_blank';amendment.rel='noopener';amendment.textContent=' Изменение №1';item.appendChild(amendment);}
-                }
+                appendSource(item,c);
                 return item;
             }
         }

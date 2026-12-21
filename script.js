@@ -101,6 +101,18 @@ document.getElementById('go-conflict').addEventListener('click',()=>{
 const catalog = document.getElementById('catalog-panel');
 const quick = document.getElementById('quick-properties');
 const propertiesButton = document.getElementById('open-properties');
+const checksButton = document.getElementById('open-object-checks');
+const checksDialog = document.getElementById('object-checks');
+checksButton.addEventListener('click',()=>{
+    renderer.renderObjectChecks(project,selectedId);
+    checksDialog.showModal();
+    checksDialog.scrollTop=0;
+});
+for (const id of ['close-object-checks','return-to-object']) {
+    document.getElementById(id).addEventListener('click',()=>checksDialog.close());
+}
+checksDialog.addEventListener('close',()=>checksButton.focus({preventScroll:true}));
+checksDialog.addEventListener('keydown',event=>event.stopPropagation());
 const basicFields = ['name','width','length','x','y','rotation','status'];
 let invalidProperty = null;
 function showPropertyError(key, message = '') {
@@ -437,6 +449,7 @@ function render() {
     if (propertyDraft && propertyDraft.id !== selectedId) closeProperties(false);
     const selection = selectedObject();
     propertiesButton.hidden = !selection;
+    document.getElementById('selection-actions').hidden = !selection;
     document.getElementById('selected-name').textContent = selection?.name || '';
     if (!project.plot && catalog.open) catalog.close();
     if(typeof assessmentProjectIdentity!=='undefined'&&assessmentProjectIdentity!==project)renderer.focusedCheck=null;
