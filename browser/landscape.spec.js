@@ -89,7 +89,12 @@ for(const [width,height] of [[568,320],[844,390]]){
         await press('#pan-mode');
         await press('#open-zoom');
         await press('#fit-view');
-        expect(await plot.boundingBox()).toEqual(rect);
+        // Rotation can change the document scroll offset in WebKit.
+        await expect(plot).toBeInViewport({ratio:.99});
+        const restoredField=await page.locator('.plot-container').boundingBox();
+        expect(await plot.boundingBox()).toEqual({
+            ...rect,x:rect.x-field.x+restoredField.x,y:rect.y-field.y+restoredField.y
+        });
         expect(await state()).toBe(before);
         await page.setViewportSize({width:height,height:width});
         await expect(toggle).toBeHidden();
