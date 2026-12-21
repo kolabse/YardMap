@@ -104,9 +104,14 @@
                     <button id="open-json" class="secondary-button" aria-controls="file-panel">Открыть JSON</button>
                 </div>
               </div>
+                <div id="selection-actions" hidden>
                 <button id="open-properties" hidden aria-haspopup="dialog" aria-controls="quick-properties">
                     <span id="selected-name"></span><strong>Свойства</strong>
                 </button>
+                <button id="open-object-checks" hidden aria-haspopup="dialog" aria-controls="object-checks">
+                    <span id="check-symbol" aria-hidden="true"></span> <strong>Проверки</strong>
+                </button>
+                </div>
                 <section id="history-controls" class="history-controls" aria-label="История изменений">
                     <button id="undo-action" type="button" aria-label="Отменить" title="Отменить (Ctrl/Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled><span aria-hidden="true">↶</span></button>
                     <button id="redo-action" type="button" aria-label="Повторить" title="Повторить (Ctrl/Cmd+Shift+Z или Ctrl+Y)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" disabled><span aria-hidden="true">↷</span></button>
@@ -130,6 +135,16 @@
                 <div id="waiting-area" tabindex="0" role="group" aria-labelledby="waiting-title"></div>
             </section>
             </div>
+            <dialog id="object-checks" aria-labelledby="object-check-title">
+                <header>
+                    <h2 id="object-check-title"></h2>
+                    <button id="close-object-checks" aria-label="Закрыть проверки" autofocus>×</button>
+                </header>
+                <section id="check-overlaps"><h3>Пересечения</h3><ul></ul></section>
+                <section id="check-violations"><h3>Отклонения и выходы за границы</h3><ul></ul></section>
+                <section id="check-incomplete"><h3>Неполные проверки</h3><ul></ul></section>
+                <footer><button id="return-to-object">Вернуться к объекту</button></footer>
+            </dialog>
             <dialog id="search-dialog" aria-labelledby="search-title">
                 <header>
                     <h2 id="search-title">Поиск объектов</h2>
