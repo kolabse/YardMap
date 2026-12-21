@@ -31,8 +31,9 @@ test('YM-039 переходы поверх длинного отчёта и во
         }
         await press('open-project-menu');
         await press('go-plan');
-        await expect(page.locator('#fit-view')).toBeFocused();
-        for(const id of ['#save-badge','#fit-view','#plot','.waiting-card']) {
+        const view=width===568?'#open-zoom':'#fit-view';
+        await expect(page.locator(view)).toBeFocused();
+        for(const id of ['#save-badge',view,'#plot','.waiting-card']) {
             await expect(page.locator(id)).toBeInViewport({ratio:.99});
         }
         if(width<1100) await expect(page.locator('#open-legend')).toBeInViewport({ratio:1});

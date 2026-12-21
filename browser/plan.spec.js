@@ -80,7 +80,7 @@ test('Низкое окно, поворот и ввод координаты', a
     const resize = (width,height)=>page.setViewportSize({width,height});
     for (const size of [[844,390],[390,844],[568,320],[390,844]]) {
         await resize(...size);
-        await visible(page,'#fit-view','#plot','.selected-building','#open-properties','#history-controls');
+        await visible(page,size[0]>size[1]?'#open-zoom':'#fit-view','#plot','.selected-building','#open-properties','#history-controls');
         const house = await page.locator('.selected-building').boundingBox();
         const history = await page.locator('#history-controls').boundingBox();
         expect(house.y+house.height).toBeLessThan(history.y);
@@ -93,7 +93,7 @@ test('Низкое окно, поворот и ввод координаты', a
     await expect(field).toHaveValue('5.125');
     await visible(page,'#object-x');
     await press('#cancel-properties');
-    await visible(page,'#plot','#history-controls','#fit-view');
+    await visible(page,'#plot','#history-controls','#open-zoom');
     await expect(page.locator('#measurement-summary')).toContainText('Запад 3 м');
 });
 

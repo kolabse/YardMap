@@ -13,8 +13,8 @@ for(const [width,height] of [[568,320],[844,390]]){
             serializeLayouts(createLayoutCollection(plan)));
         const press=s=>hasTouch?page.tap(s):page.click(s);
         const shot=async name=>{
-            if(process.env.YM046_SHOTS && info.project.name==='touch')
-                await page.screenshot({path:`../docs/reports/ym046/${width}-${name}.png`});
+            if(process.env.COMPACT_SHOTS && info.project.name==='touch')
+                await page.screenshot({path:`../docs/reports/compact/${width}-${name}.png`});
         };
         await page.setViewportSize({width:height,height:width});
         await page.goto('/');
@@ -23,16 +23,34 @@ for(const [width,height] of [[568,320],[844,390]]){
         const state=()=>page.evaluate(()=>JSON.stringify([project,history.counts()]));
         const before=await state();
         await page.setViewportSize({width,height});
+        const toggle=page.locator('#open-zoom');
+        await expect(toggle).toBeVisible({timeout:1800});
+        expect(await page.locator('#workspace-name').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+        const row=await page.locator('.brand-mark,#save-badge,#open-project-menu,#open-legend,#open-zoom,#pan-mode,#ruler-mode,#open-search,#open-catalog')
+            .evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;}));
+        expect(Math.max(...row)-Math.min(...row)).toBeLessThan(5);
+        await expect(page.locator('#zoom-in')).toBeHidden();
+        await press('#open-zoom');
+        await press('#zoom-in');
+        await expect(page.locator('#view-status')).toContainText('125%');
+        await expect(toggle).toHaveAccessibleName('Масштаб 125%');
+        await press('#zoom-out');
+        await expect(page.locator('#view-status')).toContainText('100%');
+        await shot('menu');
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#zoom-in')).toBeHidden();
+        await toggle.press('Enter');
         await press('#fit-view');
+        await expect(page.locator('#zoom-in')).toBeHidden();
         await expect(plot).toBeInViewport({ratio:.99});
         const field=await page.locator('.plot-container').boundingBox();
         const rect=await plot.boundingBox();
         await shot('overview');
-        expect(rect.height).toBeGreaterThanOrEqual(height-200);
+        expect(rect.height).toBeGreaterThanOrEqual(height-150);
         expect(rect.y).toBeGreaterThan(field.y);
         expect(rect.y+rect.height).toBeLessThan(field.y+field.height);
         expect(rect.width/rect.height).toBeCloseTo(20/35,2);
-        for(const id of ['#fit-view','#zoom-selected','#history-controls','#open-properties']){
+        for(const id of ['#open-zoom','#zoom-selected','#history-controls','#open-properties','#pan-mode','#ruler-mode','#open-catalog']){
             const el=page.locator(id);
             await expect(el).toBeInViewport({ratio:.99});
             const box=await el.boundingBox();
@@ -69,14 +87,41 @@ for(const [width,height] of [[568,320],[844,390]]){
         await page.mouse.up();
         expect(await transform()).not.toBe(detail);
         await press('#pan-mode');
+        await press('#open-zoom');
         await press('#fit-view');
         expect(await plot.boundingBox()).toEqual(rect);
         expect(await state()).toBe(before);
         await page.setViewportSize({width:height,height:width});
+        await expect(toggle).toBeHidden();
+        await expect(page.locator('#fit-view')).toBeVisible();
         await expect(plot).toBeInViewport({ratio:.99});
         await expect(page.locator('#history-controls')).toBeInViewport({ratio:.99});
     });
 }
+
+test('Компактная панель при размещении и смене ориентации',async({page})=>{
+    await page.setViewportSize({width:568,height:320});
+    await page.goto('/');
+    await page.click('#open-size');
+    await page.click('#create-plot');
+    await expect(page.locator('#plot')).toBeInViewport({ratio:.99});
+    await page.click('#open-catalog');
+    await page.selectOption('#building-type','house');
+    await page.click('#place-on-plan');
+    await expect(page.locator('#cancel-placement')).toBeInViewport({ratio:.99});
+    await expect(page.locator('#plot')).toBeInViewport({ratio:.99});
+    await page.click('#cancel-placement');
+    await page.click('#open-zoom');
+    await page.setViewportSize({width:320,height:568});
+    await expect(page.locator('#open-zoom')).toBeHidden();
+    await expect(page.locator('#zoom-in')).toBeInViewport({ratio:.99});
+    await page.setViewportSize({width:568,height:320});
+    await expect(page.locator('#zoom-in')).toBeHidden();
+    await page.locator('#placement-report').evaluate(el=>el.scrollIntoView());
+    await page.click('#open-zoom');
+    await page.click('#fit-view');
+    await expect(page.locator('#plot')).toBeInViewport({ratio:.99,timeout:1500});
+});
 
 test('YM-046 лента не перекрывает действия и приближение доступно только на плане',async({page})=>{
     const plan=model.createProject();

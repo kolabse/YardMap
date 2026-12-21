@@ -72,6 +72,42 @@ function openPanel(panelId, fieldId) {
 document.getElementById('open-size').addEventListener('click',()=>openPanel('plot-settings','plot-width'));
 document.getElementById('open-json').addEventListener('click',()=>openPanel('file-panel','import-project'));
 const projectMenu = document.getElementById('project-menu');
+const compactView=window.matchMedia?.('screen and (min-width: 540px) and (max-width: 1100px) and (max-height: 520px)');
+const zoomMenu=document.getElementById('zoom-menu');
+const zoomButton=document.getElementById('open-zoom');
+function syncViewTools(){
+    const buttons=document.getElementById('view-buttons');
+    const focus=document.activeElement;
+    const compact=compactView.matches;
+    if (zoomMenu.matches(':popover-open')) zoomMenu.hidePopover();
+    zoomMenu.toggleAttribute('popover',compact);
+    if(compact) document.getElementById('compact-tools').append(buttons);
+    else document.getElementById('plan-tools').prepend(buttons);
+    if(buttons.contains(focus)){
+        const target=compact && zoomMenu.contains(focus) ? zoomButton :
+            focus===zoomButton ? document.getElementById('fit-view') : focus;
+        target.focus({preventScroll:true});
+    }
+}
+if(compactView){
+    compactView.addEventListener('change',syncViewTools);
+    syncViewTools();
+}
+function viewAnchor(){
+    return compactView?.matches ? zoomButton : document.getElementById('fit-view');
+}
+for(const node of [zoomMenu,zoomButton]){
+    node.addEventListener('keydown',event=>{
+        if(compactView?.matches && zoomMenu.matches(':popover-open'))event.stopPropagation();
+    });
+}
+zoomMenu.addEventListener('beforetoggle',event=>{
+    if(event.newState==='open'){
+        revealPlanControls();
+        const box=zoomButton.getBoundingClientRect();
+        zoomMenu.style.left=Math.max(8,Math.min(box.left,window.innerWidth-236))+'px';
+    }
+});
 // Escape dismisses the menu without cancelling placement or measurement.
 for (const id of ['project-menu','open-project-menu']) {
     document.getElementById(id).addEventListener('keydown',event=>{
@@ -89,7 +125,7 @@ for (const id of ['variants-panel','file-panel','export-panel']) {
 }
 document.getElementById('go-plan').addEventListener('click',()=>{
     projectMenu.hidePopover();
-    const control = document.getElementById(pendingPlacement ? 'cancel-placement' : 'fit-view');
+    const control = pendingPlacement ? document.getElementById('cancel-placement') : viewAnchor();
     control.focus({preventScroll:true});
     revealPlanControls();
 });
@@ -245,7 +281,10 @@ document.getElementById('create-plot').addEventListener('click', createPlot);
 document.getElementById('create-building').addEventListener('click', () => createBuilding());
 document.getElementById('zoom-in').addEventListener('click',()=>changeZoom(1.25));
 document.getElementById('zoom-out').addEventListener('click',()=>changeZoom(0.8));
-document.getElementById('fit-view').addEventListener('click',fitView);
+document.getElementById('fit-view').addEventListener('click',()=>{
+    if(compactView?.matches) zoomMenu.hidePopover();
+    fitView();
+});
 document.getElementById('zoom-selected').addEventListener('click',()=>{
     if (!view || selectedObject()?.status!=='placed') return;
     cancelDrag();
@@ -508,9 +547,9 @@ function readDimensions(prefix) {
 
 function returnToPlan() {
     if (committedSaveStatus.state === 'conflict') return;
-    const fit = document.getElementById('fit-view');
+    const fit = viewAnchor();
     fit.focus?.({preventScroll:true});
-    if (window.matchMedia?.('(max-width: 1100px)').matches) fit.scrollIntoView?.({block:'start'});
+    if (window.matchMedia?.('(max-width: 1100px)').matches) revealPlanControls();
 }
 function createPlot() {
     const dimensions = readDimensions('plot');
@@ -1293,7 +1332,8 @@ function renderViewport() {
     renderViewControls();
 }
 function revealPlanControls() {
-    const toolbar = document.getElementById(pendingPlacement ? 'cancel-placement' : 'fit-view');
+    const toolbar = pendingPlacement ? document.getElementById('cancel-placement') :
+        compactView?.matches ? plotContainer : viewAnchor();
     toolbar.scrollIntoView?.({block:'start'});
 }
 function resizeView() {
@@ -1332,6 +1372,10 @@ function resizeView() {
 }
 function renderViewControls() {
     drawRuler();
+    zoomButton.disabled=!view;
+    const percent=Math.round(viewState.zoom*100)+'%';
+    document.getElementById('zoom-value').textContent=percent;
+    zoomButton.setAttribute('aria-label','Масштаб '+percent);
     document.getElementById('zoom-in').disabled=!view || viewState.zoom>=YardMap.maxZoom;
     document.getElementById('zoom-out').disabled=!view || viewState.zoom<=YardMap.minZoom;
     for(const id of ['fit-view','pan-mode','pan-left','pan-right','pan-up','pan-down']) document.getElementById(id).disabled=!view;

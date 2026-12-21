@@ -15,13 +15,14 @@ test('YM-036 шапка, инструменты, легенда и предуп�
     await expect(page.locator('#workspace-name')).toHaveText(plan.name.trim(),{timeout:2500});
     await expect(page.locator('#save-badge')).toContainText('Сохранено');
     const toolbar=page.locator('.view-controls > .view-buttons');
-    await expect(toolbar.locator('[role=group]')).toHaveCount(3);
+    await expect(toolbar.locator(':scope > [role=group]')).toHaveCount(3);
     for (const [width,height] of [[1280,720],[1366,768],[320,640],[360,740],[390,844]]){
         await page.setViewportSize({width,height});
         await expect(page.locator('#plot')).toBeInViewport({ratio:.99});
         await expect(page.locator('.waiting-card')).toBeInViewport({ratio:.99});
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-        for(const button of await toolbar.locator('button').all()){
+        await expect(toolbar.locator('#open-zoom')).toBeHidden();
+        for(const button of await toolbar.locator('button:not(#open-zoom)').all()){
             const box=await button.boundingBox();
             expect(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(44);
         }
