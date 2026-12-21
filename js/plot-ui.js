@@ -40,6 +40,7 @@ function renderPlotContour() {
     for(const side of ['north','east','south','west'])document.getElementById(side+'-side').disabled=project.plot?.kind==='polygon';
 }
 function applyPlotContour() {
+    if (deferForDraft(applyPlotContour)) return;
     readPlotDraft();
     try {
         cancelDrag();stopPan();YardMap.setPolygon(project,plotDraftVertices,plotDraftCounter);

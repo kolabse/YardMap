@@ -179,6 +179,85 @@ function showPropertyError(key, message = '') {
     error.textContent = message;
 }
 let propertyDraft = null;
+const draftChoice = document.getElementById('draft-choice');
+const draftActions = document.getElementById('draft-actions');
+let pendingDraftAction = null;
+let draftField = null;
+let originalFields = '';
+
+function objectFieldValues() {
+    return JSON.stringify([...basicFields,...assessmentObjectFields].map(key=>{
+        const field=document.getElementById('object-'+key);
+        return field.type==='checkbox' ? field.checked : field.value;
+    }));
+}
+function refreshDraftStatus() {
+    draftActions.hidden = !objectPanelDirty || !!propertyDraft;
+    showSaveStatus(committedSaveStatus.state,committedSaveStatus.text);
+}
+function trackObjectDraft(field) {
+    const wasDirty=objectPanelDirty;
+    objectPanelDirty = objectFieldValues() !== originalFields;
+    if (!propertyDraft) {
+        draftField = field;
+        refreshDraftStatus();
+        if (wasDirty!==objectPanelDirty) {
+            window.requestAnimationFrame?.(()=>{
+                if (document.activeElement===field) field.scrollIntoView({block:'nearest'});
+            });
+        }
+    }
+}
+function discardObjectDraft() {
+    objectPanelDirty=false;
+    showPropertyError(null);
+    render();
+    refreshDraftStatus();
+}
+function focusDraftField() {
+    const field = draftField || document.getElementById('object-name');
+    const section = field.closest('details');
+    if(section) section.open=true;
+    openPanel('object-panel',field.id);
+}
+// A pointer gesture cannot be resumed after a modal. Resume selection only.
+function deferForDraft(action,{historyChange=false}={}) {
+    if (!objectPanelDirty || propertyDraft) return false;
+    if (pendingDraftAction) return true;
+    pendingDraftAction={action,historyChange};
+    document.getElementById('draft-apply').textContent=historyChange?'Применить правки':'Применить и продолжить';
+    document.getElementById('object-select').value=selectedId;
+    document.getElementById('variant-select').value=layouts.activeId;
+    document.getElementById('draft-description').textContent=
+        'У объекта «'+selectedObject().name+'» есть неприменённые правки.';
+    draftChoice.showModal();
+    return true;
+}
+function resolveDraft(decision) {
+    if (!pendingDraftAction) return;
+    const {action,historyChange}=pendingDraftAction;
+    draftChoice.close();
+    pendingDraftAction=null;
+    if (decision==='continue') return focusDraftField();
+    if (decision==='discard') discardObjectDraft();
+    else {
+        document.getElementById('object-panel').open=true;
+        if (!applyObjectProperties()) {
+            if (!invalidProperty) focusDraftField();
+            return;
+        }
+        // Applying creates a new history entry and clears redo.
+        if (historyChange) return;
+    }
+    action();
+}
+for(const decision of ['apply','discard','continue']) {
+    document.getElementById('draft-'+decision).addEventListener('click',()=>resolveDraft(decision));
+}
+draftChoice.addEventListener('cancel',event=>{event.preventDefault();resolveDraft('continue');});
+draftChoice.addEventListener('keydown',event=>event.stopPropagation());
+document.getElementById('draft-save').addEventListener('click',applyObjectProperties);
+document.getElementById('draft-reset').addEventListener('click',discardObjectDraft);
 propertiesButton.addEventListener('pointerdown', event => event.stopPropagation());
 propertiesButton.addEventListener('click', () => {
     if (!selectedObject() || pendingPlacement) return;
@@ -188,6 +267,7 @@ propertiesButton.addEventListener('click', () => {
         invalidProperty, error: document.getElementById('object-properties-error').textContent
     };
     document.getElementById('quick-fields').append(document.getElementById('basic-properties'));
+    draftActions.hidden=true;
     showPropertyError(propertyDraft.invalidProperty,propertyDraft.error);
     updatePositionInputs();
     quick.showModal();
@@ -206,6 +286,8 @@ function closeProperties(discard) {
         showPropertyError(snapshot.invalidProperty,snapshot.error);
         updatePositionInputs();
     }
+    if (!objectPanelDirty) originalFields=objectFieldValues();
+    refreshDraftStatus();
     propertiesButton.focus?.({preventScroll:true});
 }
 document.getElementById('cancel-properties').addEventListener('click', () => closeProperties(true));
@@ -261,7 +343,8 @@ document.getElementById('ruler-exit').addEventListener('click',()=>{
     setRuler(false);
     rulerButton.focus?.({preventScroll:true});
 });
-document.getElementById('open-catalog').addEventListener('click', () => {
+document.getElementById('open-catalog').addEventListener('click', function openCatalog() {
+    if (deferForDraft(openCatalog)) return;
     if (ruler) setRuler(false);
     cancelPlacement();
     for (const id of ['catalog-x','catalog-y']) {
@@ -326,8 +409,7 @@ document.getElementById('delete-object').addEventListener('click',requestObjectD
 document.getElementById('confirm-delete-object').addEventListener('click',confirmObjectDeletion);
 document.getElementById('cancel-delete-object').addEventListener('click',cancelObjectDeletion);
 for (const id of ['object-name','object-width','object-length','object-x','object-y','object-rotation','object-status']) {
-    for (const event of ['input','change']) document.getElementById(id).addEventListener(event,()=>{
-        objectPanelDirty=true;
+    for (const type of ['input','change']) document.getElementById(id).addEventListener(type,()=>{
         if (['width','length'].includes(invalidProperty) && ['object-width','object-length'].includes(id)
             && selectedObject()?.geometry?.kind==='line') {
             const error = offsetError(...dimensionValues('object'));
@@ -336,6 +418,7 @@ for (const id of ['object-name','object-width','object-length','object-x','objec
         if(id==='object-status' && document.getElementById(id).value==='placed' && selectedObject()?.status==='waiting') {
             for(const field of ['x','y']) if(!document.getElementById(`object-${field}`).value) document.getElementById(`object-${field}`).value='0';
         }
+        trackObjectDraft(document.getElementById(id));
         updatePositionInputs();
     });
 }
@@ -526,6 +609,11 @@ function render() {
     renderViewControls();
     renderObjectProperties();
     if(typeof renderAssessmentControls==='function')renderAssessmentControls();
+    if (selection && !objectPanelDirty && !propertyDraft && typeof renderAssessmentControls==='function') {
+        originalFields=objectFieldValues();
+        draftField=null;
+    }
+    if (!objectPanelDirty && !draftActions.hidden) refreshDraftStatus();
     if(typeof plotDraftIdentity!=='undefined')renderPlotContour();
     YardMap.renderBackgroundControls?.();
     YardMap.invalidatePlanPreview?.();
@@ -678,6 +766,7 @@ function placementAnchor(kind) {
 }
 
 function confirmNewProject() {
+    if (deferForDraft(confirmNewProject)) return;
     const dimensions = readDimensions('plot');
     if (!dimensions) return;
     cancelDrag();
@@ -738,13 +827,10 @@ function renderSearchResults() {
         option.addEventListener('click',()=>{
             searchDialog.close();
             if (ruler || viewState.panMode) setRuler(false);
-            selectObject(item.id);
-            if (item.status === 'placed') centerSelectedObject();
-            else {
-                const element = renderer.elements.get(item.id);
-                element.focus({preventScroll:true});
-                revealWaitingCard(item.id);
-            }
+            selectObject(item.id,false,()=>{
+                if (item.status === 'placed') centerSelectedObject();
+                else revealWaitingCard(item.id);
+            });
         });
         searchResults.appendChild(option);
     });
@@ -774,8 +860,7 @@ function chooseObject(id,event) {
         const option = objectChoice(item,project.objects.indexOf(item));
         option.addEventListener('click',()=>{
             overlapPicker.close();
-            selectObject(item.id);
-            renderer.elements.get(item.id)?.focus?.({preventScroll:true});
+            selectObject(item.id,true);
         });
         list.appendChild(option);
     }
@@ -800,6 +885,10 @@ function startDrag(event) {
         object = hits[0] || object;
     }
     const id = object.id;
+    if (deferForDraft(()=>selectObject(id,true))) {
+        event.preventDefault();
+        return;
+    }
     const element = renderer.elements.get(id);
     const fromCard = object.status === 'waiting' && event.currentTarget !== element;
     const rect = element.getBoundingClientRect();
@@ -957,6 +1046,7 @@ function updateRestoreSelection() {
     return selected;
 }
 function confirmRestore() {
+    if (deferForDraft(confirmRestore)) return;
     const request = pendingRestore;
     if (!request) return;
     withStorageLock(()=>{
@@ -1017,6 +1107,7 @@ function cancelProjectImport() {
     document.getElementById('project-file-status').textContent = '';
 }
 function confirmProjectImport() {
+    if (deferForDraft(confirmProjectImport)) return;
     if (!pendingImport) return;
     cancelDrag();
     project = pendingImport;
@@ -1079,6 +1170,10 @@ function exportProject() {
 }
 
 function showSaveStatus(state,text) {
+    if (objectPanelDirty && !propertyDraft && ['saved','empty'].includes(state)) {
+        state='dirty';
+        text='Есть неприменённые правки в свойствах объекта.';
+    }
     const badge = document.getElementById('save-badge');
     badge.dataset.state = state;
     badge.textContent = {saved:'Сохранено',empty:'Новый план',dirty:'Есть правки',error:'Не сохранено',
@@ -1153,7 +1248,8 @@ function withStorageLock(action) {
     locks.request(YardMap.projectStorageKey, action).catch(error => saveError(error.message));
 }
 
-document.getElementById('save-conflict-copy').addEventListener('click', () => {
+document.getElementById('save-conflict-copy').addEventListener('click', function saveConflictCopy() {
+    if (deferForDraft(saveConflictCopy)) return;
     withStorageLock(() => {
         if (committedSaveStatus.state !== 'conflict') return;
         cancelDrag();
@@ -1284,6 +1380,7 @@ function prepareVariantChange() {
     return true;
 }
 function switchVariant(id) {
+    if (deferForDraft(()=>switchVariant(id))) return;
     const variant = layouts.variants.find(item => item.id === id);
     if (!variant || id === layouts.activeId || !prepareVariantChange()) return;
     layouts.activeId = id; project = variant.project;
@@ -1303,6 +1400,7 @@ function addVariant(plan) {
     syncProjectFields(); render(); saveCommittedProject();
 }
 function createVariant() {
+    if (deferForDraft(createVariant)) return;
     if (layouts.variants.length >= YardMap.maxVariants || !prepareVariantChange()) return;
     const plan = YardMap.createProject();
     plan.version=project.version;
@@ -1313,6 +1411,7 @@ function createVariant() {
     addVariant(plan);
 }
 function copyVariant() {
+    if (deferForDraft(copyVariant)) return;
     if (layouts.variants.length >= YardMap.maxVariants || !prepareVariantChange()) return;
     const plan = YardMap.cloneProject(project);
     plan.name = project.name.slice(0,190) + ' (копия)';
@@ -1330,6 +1429,7 @@ function cancelVariantDeletion() {
     document.getElementById('variant-delete-confirmation').hidden = true;
 }
 function confirmVariantDeletion() {
+    if (deferForDraft(confirmVariantDeletion)) return;
     if (pendingVariantDeletion !== layouts.activeId || layouts.variants.length <= 1) return;
     cancelDrag(); cancelProjectImport();
     layouts.variants = layouts.variants.filter(item => item.id !== pendingVariantDeletion);
@@ -1479,6 +1579,7 @@ function samePlotOutline(a, b) {
         x === b.vertices[i].x && y === b.vertices[i].y);
 }
 function restoreHistory(direction) {
+    if (deferForDraft(()=>restoreHistory(direction),{historyChange:true})) return;
     cancelDrag();
     const restored = history[direction]();
     if (!restored) return;
@@ -1500,8 +1601,9 @@ function handleHistoryKeyDown(event) {
     if (key === 'z' || key === 'я') { event.preventDefault(); event.shiftKey ? redoAction() : undoAction(); }
     else if ((key === 'y' || key === 'н') && event.ctrlKey && !event.shiftKey) { event.preventDefault(); redoAction(); }
 }
-function selectObject(id,preventScroll=false) {
-    if(selectedId===id && !activeDrag)return;
+function selectObject(id,preventScroll=false,afterSelect) {
+    if(selectedId===id && !activeDrag) return afterSelect?.();
+    if(deferForDraft(()=>selectObject(id,preventScroll,afterSelect)))return;
     cancelDrag(); cancelObjectDeletion();
     renderer.focusedCheck=null;
     selectedId = project.objects.some(object=>object.id===id) ? id : null;
@@ -1509,6 +1611,7 @@ function selectObject(id,preventScroll=false) {
     document.getElementById('object-panel').open=true;
     render();
     renderer.elements.get(selectedId)?.focus?.({preventScroll});
+    afterSelect?.();
 }
 function renderObjectProperties() {
     const select=document.getElementById('object-select');select.replaceChildren();
@@ -1686,12 +1789,20 @@ function applyObjectProperties() {
             assessment:readObjectAssessment()});
     });
 }
-function rotateSelectedObject() { editSelectedObject(object=>YardMap.updateObject(project,object.id,{rotation:(object.rotation+90)%360})); }
+function rotateSelectedObject() {
+    if (deferForDraft(rotateSelectedObject)) return;
+    editSelectedObject(object=>YardMap.updateObject(project,object.id,{rotation:(object.rotation+90)%360}));
+}
 function copySelectedObject() {
+    if (deferForDraft(copySelectedObject)) return;
     if (editSelectedObject(object=>{ selectedId=YardMap.copyObject(project,object.id).id; })) revealWaitingCard(selectedId);
 }
-function toggleObjectLock() { editSelectedObject(object=>YardMap.updateObject(project,object.id,{locked:!object.locked})); }
+function toggleObjectLock() {
+    if (deferForDraft(toggleObjectLock)) return;
+    editSelectedObject(object=>YardMap.updateObject(project,object.id,{locked:!object.locked}));
+}
 function requestObjectDeletion() {
+    if (deferForDraft(requestObjectDeletion)) return;
     cancelDrag();const object=selectedObject();if(!object)return;
     pendingObjectDeletion=object.id;
     document.getElementById('object-delete-summary').textContent=`Удалить «${object.name}» из активного варианта?`;
@@ -1709,6 +1820,7 @@ function handleObjectKeyDown(event) {
     const target=event.target;
     if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(target?.tagName) || target?.isContentEditable)return;
     const object=selectedObject();if(!object || object.status!=='placed' || object.locked)return;
+    if (objectPanelDirty) { event.preventDefault(); focusDraftField(); return; }
     event.preventDefault();const step=Number(document.getElementById('object-move-step').value);
     if(!Number.isFinite(step) || step<=0) {document.getElementById('object-properties-error').textContent='Шаг перемещения должен быть положительным числом.';return;}
     const [dx,dy]=directions[event.key];
