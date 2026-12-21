@@ -1,0 +1,80 @@
+const {test,expect}=require('@playwright/test');
+
+async function openCatalog(page,hasTouch) {
+    const press=id=>hasTouch?page.tap('#'+id):page.click('#'+id);
+    await page.goto('/');
+    await press('open-size');
+    await press('create-plot');
+    await press('open-catalog');
+    await page.selectOption('#building-type','communication');
+    return press;
+}
+
+test('YM-038 исправление пары смещений в каталоге и свойствах',async({page,hasTouch})=>{
+    const press=await openCatalog(page,hasTouch);
+    const dx=page.locator('#building-width'),dy=page.locator('#building-length');
+    await dx.fill('0');
+    await dy.fill('0');
+    await press('place-on-plan');
+    await expect(dx).toHaveAttribute('aria-invalid','true');
+    await dy.fill('3');
+    await expect(dx).toHaveAttribute('aria-invalid','false',{timeout:1500});
+    await expect(page.locator('#building-width-error')).toBeEmpty();
+    await press('place-on-plan');
+    await page.locator('#plot').click({position:{x:50,y:60}});
+    await press('open-properties');
+    const x=page.locator('#object-width'),y=page.locator('#object-length');
+    await expect(x).toHaveValue('0');
+    await expect(y).toHaveValue('3');
+    await y.fill('0');
+    await press('save-properties');
+    await expect(x).toHaveAttribute('aria-invalid','true');
+    await y.fill('');
+    await expect(y).toHaveAttribute('aria-invalid','true');
+    await expect(x).toHaveAttribute('aria-invalid','false');
+    await y.fill('3');
+    await expect(page.locator('#object-properties-error')).toBeEmpty();
+    await x.fill('-2');
+    await y.fill('0');
+    await press('save-properties');
+    await expect(page.locator('#quick-properties')).toBeHidden();
+    await press('open-properties');
+    await expect(x).toHaveValue('-2');
+    await expect(y).toHaveValue('0');
+});
+
+test('YM-038 отмена размещения и независимые размеры типов',async({page,hasTouch})=>{
+    const press=await openCatalog(page,hasTouch);
+    const choose=type=>page.selectOption('#building-type',type);
+    const x=page.locator('#building-width'),y=page.locator('#building-length');
+    const state=()=>page.evaluate(()=>JSON.stringify([project,localStorage,history.counts()]));
+    const before=await state();
+    await x.fill('0');
+    await y.fill('3');
+    await press('place-on-plan');
+    await press('cancel-placement');
+    await press('open-catalog');
+    await choose('house');
+    await expect(x).toHaveValue('5',{timeout:1500});
+    await expect(y).toHaveValue('6');
+    await x.fill('7.5');
+    await y.fill('9');
+    await choose('tree');
+    await x.fill('3.5');
+    await choose('house');
+    await expect(x).toHaveValue('7.5');
+    await expect(y).toHaveValue('9');
+    await choose('tree');
+    await expect(x).toHaveValue('3.5');
+    await choose('communication');
+    await expect(x).toHaveValue('0');
+    await expect(y).toHaveValue('3');
+    await y.fill('');
+    await press('create-building');
+    await expect(y).toHaveAttribute('aria-invalid','true');
+    await choose('house');
+    await choose('communication');
+    await expect(y).toHaveValue('3');
+    await press('close-catalog');
+    expect(await state()).toBe(before);
+});

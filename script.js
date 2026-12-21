@@ -231,7 +231,11 @@ document.getElementById('cancel-delete-object').addEventListener('click',cancelO
 for (const id of ['object-name','object-width','object-length','object-x','object-y','object-rotation','object-status']) {
     for (const event of ['input','change']) document.getElementById(id).addEventListener(event,()=>{
         objectPanelDirty=true;
-        if (invalidProperty && (id==='object-'+invalidProperty || id==='object-status')) showPropertyError(null);
+        if (['width','length'].includes(invalidProperty) && ['object-width','object-length'].includes(id)
+            && selectedObject()?.geometry?.kind==='line') {
+            const error = offsetError(...dimensionValues('object'));
+            showPropertyError(error?.key ?? null,error?.message);
+        } else if (invalidProperty && (id==='object-'+invalidProperty || id==='object-status')) showPropertyError(null);
         if(id==='object-status' && document.getElementById(id).value==='placed' && selectedObject()?.status==='waiting') {
             for(const field of ['x','y']) if(!document.getElementById(`object-${field}`).value) document.getElementById(`object-${field}`).value='0';
         }
@@ -314,9 +318,10 @@ document.getElementById('cancel-restore').addEventListener('click',cancelProject
 document.getElementById('confirm-restore').addEventListener('click',confirmRestore);
 document.getElementById('confirm-import').addEventListener('click', confirmProjectImport);
 document.getElementById('cancel-import').addEventListener('click', cancelProjectImport);
+// Catalog preferences stay outside project snapshots and undo history.
+const catalogSizes = new Map();
 document.getElementById('building-type').addEventListener('change', () => {
     document.getElementById('building-size-controls').style.display = 'block';
-    setFieldError('building-type', '');
     configureCatalogDimensions();
 });
 document.getElementById('new-project').addEventListener('click', () => {
@@ -328,7 +333,25 @@ document.getElementById('cancel-new-project').addEventListener('click', () => {
 document.getElementById('confirm-new-project').addEventListener('click', confirmNewProject);
 const sizeFields = ['plot-width', 'plot-length', 'building-width', 'building-length', 'catalog-x', 'catalog-y'];
 for (const id of sizeFields) {
-    document.getElementById(id).addEventListener('input', () => setFieldError(id, ''));
+    document.getElementById(id).addEventListener('input', () => {
+        if (id.startsWith('building-')) {
+            const type = document.getElementById('building-type').value;
+            const kind = YardMap.definitions[type]?.shape;
+            const [x,y] = dimensionValues('building');
+            if (kind==='line') {
+                const error = offsetError(x,y);
+                if (!error) catalogSizes.set(type,[x,y]);
+                if (['width','length'].some(key=>document.getElementById('building-'+key+'-error').textContent)) {
+                    showOffsetError(error);
+                }
+                return;
+            }
+            if (Number(x)>0 && (kind==='circle' || Number(y)>0)) {
+                catalogSizes.set(type,[x,kind==='circle'?x:y]);
+            }
+        }
+        setFieldError(id, '');
+    });
 }
 for (const side of ['north', 'east', 'south', 'west']) {
     document.getElementById(`${side}-side`).addEventListener('change', event => {
@@ -483,6 +506,22 @@ function finishBuilding(draft, point) {
         object.name + (point ? ' на участке.' : ' в зоне ожидания.');
 }
 
+function dimensionValues(prefix) {
+    return ['width','length'].map(key=>document.getElementById(prefix+'-'+key).value);
+}
+
+function offsetError(x,y) {
+    for (const [key,value] of [['width',x],['length',y]]) {
+        if (!value.trim() || !Number.isFinite(Number(value))) return {key,message:'Укажите смещение в метрах.'};
+    }
+    if (!Number(x) && !Number(y)) return {key:'width',message:'Хотя бы одно смещение должно отличаться от нуля.'};
+    return null;
+}
+
+function showOffsetError(error) {
+    for (const key of ['width','length']) setFieldError('building-'+key,error?.key===key ? error.message : '');
+}
+
 function createBuilding(mode = 'waiting') {
     const type = document.getElementById('building-type').value;
     const validType = Object.hasOwn(YardMap.definitions, type);
@@ -499,15 +538,14 @@ function createBuilding(mode = 'waiting') {
         }
         dimensions=[diameter,diameter];
     } else if (kind==='line') {
-        const fields=['building-width','building-length'].map(id=>document.getElementById(id));
-        const missing=fields.find(field=>!field.value.trim());
-        if (missing || fields.every(field=>Number(field.value)===0)) {
-            const field=missing || fields[0];
-            setFieldError(field.id,missing?'Укажите смещение в метрах.':'Хотя бы одно смещение должно отличаться от нуля.');
-            field.focus?.();
+        const offsets=dimensionValues('building');
+        const error=offsetError(...offsets);
+        showOffsetError(error);
+        if (error) {
+            document.getElementById('building-'+error.key).focus?.();
             return;
         }
-        dimensions=fields.map(field=>Math.max(.1,Math.abs(Number(field.value))));
+        dimensions=offsets.map(value=>Math.max(.1,Math.abs(Number(value))));
     } else dimensions=readDimensions('building');
     if (!dimensions || !validType || !project.plot) return;
     const draft = {...project, objects: [...project.objects]};
@@ -551,6 +589,7 @@ function confirmNewProject() {
     selectedId = null;
     highlightedType = null;
     syncProjectFields();
+    catalogSizes.clear();
     document.getElementById('building-type').value = '';
     document.getElementById('building-width').value = '5';
     document.getElementById('building-length').value = '6';
@@ -1510,12 +1549,15 @@ function applyObjectProperties() {
         return false;
     };
     if (!value('name').trim()) return invalid('name','Укажите название объекта.');
-    for (const key of kind === 'circle' ? ['width'] : ['width','length']) {
-        if (!value(key).trim() || !Number.isFinite(Number(value(key)))) return invalid(key,'Укажите размеры / смещения объекта.');
-        if (kind !== 'line' && Number(value(key)) <= 0) return invalid(key,'Размеры должны быть положительными.');
+    if (kind==='line') {
+        const error=offsetError(...dimensionValues('object'));
+        if (error) return invalid(error.key,error.message);
+    } else {
+        for (const key of kind === 'circle' ? ['width'] : ['width','length']) {
+            if (!value(key).trim() || !Number.isFinite(Number(value(key)))) return invalid(key,'Укажите размеры объекта.');
+            if (Number(value(key)) <= 0) return invalid(key,'Размеры должны быть положительными.');
+        }
     }
-    if (kind === 'line' && !Number(value('width')) && !Number(value('length')))
-        return invalid('width','Укажите ненулевое смещение хотя бы по одной оси.');
     if (value('status') === 'placed') {
         for (const axis of ['x','y']) {
             if (!value(axis).trim() || !Number.isFinite(Number(value(axis)))) return invalid(axis,'Укажите координаты X и Y.');
@@ -1579,9 +1621,10 @@ function configureCatalogDimensions() {
     const type=document.getElementById('building-type').value,kind=YardMap.definitions[type]?.shape;
     configureDimensionLabels('building',kind);
     document.getElementById('catalog-anchor').textContent = 'Точка размещения — ' + placementAnchor(kind) + '.';
-    if(kind==='circle'){document.getElementById('building-width').value='4';document.getElementById('building-length').value='4';}
-    if(kind==='line'){document.getElementById('building-width').value='4';document.getElementById('building-length').value='0';}
-    if(kind==='rectangle'&&Number(document.getElementById('building-length').value)<=0)document.getElementById('building-length').value='3';
+    const defaults = {rectangle:['5','6'],circle:['4','4'],line:['4','0']};
+    const [width,length] = catalogSizes.get(type) ?? defaults[kind] ?? defaults.rectangle;
+    document.getElementById('building-width').value=width;
+    document.getElementById('building-length').value=length;
 }
 function configureObjectDimensions(object) {
     const kind=object.geometry?.kind;configureDimensionLabels('object',kind);

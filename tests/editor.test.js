@@ -135,6 +135,41 @@ function editor(options = {}) {
     };
 }
 
+test('YM-038 catalog keeps valid pairs per type and resets preferences for a new project', () => {
+    const app = editor();
+    const choose = type => {
+        app.get('building-type').value = type;
+        app.get('building-type').listeners.change();
+        return [app.get('building-width').value, app.get('building-length').value];
+    };
+    const input = (side, value) => {
+        const field = app.get('building-' + side);
+        field.value = value;
+        field.listeners.input();
+    };
+    choose('house');
+    input('width','8');
+    input('length','12');
+    input('width','0');
+    assert.deepEqual(choose('garage'),['5','6']);
+    input('width','3');
+    assert.deepEqual(choose('house'),['8','12']);
+    assert.deepEqual(choose('garage'),['3','6']);
+    choose('gate');
+    input('width','-2');
+    input('length','');
+    app.add();
+    assert.equal(app.get('building-length')['aria-invalid'],'true');
+    input('length','0');
+    assert.equal(app.get('building-length')['aria-invalid'],'false');
+    assert.equal(app.get('building-length-error').textContent,'');
+    assert.deepEqual(choose('communication'),['4','0']);
+    assert.deepEqual(choose('gate'),['-2','0']);
+    assert.equal(app.state().objects.length,0);
+    app.run('confirmNewProject()');
+    assert.deepEqual(choose('house'),['5','6']);
+});
+
 test('YM-017 catalog click placement is cancellable and commits once with grid snapping', () => {
     const storage = memoryStorage(), app = editor({storage});
     const click = id => app.get(id).listeners.click();
