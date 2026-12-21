@@ -18,13 +18,14 @@
     </h1>
     <span id="workspace-name"></span>
     <span id="save-badge"></span>
-    <button id="open-project-menu" hidden popovertarget="project-menu" aria-label="Файлы и разделы проекта">
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 19V5h7l2 3h9v11zM3 11h18"/></svg>
-        <span>Файлы</span>
+    <button id="open-project-menu" hidden popovertarget="project-menu" aria-label="Проект: проверки, варианты и файлы" title="Меню проекта">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        <span>Проект</span>
     </button>
     <nav id="project-menu" popover aria-label="Разделы проекта">
         <button id="go-conflict" hidden>Конфликт сохранения</button>
         <button id="go-plan">Вернуться к карте</button>
+        <button id="go-report">Проверки всего участка</button>
         <button id="go-variants-panel">Варианты и сравнение</button>
         <button id="go-file-panel">Сохранение и резервные копии</button>
         <button id="go-export-panel">Экспорт и печать</button>
@@ -228,6 +229,7 @@
                     <option value="violations">Только отклонения</option>
                     <option value="all">Все результаты</option>
                 </select>
+                <button id="report-to-plan" class="secondary-button">Вернуться к карте</button>
                 <ul id="placement-issues"></ul>
                 <p>Результат относится к указанному пункту документа. Неполные данные и непроверенные источники показаны отдельно. Геометрические пересечения не заменяют нормативную оценку.</p>
             </section>
