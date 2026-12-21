@@ -72,13 +72,15 @@ function openPanel(panelId, fieldId) {
 document.getElementById('open-size').addEventListener('click',()=>openPanel('plot-settings','plot-width'));
 document.getElementById('open-json').addEventListener('click',()=>openPanel('file-panel','import-project'));
 const projectMenu = document.getElementById('project-menu');
-const compactView=window.matchMedia?.('screen and (min-width: 540px) and (max-width: 1100px) and (max-height: 520px)');
+const compactView=window.matchMedia?.('screen and (min-width: 480px) and (max-width: 1100px) and (max-height: 520px)');
 const zoomMenu=document.getElementById('zoom-menu');
 const zoomButton=document.getElementById('open-zoom');
 function syncViewTools(){
     const buttons=document.getElementById('view-buttons');
     const focus=document.activeElement;
     const compact=compactView.matches;
+    if (buttons.parentElement.id===(compact?'compact-tools':'plan-tools') &&
+        zoomMenu.hasAttribute('popover')===compact) return;
     if (zoomMenu.matches(':popover-open')) zoomMenu.hidePopover();
     zoomMenu.toggleAttribute('popover',compact);
     if(compact) document.getElementById('compact-tools').append(buttons);
@@ -1280,6 +1282,7 @@ function confirmStorageReplacement() {
 function renderVariants() {
     const name = document.getElementById('workspace-name');
     name.textContent = name.title = project.name || 'Без названия';
+    document.getElementById('full-plan-name').textContent=name.textContent;
     const single = layouts.variants.length < 2;
     document.getElementById('compare-variants').disabled = single;
     document.getElementById('compare-hint').hidden = !single;
@@ -1451,6 +1454,12 @@ function revealPlanControls() {
     const toolbar = pendingPlacement ? document.getElementById('cancel-placement') :
         compactView?.matches ? plotContainer : viewAnchor();
     toolbar.scrollIntoView?.({block:'start'});
+    // WebKit can ignore root scroll-padding during an orientation change.
+    const header=document.querySelector?.('.workspace-header');
+    if (header && getComputedStyle(header).position==='sticky') {
+        const offset=toolbar.getBoundingClientRect().top-header.getBoundingClientRect().bottom;
+        if (offset<0) window.scrollBy(0,offset-4);
+    }
 }
 function resizeView() {
     const {width, height} = lastViewport;
@@ -1484,6 +1493,8 @@ function resizeView() {
     if (active?.matches?.('input, select, textarea, [contenteditable]')) return;
     const bounds = plotContainer.getBoundingClientRect();
     if ((bounds.top < 0 && bounds.bottom <= 0) || bounds.top >= window.innerHeight) return;
+    // A resize can precede the media query event. Scroll only after moving the toolbar.
+    if (compactView) syncViewTools();
     revealPlanControls();
 }
 function renderViewControls() {

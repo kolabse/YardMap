@@ -268,7 +268,7 @@
                 ['insufficient_data','source_pending'].includes(c.status));
             document.getElementById('check-symbol').textContent=warning?'!':'?';
             button.dataset.level=warning?'warning':'incomplete';
-            button.title=warning?'Предупреждения и проверки объекта':'Не хватает данных для проверки';
+            button.title=warning?'Проверки объекта. Есть предупреждения':'Проверки объекта. Не хватает данных';
             button.setAttribute('aria-label',button.title);
             this.renderAreas(project);
             this.renderPlacementReport(project, this.analysis);
