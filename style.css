@@ -531,9 +531,16 @@ body { padding: 12px; }
 }
 .brand-mark { flex: none; color: var(--accent); }
 #workspace-name {
-    flex: 1; white-space: nowrap;
-    min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 500;
+    flex: 1; white-space: nowrap; text-align: left; padding: 0; margin: 0; background: transparent;
+    min-width: 44px; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 500; border-radius: 0;
     letter-spacing: normal; color: var(--muted); border-left: 1px solid var(--field-line); padding-left: 12px;
+}
+#workspace-name:hover, #workspace-name:focus-visible { text-decoration: underline; }
+#full-plan-name {
+    inset: 56px auto auto 10px; margin: 0; padding: 12px; box-sizing: border-box;
+    max-width: min(440px, 94vw); max-height: 70dvh; overflow-wrap: anywhere;
+    color: var(--ink); border: 1px solid var(--line); border-radius: var(--panel-radius);
+    box-shadow: 0 6px 24px #172f2933;
 }
 .main-container { margin-top: 0; padding: 8px; gap: 12px; align-items: flex-start; }
 .left-column, .right-column { flex: 0 0 230px; min-width: 0; }
@@ -1180,19 +1187,32 @@ body { padding: 12px; }
     #object-checks a { color: var(--accent-down); font-size: 14px; scroll-margin-block: 80px; }
 }
 @media screen and (max-width: 349px) and (min-height: 521px) {
-    #selection-actions { left: 3px; width: calc(100% - 161px); }
+    #selection-actions { left: 0; width: calc(100% - 145px); }
     .plan-workspace .history-controls { right: 3px; }
 }
-@media screen and (min-width: 540px) and (max-width: 1100px) and (max-height: 520px) {
-    .workspace-header { gap: 5px; }
-    .workspace-header h1 { font-size: 0; gap: 0; }
-    .workspace-header .brand-mark { width: 28px; height: 28px; }
-    #workspace-name { font-size: 13px; padding-left: 6px; }
+@media screen and (max-width: 349px) {
+    .plan-workspace .history-controls { gap: 1px; padding-inline: 1px; }
+    .workspace-header:has(#save-badge:not([data-state=saved])) h1 { display: none; }
+}
+@media screen and (max-width: 479px), screen and (min-height: 521px) {
+    @container (min-width: 130px) and (max-width: 220px) {
+        #open-object-checks { flex-basis: 67px; font-size: 12px; }
+        #open-object-checks strong { display: block; }
+        #open-properties { font-size: 12px; }
+    }
+}
+@media screen and (max-width: 349px), screen and (min-width: 480px) and (max-width: 1100px) and (max-height: 520px) {
     #save-badge[data-state=saved] {
         flex: none; font-size: 0; width: 24px; height: 24px; padding: 0;
         display: grid; place-items: center;
     }
     #save-badge[data-state=saved]::before { font-size: 16px; }
+}
+@media screen and (min-width: 480px) and (max-width: 1100px) and (max-height: 520px) {
+    .workspace-header { gap: 5px; }
+    .workspace-header h1 { font-size: 0; gap: 0; }
+    .workspace-header .brand-mark { width: 28px; height: 28px; }
+    #workspace-name { font-size: 13px; padding-left: 6px; }
     #open-project-menu { padding: 0; width: 44px; }
     #open-project-menu span, #pan-mode span, #ruler-mode span { display: none; }
     #pan-mode .compact-tool { display: block; margin: auto; }
@@ -1211,6 +1231,20 @@ body { padding: 12px; }
         box-shadow: 0 6px 24px #172f2933;
     }
     #compact-tools #fit-view { width: 112px; }
+    @media (max-width: 539px) {
+        .workspace-header { gap: 2px; }
+        #workspace-name { border-left: none; padding-left: 0; }
+        #compact-tools #open-zoom { width: 64px; gap: 1px; }
+        #compact-tools #zoom-value { display: inline; }
+        .workspace-header h1 { display: none; }
+    }
+    @media (max-width: 567px) {
+        #save-badge { text-align: center; padding-inline: 3px; }
+        .workspace-header:has(#save-badge:not([data-state=saved])) #open-zoom {
+            width: 48px; font-size: 13px;
+        }
+        .workspace-header:has(#save-badge:not([data-state=saved])) #open-zoom svg { display: none; }
+    }
     #plan-tools:has(#placement-bar[hidden]), body:has(#placement-bar:not([hidden])) #compact-tools { display: none; }
     .plan-workspace .plot-container { height: max(130px, calc(100dvh - 124px)); }
     .workspace-header:has(#save-badge:not([data-state=saved])) #open-catalog { width: 44px; }

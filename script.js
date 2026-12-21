@@ -72,7 +72,7 @@ function openPanel(panelId, fieldId) {
 document.getElementById('open-size').addEventListener('click',()=>openPanel('plot-settings','plot-width'));
 document.getElementById('open-json').addEventListener('click',()=>openPanel('file-panel','import-project'));
 const projectMenu = document.getElementById('project-menu');
-const compactView=window.matchMedia?.('screen and (min-width: 540px) and (max-width: 1100px) and (max-height: 520px)');
+const compactView=window.matchMedia?.('screen and (min-width: 480px) and (max-width: 1100px) and (max-height: 520px)');
 const zoomMenu=document.getElementById('zoom-menu');
 const zoomButton=document.getElementById('open-zoom');
 function syncViewTools(){
@@ -1280,6 +1280,7 @@ function confirmStorageReplacement() {
 function renderVariants() {
     const name = document.getElementById('workspace-name');
     name.textContent = name.title = project.name || 'Без названия';
+    document.getElementById('full-plan-name').textContent=name.textContent;
     const single = layouts.variants.length < 2;
     document.getElementById('compare-variants').disabled = single;
     document.getElementById('compare-hint').hidden = !single;
@@ -1484,7 +1485,11 @@ function resizeView() {
     if (active?.matches?.('input, select, textarea, [contenteditable]')) return;
     const bounds = plotContainer.getBoundingClientRect();
     if ((bounds.top < 0 && bounds.bottom <= 0) || bounds.top >= window.innerHeight) return;
-    revealPlanControls();
+    // Let media queries move the controls and the browser finish restoring scroll.
+    if (compactView) requestAnimationFrame(()=>{
+        if (document.activeElement===active && committedSaveStatus.state!=='conflict') revealPlanControls();
+    });
+    else revealPlanControls();
 }
 function renderViewControls() {
     drawRuler();
