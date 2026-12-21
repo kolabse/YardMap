@@ -767,7 +767,8 @@ body { padding: 12px; }
     .plan-workspace .history-controls { grid-column: 2; grid-row: 2; }
     #ruler-bar { position: relative; inset: auto; grid-column: 1 / -1; grid-row: 2; }
     .plan-workspace #selection-actions { grid-column: 1; grid-row: 2; width: min(100%, 310px); }
-    .history-tooltip { max-height: calc(100dvh - 90px); overflow-y: auto; }
+    /* Leave room for the sticky header, history buttons and their gaps. */
+    .history-tooltip { max-height: calc(100dvh - 150px); overflow-y: auto; overscroll-behavior: contain; }
     #quick-properties, #catalog-panel { max-height: 96dvh; }
 }
 #comparison {
