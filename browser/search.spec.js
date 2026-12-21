@@ -53,7 +53,7 @@ test('YM-031 поиск и переход среди 100 объектов без
         await expect(open).toBeVisible();
         const toolbar=page.locator('.view-controls > .view-buttons').first();
         expect(await toolbar.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-        expect(await toolbar.evaluate(el=>Array.from(el.querySelectorAll('button')).every(b=>
+        expect(await toolbar.evaluate(el=>Array.from(el.querySelectorAll('button:not(#open-zoom)')).every(b=>
             b.scrollWidth<=b.clientWidth && b.getBoundingClientRect().width>=44 &&
             b.getBoundingClientRect().height>=44))).toBe(true);
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

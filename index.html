@@ -32,6 +32,7 @@
     <button id="open-legend" aria-label="Легенда объектов" aria-haspopup="dialog" aria-controls="legend-dialog">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
     </button>
+    <div id="compact-tools" class="view-controls"></div>
     </header>
     <dialog id="legend-dialog" aria-labelledby="legend-title"></dialog>
     <div class="editor-surface">
@@ -41,9 +42,14 @@
                 <button id="save-conflict-copy" hidden>Сохранить правки отдельными копиями</button>
                 <button id="download-conflict" class="secondary-button">Скачать активный вариант в JSON</button>
             </div>
-            <section class="view-controls" aria-label="Управление видом">
-                <div class="view-buttons">
+            <section class="view-controls" id="plan-tools" aria-label="Управление видом">
+                <div class="view-buttons" id="view-buttons">
                     <div class="tool-group" role="group" aria-label="Масштаб и вид">
+                    <button id="open-zoom" type="button" aria-label="Масштаб" title="Масштаб" popovertarget="zoom-menu">
+                        <span id="zoom-value">100%</span>
+                        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4l4 4 4-4"/></svg>
+                    </button>
+                    <div id="zoom-menu" role="group" aria-label="Масштаб">
                     <button id="zoom-in" aria-label="Увеличить вид">+</button>
                     <button id="zoom-out" aria-label="Уменьшить вид">−</button>
                     <button id="fit-view" aria-label="Весь участок" title="Показать весь участок">
@@ -51,6 +57,7 @@
                             <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><rect x="8" y="7" width="8" height="10"/>
                         </svg><span>Весь участок</span>
                     </button>
+                    </div>
                     <button id="pan-mode" aria-pressed="false" aria-label="Сдвиг" title="Перемещать вид">
                         <svg class="compact-tool" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4"/>
