@@ -1156,6 +1156,9 @@ body { padding: 12px; }
         border-bottom: 1px solid var(--line);
     }
     #object-check-title { margin: 0; font-size: 19px; max-height: 20dvh; overflow-y: auto; }
+    #check-update { font-size: 14px; color: var(--accent-down); }
+    #check-result:not(:empty) + #check-side:not(:empty)::before { content: ' · '; }
+    #check-incomplete .check-action:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
     #close-object-checks { flex: 0 0 44px; background: var(--mint); color: var(--accent-down); font-size: 22px; margin: 0; }
     #object-checks footer { bottom: 0; border-top: 1px solid var(--line); }
     #return-to-object { margin: 0; }

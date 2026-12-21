@@ -36,8 +36,46 @@ function readObjectAssessment() {
     a.windows=assessmentField('object-windows-known').checked?(a.windows??[]):null;
     return YardMap.objectAssessment(a);
 }
+checksDialog.addEventListener('focusin',event=>{
+    const side=event.target.closest('li')?.dataset.boundary;
+    const labels={left:'Западная сторона',right:'Восточная сторона',top:'Северная сторона',bottom:'Южная сторона'};
+    assessmentField('check-side').textContent=labels[side] || '';
+});
+
+// The rule can change when a boundary becomes a road. Keep the same side
+// even if the previous check no longer exists.
+function resumeObjectChecks(opener,previousTop) {
+    const old=opener.closest('li');
+    const cards=()=>Array.from(checksDialog.querySelectorAll('#check-incomplete li'))
+        .filter(item=>item.querySelector('.check-action'));
+    const index=cards().indexOf(old);
+    const fieldIndex=Array.from(old.querySelectorAll('.check-action')).indexOf(opener);
+    renderer.renderObjectChecks(project,selectedId);
+    const current=cards();
+    const same=current.find(item=>item.dataset.check===old.dataset.check);
+    const boundary=old.dataset.boundary;
+    const related=same || (boundary && current.find(item=>item.dataset.boundary===boundary));
+    const card=related || current[index] || current.at(-1);
+    assessmentField('check-result').textContent='Проверки обновлены';
+    if(!card){
+        assessmentField('return-to-object').focus({preventScroll:true});
+        return;
+    }
+    const actions=Array.from(card.querySelectorAll('.check-action'));
+    const lanes=actions.find(button=>button.dataset.field.startsWith('assessment-lanes-'));
+    const target=(related && opener.dataset.field.endsWith('-side') && lanes) ||
+        (same && actions[fieldIndex]) || actions[0];
+    target.focus({preventScroll:true});
+    // Keep the new action near the old one, clear of the sticky controls.
+    const top=checksDialog.querySelector('header').getBoundingClientRect().bottom+7;
+    const rect=target.getBoundingClientRect();
+    const bottom=checksDialog.querySelector('footer').getBoundingClientRect().top-rect.height-7;
+    checksDialog.scrollTop+=rect.top-Math.max(top,Math.min(previousTop,bottom));
+}
+
 // Edit only the requested values. Other unsaved sidebar inputs stay in their panels.
 function editCheckFields(name,ids,opener) {
+    const previousTop=opener.getBoundingClientRect().top;
     const dialog=assessmentField('check-editor');
     const form=dialog.querySelector('form');
     const host=assessmentField('check-fields');
@@ -90,9 +128,7 @@ function editCheckFields(name,ids,opener) {
         render();
         saveCommittedProject();
         dialog.close();
-        renderer.renderObjectChecks(project,selectedId);
-        checksDialog.scrollTop=0;
-        assessmentField('close-object-checks').focus({preventScroll:true});
+        resumeObjectChecks(opener,previousTop);
     };
     opener.focus({preventScroll:true});
     dialog.showModal();
