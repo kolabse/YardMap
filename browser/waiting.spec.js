@@ -18,29 +18,94 @@ async function loadPlan(page,count){
     await expect(page.locator('.waiting-building')).toHaveCount(count);
 }
 
-test('YM-034 новая карточка видна в длинной ленте',async ({page,hasTouch,browserName})=>{
+test('YM-034 новая карточка видна в длинной ленте',async ({page})=>{
     await loadPlan(page,16);
-    if(hasTouch && browserName==='chromium'){
-        const client=await page.context().newCDPSession(page);
-        const box=await page.locator('.waiting-caption').first().boundingBox();
-        const swipe=async (dx,dy)=>{
-            const send=(type,touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
-            for(let i=0;i<=8;i++) await send(i?'touchMove':'touchStart',
-                [{x:box.x+25+dx*i/8,y:box.y+6+dy*i/8}]);
-            await send('touchEnd',[]);
-        };
-        await swipe(-80,0);
-        await expect.poll(()=>page.locator('#waiting-area').evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
-        await page.locator('#waiting-area').evaluate(el=>el.scrollLeft=0);
-        await swipe(0,-120);
-        await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
-        await expect(page.locator('.waiting-building')).toHaveCount(16);
-    }
     await page.locator('#open-catalog').click();
     await page.locator('#building-type').selectOption({label:'Дом'});
     await page.locator('#create-building').click();
     await expect(page.locator('.waiting-building')).toHaveCount(17);
     await expect(page.locator('.waiting-card').last()).toBeInViewport({ratio:.99,timeout:2000});
+});
+
+test.describe('YM-045 жесты в ленте',()=>{
+    test.skip(({hasTouch,browserName})=>!hasTouch||browserName!=='chromium','Для непрерывных касаний нужен Chromium CDP');
+    test.afterEach(async({page},info)=>{
+        if(info.status===info.expectedStatus || page.isClosed())return;
+        const events=await page.evaluate(()=>window.gestures).catch(()=>null);
+        if(events)await info.attach('gestures.json',{body:JSON.stringify(events),contentType:'application/json'});
+    });
+    async function gestures(page){
+        await loadPlan(page,16);
+        const client=await page.context().newCDPSession(page);
+        await page.evaluate(()=>{
+            const area=document.getElementById('waiting-area');
+            window.gestures=[];
+            for(const type of ['touchstart','touchend','scrollend']){
+                document.addEventListener(type,event=>gestures.push({
+                    type,target:event.target.className||event.target.id||'page',
+                    x:area.scrollLeft,y:scrollY,time:performance.now()
+                }),{capture:true,passive:true});
+            }
+        });
+        return async (x,y,dx,dy)=>{
+            const send=(type,touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
+            for(let i=0;i<=8;i++) await send(i?'touchMove':'touchStart',
+                [{x:x+dx*i/8,y:y+dy*i/8}]);
+            await send('touchEnd',[]);
+        };
+    }
+
+    for (const horizontal of [false,true]) {
+        test(horizontal?'смена направления':'вертикальный жест',async({page})=>{
+            const swipe=await gestures(page);
+            const state=()=>page.evaluate(()=>JSON.stringify([project,selectedId,history.counts()]));
+            const before=await state();
+            const area=page.locator('#waiting-area');
+            let box=await page.locator('.waiting-caption').first().boundingBox();
+            if(horizontal){
+                await swipe(box.x+25,box.y+6,-80,0);
+                // Resetting scrollLeft during momentum can leave the old point over
+                // another card. Wait for native scrolling to finish before aiming.
+                await page.waitForFunction(()=>gestures.some(e=>e.type==='scrollend'&&e.target==='waiting-area'));
+                box=await area.evaluate(el=>{
+                    const bounds=el.getBoundingClientRect();
+                    const caption=Array.from(el.querySelectorAll('.waiting-caption'),node=>node.getBoundingClientRect())
+                        .find(r=>r.left>=bounds.left && r.right<=bounds.right);
+                    return {x:caption.x,y:caption.y};
+                });
+            }
+            const left=await area.evaluate(el=>el.scrollLeft);
+            await swipe(box.x+25,box.y+6,0,-120);
+            const events=await page.evaluate(()=>window.gestures);
+            const starts=events.filter(e=>e.type==='touchstart');
+            expect(starts.map(e=>e.target)).toEqual(Array(horizontal?2:1).fill('waiting-caption'));
+            if(horizontal){
+                expect(left).toBeGreaterThan(0);
+                expect(events.slice(0,events.indexOf(starts[1])).some(e=>e.type==='scrollend'&&e.target==='waiting-area')).toBe(true);
+            }
+            expect(starts.at(-1).x).toBe(left);
+            expect(starts.at(-1).y).toBe(0);
+            await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
+            expect(await area.evaluate(el=>el.scrollLeft)).toBe(left);
+            await expect(page.locator('.waiting-building')).toHaveCount(16);
+            expect(await state()).toBe(before);
+        });
+    }
+
+    test('перенос за миниатюру и отмена',async({page})=>{
+        const swipe=await gestures(page);
+        const item=page.locator('.waiting-building').first();
+        const id=await item.getAttribute('data-id');
+        const box=await item.boundingBox(),plot=await page.locator('#plot').boundingBox();
+        const x=box.x+box.width/2,y=box.y+box.height/2;
+        await swipe(x,y,plot.x+plot.width/2-x,plot.y+plot.height/2-y);
+        await expect(page.locator('.waiting-building')).toHaveCount(15);
+        await expect(page.locator('.plot-container .selected-building')).toHaveAttribute('data-id',id);
+        expect(await page.evaluate(()=>scrollY)).toBe(0);
+        await page.tap('#undo-action');
+        await expect(page.locator('.waiting-building')).toHaveCount(16);
+        await expect(item).toHaveAttribute('data-id',id);
+    });
 });
 
 for(const [width,height,count] of [[1280,720,2],[1366,768,16]]){
