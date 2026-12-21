@@ -1,0 +1,564 @@
+{
+  "version": 1,
+  "name": "YM-045",
+  "settings": {
+    "units": "m"
+  },
+  "assessment": {
+    "territory": "unknown",
+    "sewer": "unknown",
+    "localRoadMinimum": null,
+    "lanes": {
+      "north": "unknown",
+      "east": "unknown",
+      "south": "unknown",
+      "west": "unknown"
+    },
+    "constraints": []
+  },
+  "plot": {
+    "width": 20,
+    "length": 35,
+    "borders": {
+      "north": "",
+      "east": "",
+      "south": "",
+      "west": ""
+    }
+  },
+  "objects": [
+    {
+      "id": "object-1",
+      "type": "house",
+      "name": "Дом 1",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": 1,
+      "y": 1,
+      "status": "placed",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-2",
+      "type": "house",
+      "name": "Дом 2",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": 1,
+      "y": 6,
+      "status": "placed",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-3",
+      "type": "house",
+      "name": "Дом 3",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": 1,
+      "y": 11,
+      "status": "placed",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-4",
+      "type": "house",
+      "name": "Дом 4",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-5",
+      "type": "house",
+      "name": "Дом 5",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-6",
+      "type": "house",
+      "name": "Дом 6",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-7",
+      "type": "house",
+      "name": "Дом 7",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-8",
+      "type": "house",
+      "name": "Дом 8",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-9",
+      "type": "house",
+      "name": "Дом 9",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-10",
+      "type": "house",
+      "name": "Дом 10",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-11",
+      "type": "house",
+      "name": "Дом 11",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-12",
+      "type": "house",
+      "name": "Дом 12",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-13",
+      "type": "house",
+      "name": "Дом 13",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-14",
+      "type": "house",
+      "name": "Дом 14",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-15",
+      "type": "house",
+      "name": "Дом 15",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-16",
+      "type": "house",
+      "name": "Дом 16",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-17",
+      "type": "house",
+      "name": "Дом 17",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-18",
+      "type": "house",
+      "name": "Дом 18",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    },
+    {
+      "id": "object-19",
+      "type": "house",
+      "name": "Дом 19",
+      "width": 4,
+      "length": 4,
+      "rotation": 0,
+      "x": null,
+      "y": null,
+      "status": "waiting",
+      "locked": false,
+      "assessment": {
+        "ownership": "unknown",
+        "purpose": "unknown",
+        "standalone": "unknown",
+        "measurement": "unknown",
+        "projections": {
+          "left": null,
+          "right": null,
+          "top": null,
+          "bottom": null
+        },
+        "height": null,
+        "drainage": "unknown",
+        "attachedTo": null,
+        "windows": null
+      }
+    }
+  ],
+  "nextObjectId": 20
+}
