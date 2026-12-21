@@ -123,12 +123,26 @@ for (const id of ['variants-panel','file-panel','export-panel']) {
         panel.scrollIntoView({block:'start'});
     });
 }
-document.getElementById('go-plan').addEventListener('click',()=>{
+document.getElementById('go-report').addEventListener('click',()=>{
     projectMenu.hidePopover();
+    const filter = document.getElementById('rule-filter');
+    filter.focus({preventScroll:true});
+    const report = document.getElementById('placement-report');
+    const bottom = document.getElementById('report-to-plan').getBoundingClientRect().bottom;
+    const room = window.innerHeight - document.querySelector('.workspace-header').offsetHeight;
+    const target = bottom - report.getBoundingClientRect().top + 80 <= room ? report : filter;
+    target.scrollIntoView({block:'start'});
+});
+function focusPlanControls() {
     const control = pendingPlacement ? document.getElementById('cancel-placement') : viewAnchor();
     control.focus({preventScroll:true});
     revealPlanControls();
+}
+document.getElementById('go-plan').addEventListener('click',()=>{
+    projectMenu.hidePopover();
+    focusPlanControls();
 });
+document.getElementById('report-to-plan').addEventListener('click',focusPlanControls);
 document.getElementById('go-conflict').addEventListener('click',()=>{
     projectMenu.hidePopover();
     document.getElementById('save-conflict-copy').focus({preventScroll:true});
