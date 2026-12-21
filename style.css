@@ -961,3 +961,70 @@ body { padding: 12px; }
 @media screen and (max-width: 369px) {
     .workspace-header h1 { font-size: 0; gap: 0; }
 }
+
+@media screen {
+    .input-section[open] > summary {
+        color: var(--accent-down); border-bottom: 1px solid var(--line); margin-bottom: 10px;
+    }
+    .input-section :is(label,summary), .placement-report, .confirmation-panel { overflow-wrap: anywhere; }
+    .input-section :is(input,select), dialog :is(input,select), .placement-report, #area-summary, #area-categories {
+        font-variant-numeric: tabular-nums;
+    }
+    :is(#quick-properties,#catalog-panel,#search-dialog,#overlap-picker,#comparison) {
+        color: var(--ink); border: 1px solid var(--line); border-radius: var(--panel-radius);
+        box-shadow: 0 16px 48px #102a2033; background: var(--surface);
+        top: var(--visible-top,0px);
+        bottom: calc(100dvh - var(--visible-top,0px) - var(--visible-height,100dvh));
+        max-height: min(94dvh, var(--visible-height,100dvh) - 8px);
+    }
+    dialog::backdrop { background: rgb(17 43 40 / 45%); }
+    #quick-properties, #catalog-panel { width: min(420px, 100%); padding: 0 16px 12px; margin: auto; }
+    :is(#quick-properties,#catalog-panel,#search-dialog,#overlap-picker,#comparison) header {
+        position: sticky; top: 0; z-index: 2; background: var(--surface);
+        border-bottom: 1px solid var(--line); margin-bottom: 10px; padding: 4px 0;
+    }
+    dialog header h2 { letter-spacing: -.025em; }
+    dialog header button:hover { background: var(--mint); }
+    #quick-properties footer { padding-top: 6px; }
+    #save-properties { margin: 0; }
+    #catalog-panel :is(input,select,button), #object-search, .comparison-selectors select { border-radius: var(--radius); }
+    #catalog-panel label, #search-dialog label { display: block; font-size: 14px; font-weight: 600; }
+    #catalog-panel :is(input,select), #object-search { margin: 4px 0 8px; }
+    #catalog-panel :is(input,select) { scroll-margin-block: 62px; }
+    .catalog-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+    .catalog-pair > div, #quick-fields .property-pair > div { min-width: 0; }
+    #quick-fields .property-pair { align-items: start; }
+    #quick-properties:has([aria-invalid="true"]) #nudge-preview { display: none; }
+    #catalog-anchor, #object-anchor-note, #search-count, #comparison-pair {
+        font-size: 14px; color: var(--muted); line-height: 1.4; margin: 6px 0 10px;
+    }
+    #search-results button, #overlap-options button, #comparison th[colspan] {
+        background: var(--mint); color: var(--accent-down); border-radius: var(--radius);
+    }
+    #comparison thead { background: var(--accent); }
+    #comparison td:last-child { background: var(--mint); }
+    #file-panel label { display: block; margin-top: 12px; }
+    #file-panel input[type=file] { padding: 6px; font-size: 13px; }
+    #file-panel input::file-selector-button {
+        background: var(--mint); color: var(--accent-down); padding: 8px; border: 0; border-radius: 6px; cursor: pointer;
+    }
+    .confirmation-panel, #comparison-pair, #autosave-status:is([data-state=error],[data-state=blocked],[data-state=conflict]) {
+        padding: 10px; border-radius: var(--radius); border: 1px solid #e8c690; background: #fff6e8;
+    }
+    #restore-confirmation, #comparison-pair { background: var(--mint); border-color: var(--line); }
+    #restore-options label { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 44px; }
+    #restore-options input { flex: none; margin: 0; }
+    .field-error:not(:empty) { font-weight: 600; line-height: 1.35; margin: 4px 0 8px; }
+    .placement-report h2 { font-size: 19px; margin: 4px 0 10px; }
+    #placement-summary { color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .placement-report ul { list-style: none; padding: 0; }
+    .rule-result, .placement-issue {
+        padding: 10px; border-radius: var(--radius); background: var(--paper); border-left: 4px solid var(--accent);
+    }
+    .placement-issue { border-color: var(--danger); background: #fff4ef; color: var(--danger); }
+    :is(.rule-result,.placement-issue) button { background: var(--surface); color: var(--ink); margin: 0; }
+    :is(.rule-result,.placement-issue) button:hover { background: var(--mint); }
+}
+@media screen and (max-width: 500px) {
+    #catalog-panel, #quick-properties { margin: auto auto 0; border-radius: 16px 16px 0 0; padding-inline: 12px; }
+}

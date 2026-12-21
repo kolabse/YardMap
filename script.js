@@ -75,6 +75,20 @@ const catalog = document.getElementById('catalog-panel');
 const quick = document.getElementById('quick-properties');
 const propertiesButton = document.getElementById('open-properties');
 const basicFields = ['name','width','length','x','y','rotation','status'];
+let invalidProperty = null;
+function showPropertyError(key, message = '') {
+    const error = document.getElementById('object-properties-error');
+    if (invalidProperty) document.getElementById('object-'+invalidProperty).setAttribute('aria-invalid','false');
+    invalidProperty = key;
+    if (key) {
+        const field = document.getElementById('object-'+key);
+        field.setAttribute('aria-invalid','true');
+        field.insertAdjacentElement?.('afterend',error);
+    } else {
+        document.getElementById(propertyDraft ? 'quick-fields' : 'property-error-slot').appendChild(error);
+    }
+    error.textContent = message;
+}
 let propertyDraft = null;
 propertiesButton.addEventListener('pointerdown', event => event.stopPropagation());
 propertiesButton.addEventListener('click', () => {
@@ -82,10 +96,10 @@ propertiesButton.addEventListener('click', () => {
     propertyDraft = {
         id: selectedId, dirty: objectPanelDirty,
         values: basicFields.map(key => document.getElementById('object-' + key).value),
-        error: document.getElementById('object-properties-error').textContent
+        invalidProperty, error: document.getElementById('object-properties-error').textContent
     };
-    document.getElementById('quick-fields').append(document.getElementById('basic-properties'),
-        document.getElementById('object-properties-error'));
+    document.getElementById('quick-fields').append(document.getElementById('basic-properties'));
+    showPropertyError(propertyDraft.invalidProperty,propertyDraft.error);
     updatePositionInputs();
     quick.showModal();
     document.getElementById('object-name').focus?.();
@@ -96,11 +110,11 @@ function closeProperties(discard) {
     propertyDraft = null;
     quick.close();
     document.getElementById('property-slot').appendChild(document.getElementById('basic-properties'));
-    document.getElementById('property-error-slot').appendChild(document.getElementById('object-properties-error'));
+    showPropertyError(null);
     if (discard && snapshot.id === selectedId) {
         basicFields.forEach((key,i) => { document.getElementById('object-' + key).value = snapshot.values[i]; });
         objectPanelDirty = snapshot.dirty;
-        document.getElementById('object-properties-error').textContent = snapshot.error;
+        showPropertyError(snapshot.invalidProperty,snapshot.error);
         updatePositionInputs();
     }
     propertiesButton.focus?.({preventScroll:true});
@@ -217,6 +231,7 @@ document.getElementById('cancel-delete-object').addEventListener('click',cancelO
 for (const id of ['object-name','object-width','object-length','object-x','object-y','object-rotation','object-status']) {
     for (const event of ['input','change']) document.getElementById(id).addEventListener(event,()=>{
         objectPanelDirty=true;
+        if (invalidProperty && (id==='object-'+invalidProperty || id==='object-status')) showPropertyError(null);
         if(id==='object-status' && document.getElementById(id).value==='placed' && selectedObject()?.status==='waiting') {
             for(const field of ['x','y']) if(!document.getElementById(`object-${field}`).value) document.getElementById(`object-${field}`).value='0';
         }
@@ -311,7 +326,7 @@ document.getElementById('cancel-new-project').addEventListener('click', () => {
     document.getElementById('new-project-confirmation').hidden = true;
 });
 document.getElementById('confirm-new-project').addEventListener('click', confirmNewProject);
-const sizeFields = ['plot-width', 'plot-length', 'building-width', 'building-length'];
+const sizeFields = ['plot-width', 'plot-length', 'building-width', 'building-length', 'catalog-x', 'catalog-y'];
 for (const id of sizeFields) {
     document.getElementById(id).addEventListener('input', () => setFieldError(id, ''));
 }
@@ -332,6 +347,28 @@ for (const dialog of [quick, catalog]) {
     });
 }
 window.addEventListener('resize',resizeView);
+// A software keyboard can resize only the visual viewport, leaving dvh unchanged.
+function fitOpenDialog() {
+    const viewport = window.visualViewport;
+    const dialog = document.querySelector('dialog[open]');
+    if (!dialog || !viewport) return;
+    dialog.style.setProperty('--visible-top',viewport.offsetTop+'px');
+    dialog.style.setProperty('--visible-height',viewport.height+'px');
+    const field = document.activeElement;
+    if (dialog.contains(field) && field.matches('input,select')) {
+        field.scrollIntoView({block:'nearest'});
+        if (field.id.startsWith('catalog-')) {
+            const button = document.getElementById('place-exact');
+            const bottom = button.getBoundingClientRect().bottom;
+            dialog.scrollTop += Math.max(0,bottom-dialog.getBoundingClientRect().bottom+6);
+        }
+    }
+}
+window.visualViewport?.addEventListener('resize',fitOpenDialog);
+window.visualViewport?.addEventListener('scroll',fitOpenDialog);
+document.addEventListener('focusin',event=>{
+    if (event.target.closest?.('dialog')) fitOpenDialog();
+});
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeView).observe(plotContainer);
 window.addEventListener('blur',()=>cancelPointerGesture());
 document.addEventListener('keydown',event=>{
@@ -451,12 +488,30 @@ function createBuilding(mode = 'waiting') {
     const validType = Object.hasOwn(YardMap.definitions, type);
     setFieldError('building-type', validType ? '' : 'Выберите тип постройки.');
     const kind=YardMap.definitions[type]?.shape;
-    const dimensions=kind==='line'?[Math.max(.1,Math.abs(Number(document.getElementById('building-width').value))),Math.max(.1,Math.abs(Number(document.getElementById('building-length').value)))]:
-        kind==='circle'?[Number(document.getElementById('building-width').value),Number(document.getElementById('building-width').value)]:readDimensions('building');
+    let dimensions;
+    if (kind==='circle') {
+        const field=document.getElementById('building-width');
+        const diameter=Number(field.value);
+        if (!Number.isFinite(diameter) || diameter<=0) {
+            setFieldError(field.id,'Укажите диаметр больше нуля в метрах.');
+            field.focus?.();
+            return;
+        }
+        dimensions=[diameter,diameter];
+    } else if (kind==='line') {
+        const fields=['building-width','building-length'].map(id=>document.getElementById(id));
+        const missing=fields.find(field=>!field.value.trim());
+        if (missing || fields.every(field=>Number(field.value)===0)) {
+            const field=missing || fields[0];
+            setFieldError(field.id,missing?'Укажите смещение в метрах.':'Хотя бы одно смещение должно отличаться от нуля.');
+            field.focus?.();
+            return;
+        }
+        dimensions=fields.map(field=>Math.max(.1,Math.abs(Number(field.value))));
+    } else dimensions=readDimensions('building');
     if (!dimensions || !validType || !project.plot) return;
     const draft = {...project, objects: [...project.objects]};
     try {
-        if(kind==='line'&&['width','length'].some(s=>!document.getElementById('building-'+s).value.trim()))throw new Error('Укажите оба смещения отрезка.');
         YardMap.addObject(draft,type,...dimensions,kind==='line'?{kind:'line',dx:Number(document.getElementById('building-width').value),dy:Number(document.getElementById('building-length').value)}:undefined);
     }catch(error){setFieldError('building-type',error.message);return;}
     if (mode === 'point') {
@@ -1311,7 +1366,7 @@ function renderObjectProperties() {
     document.getElementById('object-properties').hidden=!object;
     if (!object) { objectPanelId=null; cancelObjectDeletion(); return; }
     if (objectPanelId!==object.id || !objectPanelDirty) {
-        if(objectPanelId!==object.id) document.getElementById('object-properties-error').textContent='';
+        if(objectPanelId!==object.id) showPropertyError(null);
         objectPanelId=object.id;objectPanelDirty=false;
         configureObjectDimensions(object);
         for(const field of ['name','width','length','x','y','rotation','status']) document.getElementById(`object-${field}`).value=object[field]===null?'':String(object[field]);
@@ -1418,7 +1473,7 @@ function editSelectedObject(action) {
     const object=selectedObject();if(!object)return;
     try {
         action(object);objectPanelDirty=false;cancelObjectDeletion();
-        document.getElementById('object-properties-error').textContent='';
+        showPropertyError(null);
         render();saveCommittedProject();
         return true;
     } catch(error) { document.getElementById('object-properties-error').textContent=error.message; }
@@ -1450,7 +1505,7 @@ function applyObjectProperties() {
     const value=field=>document.getElementById(`object-${field}`).value;
     const kind = selectedObject()?.geometry?.kind;
     const invalid = (key,message) => {
-        document.getElementById('object-properties-error').textContent = message;
+        showPropertyError(key,message);
         document.getElementById('object-' + key).focus?.();
         return false;
     };
@@ -1520,6 +1575,7 @@ function configureDimensionLabels(prefix,kind) {
     }
 }
 function configureCatalogDimensions() {
+    for (const id of ['building-type','building-width','building-length']) setFieldError(id,'');
     const type=document.getElementById('building-type').value,kind=YardMap.definitions[type]?.shape;
     configureDimensionLabels('building',kind);
     document.getElementById('catalog-anchor').textContent = 'Точка размещения — ' + placementAnchor(kind) + '.';

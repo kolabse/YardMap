@@ -172,7 +172,13 @@
             <section id="placement-report" class="placement-report" hidden>
                 <h3>Проверка размещения</h3>
                 <p id="placement-summary" role="status" aria-live="polite"></p>
-                <label for="rule-filter">Показать проверки</label><select id="rule-filter"><option value="warnings">Отклонения и неполные проверки</option><option value="violations">Только отклонения</option><option value="all">Все результаты</option></select><ul id="placement-issues"></ul>
+                <label for="rule-filter">Показать проверки</label>
+                <select id="rule-filter">
+                    <option value="warnings">Требуют внимания</option>
+                    <option value="violations">Только отклонения</option>
+                    <option value="all">Все результаты</option>
+                </select>
+                <ul id="placement-issues"></ul>
                 <p>Результат относится к указанному пункту документа. Неполные данные и непроверенные источники показаны отдельно. Геометрические пересечения не заменяют нормативную оценку.</p>
             </section>
         </div>
@@ -417,24 +423,28 @@
                     <p id="building-type-error" class="field-error" role="alert"></p>
 
                     <div id="building-size-controls" class="building-controls">
-                        <label id="building-width-label" for="building-width">Ширина (м):</label>
+                        <div class="catalog-pair">
+                        <div><label id="building-width-label" for="building-width">Ширина (м)</label>
                         <input type="number" id="building-width" min="0" step="any" value="5" aria-describedby="building-width-error">
-                        <p id="building-width-error" class="field-error" role="alert"></p>
+                        <p id="building-width-error" class="field-error" role="alert"></p></div>
 
-                        <label id="building-length-label" for="building-length">Длина (м):</label>
+                        <div><label id="building-length-label" for="building-length">Длина (м)</label>
                         <input type="number" id="building-length" min="0" step="any" value="6" aria-describedby="building-length-error">
-                        <p id="building-length-error" class="field-error" role="alert"></p>
+                        <p id="building-length-error" class="field-error" role="alert"></p></div>
+                        </div>
 
                         <p id="catalog-anchor"></p>
                         <button id="place-on-plan">Указать место на плане</button>
                         <details id="catalog-coordinates">
                             <summary>Ввести координаты</summary>
-                            <label for="catalog-x">X от запада (м)</label>
+                            <div class="catalog-pair">
+                            <div><label for="catalog-x">X от запада (м)</label>
                             <input id="catalog-x" type="number" step="any" aria-describedby="catalog-x-error">
-                            <p id="catalog-x-error" class="field-error" role="alert"></p>
-                            <label for="catalog-y">Y от севера (м)</label>
+                            <p id="catalog-x-error" class="field-error" role="alert"></p></div>
+                            <div><label for="catalog-y">Y от севера (м)</label>
                             <input id="catalog-y" type="number" step="any" aria-describedby="catalog-y-error">
-                            <p id="catalog-y-error" class="field-error" role="alert"></p>
+                            <p id="catalog-y-error" class="field-error" role="alert"></p></div>
+                            </div>
                             <button id="place-exact">Разместить по координатам</button>
                         </details>
                         <button id="create-building" class="secondary-button">Оставить в зоне ожидания</button>
