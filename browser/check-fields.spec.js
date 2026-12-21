@@ -70,7 +70,7 @@ test('YM-048 граница, полосность и черновик сведе
     await page.locator('.plot-container .building').focus();
     await page.click('#open-object-checks');
     const editor=page.locator('#check-editor');
-    for(const [name,value] of [['соседство стороны','road'],['полосность','one']]) {
+    for(const [name,value] of [['соседство западной стороны','road'],['полосность','one']]) {
         await page.locator('#check-incomplete').getByRole('button',{name:'Указать '+name}).first().click();
         await expect(editor.getByRole('combobox')).toBeFocused({timeout:1500});
         await editor.getByRole('combobox').selectOption(value);

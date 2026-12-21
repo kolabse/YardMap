@@ -38,7 +38,7 @@ test('YM-052 возврат к стороне при замене правила
         await page.setViewportSize({width,height});
         for(const side of ['южной','западной','восточной']){
             const card=page.locator('#check-incomplete li').filter({hasText:side+' стороны'});
-            const action=card.getByRole('button',{name:'Указать соседство стороны'});
+            const action=card.getByRole('button',{name:'Указать соседство '+side+' стороны'});
             await press(action);
             if(hasTouch) await press(editor.getByText('Отмена'));
             else await page.keyboard.press('Escape');

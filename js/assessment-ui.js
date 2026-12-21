@@ -74,13 +74,12 @@ function resumeObjectChecks(opener,previousTop) {
 }
 
 // Edit only the requested values. Other unsaved sidebar inputs stay in their panels.
-function editCheckFields(name,ids,opener) {
+function editCheckFields(name,ids,opener,object=selectedObject()) {
     const previousTop=opener.getBoundingClientRect().top;
     const dialog=assessmentField('check-editor');
     const form=dialog.querySelector('form');
     const host=assessmentField('check-fields');
     const error=dialog.querySelector('[role=alert]');
-    const object=selectedObject();
     const isObject=ids[0].startsWith('object-');
     const isBorder=ids[0].endsWith('-side');
     const data=isObject ? object.assessment : isBorder ? project.plot.borders : project.assessment;
@@ -92,6 +91,7 @@ function editCheckFields(name,ids,opener) {
     const fields=ids.map(id=>{
         const source=assessmentField(id);
         const input=source.cloneNode(true);
+        if(id==='object-purpose') fillPurposeOptions(input,object.type);
         input.id='check-'+id;
         const label=document.createElement('label');
         label.htmlFor=input.id;
@@ -124,7 +124,8 @@ function editCheckFields(name,ids,opener) {
             error.textContent=e.message;
             return;
         }
-        for(const {source,input} of changed) source.value=input.value;
+        if(!isObject || object.id===selectedId)
+            for(const {source,input} of changed) source.value=input.value;
         render();
         saveCommittedProject();
         dialog.close();
@@ -163,6 +164,11 @@ function addAssessmentConstraint() {
         assessmentField('constraint-error').textContent='';render();saveCommittedProject();
     }catch(e){assessmentField('constraint-error').textContent=e.message;}
 }
+function fillPurposeOptions(purpose,type) {
+    const allowed=YardMap.purposesForType(type);
+    const labels={unknown:'Неизвестно',house:'Садовый / жилой дом',outbuilding:'Хозяйственная постройка',poultry:'Птица / кролики',outdoor_toilet:'Надворный туалет',biotoilet:'Биотуалет',bath:'Баня / сауна',shower:'Душ',well:'Колодец',garage:'Гараж',carport:'Навес для автомобиля',open_parking:'Открытая стоянка',veranda:'Веранда',tree:'Дерево / кустарник',septic:'Система стоков',compost:'Компост',zone:'Зона / дорожка',infrastructure:'Линия / ворота'};
+    purpose.replaceChildren();for(const value of allowed){const option=document.createElement('option');option.value=value;option.textContent=labels[value];purpose.appendChild(option);}
+}
 function renderAssessmentControls() {
     if(assessmentProjectIdentity!==project){assessmentPanelDirty=false;assessmentProjectIdentity=project;renderer.focusedCheck=null;}
     const c=project.assessment;
@@ -183,9 +189,7 @@ function renderAssessmentControls() {
     for(const [key,type] of [['tree-class','tree'],['septic-kind','septic']]){assessmentField('object-'+key).hidden=o.type!==type;assessmentField('object-'+key+'-label').hidden=o.type!==type;}
     if(!objectPanelDirty) {
         const a=o.assessment;
-        const purpose=assessmentField('object-purpose'),allowed=YardMap.purposesForType(o.type);
-        const labels={unknown:'Неизвестно',house:'Садовый / жилой дом',outbuilding:'Хозяйственная постройка',poultry:'Птица / кролики',outdoor_toilet:'Надворный туалет',biotoilet:'Биотуалет',bath:'Баня / сауна',shower:'Душ',well:'Колодец',garage:'Гараж',carport:'Навес для автомобиля',open_parking:'Открытая стоянка',veranda:'Веранда',tree:'Дерево / кустарник',septic:'Система стоков',compost:'Компост',zone:'Зона / дорожка',infrastructure:'Линия / ворота'};
-        purpose.replaceChildren();for(const value of allowed){const option=document.createElement('option');option.value=value;option.textContent=labels[value];purpose.appendChild(option);}
+        fillPurposeOptions(assessmentField('object-purpose'),o.type);
         assessmentField('object-tree-class').value=a.treeClass??'unknown';assessmentField('object-septic-kind').value=a.septicKind??'unknown';
         for(const k of ['ownership','purpose','standalone','measurement','drainage'])assessmentField('object-'+k).value=a[k];
         assessmentField('object-height').value=a.height===null?'':String(a.height);
