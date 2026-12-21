@@ -110,7 +110,7 @@ function focusPlacementCheck(c) {
         const left=Math.min(...points.map(p=>p.x)),right=Math.max(...points.map(p=>p.x));
         const top=Math.min(...points.map(p=>p.y)),bottom=Math.max(...points.map(p=>p.y));
         viewState.panX=0;viewState.panY=0;
-        const base=YardMap.createView(project.plot,plotContainer.clientWidth,plotContainer.clientHeight);
+        const base=YardMap.overview(project.plot,plotContainer.clientWidth,plotContainer.clientHeight);
         viewState.zoom=Math.max(.25,Math.min(8,Math.min((plotContainer.clientWidth-80)/Math.max(1,right-left),(plotContainer.clientHeight-80)/Math.max(1,bottom-top))/base.scale));
         const next=YardMap.viewForPlot(project.plot,plotContainer.clientWidth,plotContainer.clientHeight,viewState);
         const centre=YardMap.toScreen({x:(left+right)/2,y:(top+bottom)/2},next);

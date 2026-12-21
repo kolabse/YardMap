@@ -58,7 +58,13 @@
         return rect.left >= -epsilon && rect.top >= -epsilon
             && rect.right <= plot.width + epsilon && rect.bottom <= plot.length + epsilon;
     }
-    function createView(plot, width, height) {
+    function createView(plot, width, height, separateActions=false) {
+        // With actions and history in a separate row the canvas is unobstructed.
+        // Keep a small inset for outlines instead of reserving overlay space.
+        if (separateActions) {
+            const scale = Math.max(0.01, Math.min((width-20)/plot.width,(height-20)/plot.length));
+            return { scale, left: (width-plot.width*scale)/2, top: (height-plot.length*scale)/2 };
+        }
         const scale = Math.max(0.01, Math.min(Math.max(1, width - 80) / plot.width,
             Math.max(1, height - 80) / plot.length) * 0.9);
         return { scale, left: (width - plot.width * scale) / 2, top: 40 };
