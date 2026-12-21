@@ -71,6 +71,33 @@ function openPanel(panelId, fieldId) {
 }
 document.getElementById('open-size').addEventListener('click',()=>openPanel('plot-settings','plot-width'));
 document.getElementById('open-json').addEventListener('click',()=>openPanel('file-panel','import-project'));
+const projectMenu = document.getElementById('project-menu');
+// Escape dismisses the menu without cancelling placement or measurement.
+for (const id of ['project-menu','open-project-menu']) {
+    document.getElementById(id).addEventListener('keydown',event=>{
+        if (projectMenu.matches(':popover-open')) event.stopPropagation();
+    });
+}
+for (const id of ['variants-panel','file-panel','export-panel']) {
+    document.getElementById('go-'+id).addEventListener('click',()=>{
+        projectMenu.hidePopover();
+        const panel = document.getElementById(id);
+        panel.open = true;
+        panel.querySelector('summary').focus({preventScroll:true});
+        panel.scrollIntoView({block:'start'});
+    });
+}
+document.getElementById('go-plan').addEventListener('click',()=>{
+    projectMenu.hidePopover();
+    const control = document.getElementById(pendingPlacement ? 'cancel-placement' : 'fit-view');
+    control.focus({preventScroll:true});
+    revealPlanControls();
+});
+document.getElementById('go-conflict').addEventListener('click',()=>{
+    projectMenu.hidePopover();
+    document.getElementById('save-conflict-copy').focus({preventScroll:true});
+    document.getElementById('conflict-panel').scrollIntoView({block:'start'});
+});
 const catalog = document.getElementById('catalog-panel');
 const quick = document.getElementById('quick-properties');
 const propertiesButton = document.getElementById('open-properties');
@@ -414,6 +441,7 @@ function render() {
     if (!project.plot && catalog.open) catalog.close();
     if(typeof assessmentProjectIdentity!=='undefined'&&assessmentProjectIdentity!==project)renderer.focusedCheck=null;
     document.getElementById('plot-start').hidden = !!project.plot;
+    document.getElementById('open-project-menu').hidden = !project.plot;
     document.getElementById('open-catalog').hidden = !project.plot;
     document.getElementById('open-search').hidden = !project.plot;
     renderHistory();
@@ -993,6 +1021,7 @@ function setSaveStatus(state,text) {
     document.getElementById('save-conflict-copy').hidden = state !== 'conflict';
     const conflict = document.getElementById('conflict-panel');
     const hasConflict = state === 'conflict';
+    document.getElementById('go-conflict').hidden = !hasConflict;
     conflict.hidden = !hasConflict;
     const status = document.getElementById('autosave-status');
     const host = hasConflict ? conflict : document.getElementById('save-indicator');
