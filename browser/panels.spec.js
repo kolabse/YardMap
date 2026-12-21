@@ -30,11 +30,57 @@ test('YM-037 ошибки у поля и подтверждение при ум�
     await press('#save-properties');
     await expect(page.locator('#quick-properties')).toBeHidden();
     await expect(page.locator('#save-badge')).toContainText('Сохранено');
+    // WebKit can send a compatibility mouse enter under the dismissed dialog.
+    // Replay it deterministically even when the real event arrives late.
+    if (hasTouch) {
+        await page.locator('#history-controls').dispatchEvent('pointerenter',
+            {pointerType:'mouse',clientX:160,clientY:295});
+        expect(await page.locator('#open-search').evaluate(el=>{
+            const r=el.getBoundingClientRect();
+            return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')?.id;
+        })).toBe('open-search');
+    }
     await press('#open-search');
     await page.locator('#object-search').fill('несуществующий');
     await expect(page.locator('#search-results button')).toHaveCount(0);
     await expect(page.locator('#search-count')).not.toBeEmpty();
     await expect(page.locator('#object-search')).toBeInViewport({ratio:.99});
+});
+
+test('YM-044 история в низком окне, справка и отмена',async({page,hasTouch})=>{
+    const press=async id=>hasTouch?page.tap(id):page.locator(id).press('Enter');
+    await page.goto('/');
+    await press('#open-size');
+    await press('#create-plot');
+    await page.setViewportSize({width:320,height:330});
+    await page.locator('#fit-view').scrollIntoViewIfNeeded();
+    const help=page.locator('#history-help'), tooltip=page.locator('#history-tooltip');
+    if(!hasTouch){
+        await help.hover();
+        await expect(tooltip).toBeVisible();
+        await page.mouse.move(1,1);
+        await expect(tooltip).toBeHidden();
+    }
+    await press('#history-help');
+    await expect(help).toHaveAttribute('aria-expanded','true');
+    await expect(tooltip.locator('strong')).toBeInViewport({ratio:.99});
+    const top=await tooltip.boundingBox();
+    expect(await tooltip.evaluate(el=>el.contains(document.elementFromPoint(
+        el.getBoundingClientRect().left+16,el.getBoundingClientRect().top+16)))).toBe(true);
+    await tooltip.evaluate(el=>el.scrollTop=el.scrollHeight);
+    await expect(tooltip.locator('p').last()).toBeInViewport({ratio:.99});
+    expect(top.y).toBeGreaterThanOrEqual(0);
+    await press('#history-help');
+    await expect(tooltip).toBeHidden();
+    await help.focus();
+    if (!await tooltip.isVisible()) await help.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(help).toBeFocused();
+    await expect(help).toHaveAttribute('aria-expanded','false');
+    await press('#undo-action');
+    await expect(page.locator('#plot-start')).toBeVisible();
+    await press('#redo-action');
+    await expect(page.locator('#plot-start')).toBeHidden();
 });
 
 test('YM-037 диаметр и координаты при экранной клавиатуре',async({page})=>{

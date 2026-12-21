@@ -6,7 +6,11 @@
         tooltip.hidden=!open;help.setAttribute('aria-expanded',String(open));
     }
     function dismiss() {pinned=false;dismissed=true;update();}
-    controls.addEventListener('pointerenter',event=>{if(event.pointerType==='touch')return;hovered=true;dismissed=false;update();});
+    controls.addEventListener('pointerenter',event=>{
+        // After a tap WebKit may synthesize mouse enter under a closing dialog.
+        if(event.pointerType==='touch'||!window.matchMedia('(hover: hover)').matches)return;
+        hovered=true;dismissed=false;update();
+    });
     controls.addEventListener('pointerleave',()=>{hovered=false;update();});
     controls.addEventListener('focusin',()=>{focused=true;dismissed=false;update();});
     controls.addEventListener('focusout',event=>{if(event.relatedTarget&&controls.contains(event.relatedTarget))return;focused=false;update();});
