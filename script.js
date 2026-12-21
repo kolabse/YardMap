@@ -154,6 +154,8 @@ const propertiesButton = document.getElementById('open-properties');
 const checksButton = document.getElementById('open-object-checks');
 const checksDialog = document.getElementById('object-checks');
 checksButton.addEventListener('click',()=>{
+    document.getElementById('check-result').textContent='';
+    document.getElementById('check-side').textContent='';
     renderer.renderObjectChecks(project,selectedId);
     checksDialog.showModal();
     checksDialog.scrollTop=0;

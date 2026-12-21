@@ -70,6 +70,7 @@
         button.textContent=text;
         button.addEventListener('click',action);
         parent.appendChild(button);
+        return button;
     }
     function addDataLink(parent, check) {
         const missing = check.missing.find(name=>projectFields[name]);
@@ -95,7 +96,9 @@
             if(name==='Контур стены и выступы') {
                 for(const direction of ['left','right','top','bottom']) ids.push('object-projection-'+direction);
             }
-            addAction(item,'Указать '+name.toLowerCase(),event=>globalThis.editCheckFields(name,ids,event.currentTarget));
+            const button=addAction(item,'Указать '+name.toLowerCase(),
+                event=>globalThis.editCheckFields(name,ids,event.currentTarget));
+            button.dataset.field=id;
         }
     }
     function metres(value) {
@@ -501,7 +504,12 @@
                     }
                     item.appendChild(text);
                     appendSource(item,check);
-                    if(key==='incomplete' && check.status==='insufficient_data') addCheckFields(item,check);
+                    if(key==='incomplete' && check.status==='insufficient_data') {
+                        item.dataset.boundary=check.side || check.edgeId || '';
+                        item.dataset.check=JSON.stringify([check.ruleId,check.objectIds,check.side,
+                            check.edgeId,check.lineId,check.windowIndex,check.metric]);
+                        addCheckFields(item,check);
+                    }
                     list.appendChild(item);
                 }
             }
