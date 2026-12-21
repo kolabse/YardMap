@@ -185,6 +185,13 @@
                 </header>
                 <div id="overlap-options"></div>
             </dialog>
+            <dialog id="draft-choice" aria-labelledby="draft-title" aria-describedby="draft-description">
+                <h2 id="draft-title">Применить изменения?</h2>
+                <p id="draft-description"></p>
+                <button id="draft-apply">Применить и продолжить</button>
+                <button id="draft-discard" class="secondary-button">Отбросить правки</button>
+                <button id="draft-continue" class="secondary-button" autofocus>Продолжить ввод</button>
+            </dialog>
             <dialog id="quick-properties" aria-labelledby="quick-title">
                 <header><h2 id="quick-title">Свойства объекта</h2>
                     <button id="cancel-properties" aria-label="Закрыть без применения">×</button>
@@ -401,6 +408,11 @@
                 <label for="object-select">Объект</label>
                 <select id="object-select"></select>
                 <div id="object-properties" hidden>
+                    <div id="draft-actions" hidden>
+                        <strong role="status">Правки не применены</strong>
+                        <button id="draft-save">Применить</button>
+                        <button id="draft-reset" class="secondary-button">Сбросить</button>
+                    </div>
                     <div id="property-slot">
                     <div id="basic-properties">
                     <label for="object-name">Название</label><input id="object-name" maxlength="200" aria-describedby="object-properties-error">

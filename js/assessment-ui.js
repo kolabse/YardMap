@@ -4,17 +4,23 @@ function optionalAssessmentNumber(id) { const v=assessmentField(id).value;return
 const assessmentObjectFields=['tree-class','septic-kind','ownership','purpose','standalone','measurement','height','drainage','attached-to',
     'projection-left','projection-right','projection-top','projection-bottom','windows-known'];
 let assessmentPanelDirty=false,assessmentProjectIdentity=null;
-for(const field of assessmentObjectFields)for(const event of ['input','change'])assessmentField('object-'+field).addEventListener(event,()=>objectPanelDirty=true);
+for(const key of assessmentObjectFields) {
+    const field=assessmentField('object-'+key);
+    for(const event of ['input','change']) field.addEventListener(event,()=>trackObjectDraft(field));
+}
 for(const id of ['assessment-territory','assessment-sewer','assessment-local-road',...['north','east','south','west'].map(s=>'assessment-lanes-'+s)])
     for(const event of ['input','change'])assessmentField(id).addEventListener(event,()=>assessmentPanelDirty=true);
 assessmentField('apply-assessment').addEventListener('click',applyAssessmentSettings);
 assessmentField('add-constraint').addEventListener('click',addAssessmentConstraint);
-assessmentField('add-window').addEventListener('click',()=>editSelectedObject(o=>{
-    const x=assessmentField('window-x').value,y=assessmentField('window-y').value;
-    if(!x.trim()||!y.trim())throw new Error('Укажите X и Y окна.');
-    const a=readObjectAssessment();a.windows=[...(a.windows??[]),{x:Number(x),y:Number(y)}];
-    YardMap.updateObject(project,o.id,{assessment:a});
-}));
+assessmentField('add-window').addEventListener('click',function addWindow(){
+    if (deferForDraft(addWindow)) return;
+    editSelectedObject(o=>{
+        const x=assessmentField('window-x').value,y=assessmentField('window-y').value;
+        if(!x.trim()||!y.trim())throw new Error('Укажите X и Y окна.');
+        const a=readObjectAssessment();a.windows=[...(a.windows??[]),{x:Number(x),y:Number(y)}];
+        YardMap.updateObject(project,o.id,{assessment:a});
+    });
+});
 assessmentField('rule-filter').addEventListener('change',render);
 function readObjectAssessment() {
     const a=YardMap.objectAssessment(selectedObject()?.assessment);
@@ -154,12 +160,18 @@ function renderAssessmentControls() {
     const windows=assessmentField('window-list');windows.replaceChildren();
     for(const [index,w] of (o.assessment.windows??[]).entries()) {
         const li=document.createElement('li'),button=document.createElement('button');button.type='button';li.textContent=`Окно ${index+1}: ${w.x}; ${w.y} м. `;
-        button.textContent='Удалить окно';button.addEventListener('click',()=>editSelectedObject(current=>
-            YardMap.updateObject(project,current.id,{assessment:{...current.assessment,windows:current.assessment.windows.filter((_,i)=>i!==index)}})));
+        button.textContent='Удалить окно';
+        button.addEventListener('click',function removeWindow(){
+            if (deferForDraft(removeWindow)) return;
+            editSelectedObject(current=>YardMap.updateObject(project,current.id,{
+                assessment:{...current.assessment,windows:current.assessment.windows?.filter((_,i)=>i!==index)??null}
+            }));
+        });
         li.appendChild(button);windows.appendChild(li);
     }
 }
 function focusPlacementCheck(c) {
+    if (deferForDraft(()=>focusPlacementCheck(c))) return;
     cancelDrag();stopPan();objectPanelDirty=false;objectPanelId=null;renderer.focusedCheck=c;
     selectedId=c.objectIds[0]??null;assessmentField('object-panel').open=true;
     const objects=project.objects.filter(o=>c.objectIds.includes(o.id)&&o.status==='placed');

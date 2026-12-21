@@ -583,9 +583,10 @@
                 list.appendChild(group);
             }
             function openObjectField(id,field) {
-                globalThis.selectObject(id,true);
-                document.querySelector('.assessment-properties').open=true;
-                globalThis.openPanel('object-panel','object-'+field);
+                globalThis.selectObject(id,true,()=>{
+                    document.querySelector('.assessment-properties').open=true;
+                    globalThis.openPanel('object-panel','object-'+field);
+                });
             }
             function renderCheck(c,groupedIds) {
                 const grouped=!!groupedIds;
