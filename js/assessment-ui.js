@@ -27,6 +27,72 @@ function readObjectAssessment() {
     a.windows=assessmentField('object-windows-known').checked?(a.windows??[]):null;
     return YardMap.objectAssessment(a);
 }
+// Edit only the requested values. Other unsaved sidebar inputs stay in their panels.
+function editCheckFields(name,ids,opener) {
+    const dialog=assessmentField('check-editor');
+    const form=dialog.querySelector('form');
+    const host=assessmentField('check-fields');
+    const error=dialog.querySelector('[role=alert]');
+    const object=selectedObject();
+    const isObject=ids[0].startsWith('object-');
+    const isBorder=ids[0].endsWith('-side');
+    const data=isObject ? object.assessment : isBorder ? project.plot.borders : project.assessment;
+    const keyFor=id=>id.replace(/^(object|assessment)-/,'').replace(/-side$/,'')
+        .replace('local-road','localRoadMinimum').replace('tree-class','treeClass').replace('septic-kind','septicKind');
+    assessmentField('check-editor-title').textContent=name;
+    error.textContent='';
+    host.replaceChildren();
+    const fields=ids.map(id=>{
+        const source=assessmentField(id);
+        const input=source.cloneNode(true);
+        input.id='check-'+id;
+        const label=document.createElement('label');
+        label.htmlFor=input.id;
+        label.textContent=source.labels[0]?.textContent || source.previousElementSibling.textContent;
+        const [key,side]=keyFor(id).replace('projection-','projections-').split('-');
+        const original=side ? data[key][side] : data[key];
+        input.value=original??'';
+        if(input.type==='number') input.min='0';
+        host.append(label,input);
+        return {source,input,key,side,original};
+    });
+    form.onsubmit=event=>{
+        event.preventDefault();
+        const next={...data};
+        const changed=[];
+        for(const field of fields) {
+            const {input,key,side,original}=field;
+            const value=input.type==='number' ? (input.value===''?null:input.valueAsNumber) : input.value;
+            if(value===original) continue;
+            if(side) next[key]={...next[key],[side]:value};
+            else next[key]=value;
+            changed.push(field);
+        }
+        if(!changed.length) return dialog.close();
+        try {
+            if(isObject) YardMap.updateObject(project,object.id,{assessment:next});
+            else if(isBorder) YardMap.setBorder(project,fields[0].key,fields[0].input.value);
+            else project.assessment=YardMap.projectAssessment(next);
+        } catch(e) {
+            error.textContent=e.message;
+            return;
+        }
+        for(const {source,input} of changed) source.value=input.value;
+        render();
+        saveCommittedProject();
+        dialog.close();
+        renderer.renderObjectChecks(project,selectedId);
+        checksDialog.scrollTop=0;
+        assessmentField('close-object-checks').focus({preventScroll:true});
+    };
+    opener.focus({preventScroll:true});
+    dialog.showModal();
+    fields[0].input.focus();
+}
+const checkEditor=assessmentField('check-editor');
+checkEditor.addEventListener('keydown',event=>event.stopPropagation());
+assessmentField('cancel-check-edit').addEventListener('click',()=>checkEditor.close());
+
 function applyAssessmentSettings() {
     cancelDrag();stopPan();
     try {

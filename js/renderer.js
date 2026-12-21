@@ -83,6 +83,21 @@
             addAction(parent,'Указать полосность',()=>globalThis.openPanel('assessment-panel','assessment-lanes-'+side));
         }
     }
+    function addCheckFields(item,check) {
+        const side={left:'west',right:'east',top:'north',bottom:'south'}[check.side];
+        for(const name of check.missing) {
+            let id=projectFields[name];
+            if(side && name==='Соседство стороны') id=side+'-side';
+            if(side && name==='Полосность улицы/проезда') id='assessment-lanes-'+side;
+            if(check.objectIds.length===1 && objectFields[name]) id='object-'+objectFields[name];
+            if(!id) continue;
+            const ids=[id];
+            if(name==='Контур стены и выступы') {
+                for(const direction of ['left','right','top','bottom']) ids.push('object-projection-'+direction);
+            }
+            addAction(item,'Указать '+name.toLowerCase(),event=>globalThis.editCheckFields(name,ids,event.currentTarget));
+        }
+    }
     function metres(value) {
         return String(value).replace('.', ',') + ' м';
     }
@@ -486,6 +501,7 @@
                     }
                     item.appendChild(text);
                     appendSource(item,check);
+                    if(key==='incomplete' && check.status==='insufficient_data') addCheckFields(item,check);
                     list.appendChild(item);
                 }
             }
