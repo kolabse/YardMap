@@ -53,14 +53,27 @@ test('YM-033 печать выбранной пары с длинными име
     if(browserName==='chromium' && !hasTouch){
         // Intercept the plan's separate print window without sending a job to a printer.
         await page.evaluate(()=>{
+            const times=window.ymTiming;
+            if(times){
+                const raster=window.planRaster;
+                window.planRaster=async result=>{
+                    times.svgReady=performance.now();
+                    const blob=await raster(result);
+                    times.imageReady=performance.now();
+                    return blob;
+                };
+            }
             const printFrame=new MutationObserver(()=>{
                 const frame=document.querySelector('iframe.print-frame');
                 if(!frame) return;
                 printFrame.disconnect();
+                if(times) times.frameReady=performance.now();
                 frame.contentWindow.print=()=>{
-                    if(window.ymTiming) window.ymTiming.done=performance.now();
+                    if(times) times.done=performance.now();
                     window.planPrinted=frame.contentDocument.querySelector('img')?.naturalWidth>0;
+                    if(times) times.after=performance.now();
                     frame.contentWindow.dispatchEvent(new Event('afterprint'));
+                    if(times && !frame.isConnected) times.cleaned=performance.now();
                 };
             });
             printFrame.observe(document.body,{childList:true});
