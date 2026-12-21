@@ -18,6 +18,17 @@
     </h1>
     <span id="workspace-name"></span>
     <span id="save-badge"></span>
+    <button id="open-project-menu" hidden popovertarget="project-menu" aria-label="Файлы и разделы проекта">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 19V5h7l2 3h9v11zM3 11h18"/></svg>
+        <span>Файлы</span>
+    </button>
+    <nav id="project-menu" popover aria-label="Разделы проекта">
+        <button id="go-conflict" hidden>Конфликт сохранения</button>
+        <button id="go-plan">Вернуться к карте</button>
+        <button id="go-variants-panel">Варианты и сравнение</button>
+        <button id="go-file-panel">Сохранение и резервные копии</button>
+        <button id="go-export-panel">Экспорт и печать</button>
+    </nav>
     <button id="open-legend" aria-label="Легенда объектов" aria-haspopup="dialog" aria-controls="legend-dialog">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
     </button>
@@ -71,6 +82,7 @@
                     <button id="cancel-placement" class="secondary-button">Отмена</button>
                 </div>
             </section>
+            <div class="map-and-cards">
             <div class="plan-workspace" role="region" aria-label="План участка">
               <div class="plot-container">
                 <div id="plot"></div>
@@ -117,6 +129,7 @@
                 </h3>
                 <div id="waiting-area" tabindex="0" role="group" aria-labelledby="waiting-title"></div>
             </section>
+            </div>
             <dialog id="search-dialog" aria-labelledby="search-title">
                 <header>
                     <h2 id="search-title">Поиск объектов</h2>
