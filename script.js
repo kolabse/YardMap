@@ -246,6 +246,11 @@ document.getElementById('create-building').addEventListener('click', () => creat
 document.getElementById('zoom-in').addEventListener('click',()=>changeZoom(1.25));
 document.getElementById('zoom-out').addEventListener('click',()=>changeZoom(0.8));
 document.getElementById('fit-view').addEventListener('click',fitView);
+document.getElementById('zoom-selected').addEventListener('click',()=>{
+    if (!view || selectedObject()?.status!=='placed') return;
+    cancelDrag();
+    centerSelectedObject(true);
+});
 document.getElementById('pan-mode').addEventListener('click',()=>{
     cancelDrag();stopPan();viewState.panMode=!viewState.panMode;renderViewport();
 });
@@ -449,6 +454,7 @@ function render() {
     if (propertyDraft && propertyDraft.id !== selectedId) closeProperties(false);
     const selection = selectedObject();
     propertiesButton.hidden = !selection;
+    document.getElementById('zoom-selected').hidden = selection?.status!=='placed';
     document.getElementById('selection-actions').hidden = !selection;
     document.getElementById('selected-name').textContent = selection?.name || '';
     if (!project.plot && catalog.open) catalog.close();
@@ -1300,6 +1306,17 @@ function resizeView() {
          (height <= 520) !== (window.innerHeight <= 520));
     cancelDrag();
     stopPan();
+    // At non-default transforms keep the same point in metres at the centre.
+    if (view && (viewState.zoom!==1 || viewState.panX || viewState.panY)) {
+        const w=plotContainer.clientWidth,h=plotContainer.clientHeight;
+        if (w && h && (w!==view.width || h!==view.height)) {
+            const point=YardMap.toMetres({x:view.width/2,y:view.height/2},view);
+            const next=YardMap.viewForPlot(project.plot,w,h,viewState);
+            const center=YardMap.toScreen(point,next);
+            viewState.panX+=w/2-center.x;
+            viewState.panY+=h/2-center.y;
+        }
+    }
     renderViewport();
     if (!layoutChanged || !view || committedSaveStatus.state === 'conflict') return;
     const active = document.activeElement;
@@ -1565,14 +1582,15 @@ function applyAndShow() {
     if (committedSaveStatus.state === 'conflict') return;
     centerSelectedObject();
 }
-function centerSelectedObject() {
+function centerSelectedObject(zoomToObject=false) {
     stopPan();
     renderer.focusedCheck = null;
     const bounds = YardMap.objectRect(selectedObject());
     const width = plotContainer.clientWidth, height = plotContainer.clientHeight;
     const fit = Math.min((width-48)/Math.max(1,bounds.right-bounds.left),
         (height-48)/Math.max(1,bounds.bottom-bounds.top));
-    viewState.zoom = Math.max(YardMap.minZoom, viewState.zoom * Math.min(1,fit/view.scale));
+    const ratio = zoomToObject ? fit/view.scale : Math.min(1,fit/view.scale);
+    viewState.zoom = Math.min(YardMap.maxZoom,Math.max(YardMap.minZoom, viewState.zoom * ratio));
     const next = YardMap.viewForPlot(project.plot,width,height,viewState);
     const center = YardMap.toScreen({x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2},next);
     viewState.panX += width/2-center.x;
