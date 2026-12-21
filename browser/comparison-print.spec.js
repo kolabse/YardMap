@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+const timing=require('./timing');
 const model=require('../js/model');
 const {createLayoutCollection,serializeLayouts}=require('../js/variants');
 
@@ -17,6 +18,7 @@ test('YM-033 печать выбранной пары с длинными име
         localStorage.setItem('yardmap.project.v1',text);
         window.print=()=>window.printRequested=true;
     },serializeLayouts(data));
+    await timing.observe(page,'print-plan');
     await page.goto('/');
     const press=id=>hasTouch?page.locator(id).tap():page.locator(id).click();
     await press('#variants-panel summary');
@@ -56,6 +58,7 @@ test('YM-033 печать выбранной пары с длинными име
                 if(!frame) return;
                 printFrame.disconnect();
                 frame.contentWindow.print=()=>{
+                    if(window.ymTiming) window.ymTiming.done=performance.now();
                     window.planPrinted=frame.contentDocument.querySelector('img')?.naturalWidth>0;
                     frame.contentWindow.dispatchEvent(new Event('afterprint'));
                 };
@@ -63,8 +66,10 @@ test('YM-033 печать выбранной пары с длинными име
             printFrame.observe(document.body,{childList:true});
         });
         await press('#export-panel summary');
-        await press('#print-plan');
-        await expect.poll(()=>page.evaluate(()=>window.planPrinted)).toBe(true);
+        await timing.measure(page,async()=>{
+            await press('#print-plan');
+            await expect.poll(()=>page.evaluate(()=>window.planPrinted)).toBe(true);
+        });
         await expect(page.locator('iframe.print-frame')).toHaveCount(0);
     }
 });

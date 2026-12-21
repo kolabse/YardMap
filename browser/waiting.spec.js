@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+const timing=require('./timing');
 const model=require('../js/model');
 const {createLayoutCollection,serializeLayouts}=require('../js/variants');
 
@@ -46,12 +47,13 @@ for(const [width,height,count] of [[1280,720,2],[1366,768,16]]){
     test('YM-034 размещение из ожидания, карточек '+count,async ({page,hasTouch})=>{
         if(hasTouch){
             await page.setViewportSize({width:count===2?390:320,height:740});
+            await timing.observe(page,'open-properties');
             await loadPlan(page,count);
             await expect(page.locator('.waiting-card').first()).toBeInViewport({ratio:.99});
             expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
             await page.locator('.waiting-caption').first().tap();
             await expect(page.locator('#selected-name')).toHaveText('Дом 4');
-            await page.locator('#open-properties').tap();
+            await timing.measure(page,()=>page.locator('#open-properties').tap());
             await page.locator('#object-status').selectOption('placed');
             await page.locator('#object-x').fill('11');
             await page.locator('#object-y').fill('15');
