@@ -83,6 +83,8 @@ test('YM-054 поворот и ошибки сохранения',async({page},i
     }
     await page.setViewportSize({width:320,height:640});
     await expect(page.locator('#fit-view')).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>document.querySelector('#fit-view').getBoundingClientRect().top >=
+        document.querySelector('.workspace-header').getBoundingClientRect().bottom)).toBe(true);
     if(process.env.SHOTS54) await page.screenshot({path:'test-results-54/back-'+info.project.name+'.png'});
     await checkLayout(page);
 });

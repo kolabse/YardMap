@@ -79,8 +79,6 @@ function syncViewTools(){
     const buttons=document.getElementById('view-buttons');
     const focus=document.activeElement;
     const compact=compactView.matches;
-    if (buttons.parentElement.id===(compact?'compact-tools':'plan-tools') &&
-        zoomMenu.hasAttribute('popover')===compact) return;
     if (zoomMenu.matches(':popover-open')) zoomMenu.hidePopover();
     zoomMenu.toggleAttribute('popover',compact);
     if(compact) document.getElementById('compact-tools').append(buttons);
@@ -1454,12 +1452,6 @@ function revealPlanControls() {
     const toolbar = pendingPlacement ? document.getElementById('cancel-placement') :
         compactView?.matches ? plotContainer : viewAnchor();
     toolbar.scrollIntoView?.({block:'start'});
-    // WebKit can ignore root scroll-padding during an orientation change.
-    const header=document.querySelector?.('.workspace-header');
-    if (header && getComputedStyle(header).position==='sticky') {
-        const offset=toolbar.getBoundingClientRect().top-header.getBoundingClientRect().bottom;
-        if (offset<0) window.scrollBy(0,offset-4);
-    }
 }
 function resizeView() {
     const {width, height} = lastViewport;
@@ -1493,9 +1485,11 @@ function resizeView() {
     if (active?.matches?.('input, select, textarea, [contenteditable]')) return;
     const bounds = plotContainer.getBoundingClientRect();
     if ((bounds.top < 0 && bounds.bottom <= 0) || bounds.top >= window.innerHeight) return;
-    // A resize can precede the media query event. Scroll only after moving the toolbar.
-    if (compactView) syncViewTools();
-    revealPlanControls();
+    // Let media queries move the controls and the browser finish restoring scroll.
+    if (compactView) requestAnimationFrame(()=>{
+        if (document.activeElement===active && committedSaveStatus.state!=='conflict') revealPlanControls();
+    });
+    else revealPlanControls();
 }
 function renderViewControls() {
     drawRuler();

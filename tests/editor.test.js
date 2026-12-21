@@ -87,7 +87,7 @@ function editor(options = {}) {
     const document = {
         body: new Element('body'),
         getElementById: get,
-        querySelector: selector => selector === '.workspace-header' ? null : container,
+        querySelector: () => container,
         querySelectorAll: selector => selector.startsWith('#')
             ? selector.split(',').map(s => get(s.trim().slice(1)))
             : all().filter(el => el.classList.contains(selector.slice(1))),
