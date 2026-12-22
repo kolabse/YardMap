@@ -320,14 +320,18 @@
                         <h3>Размер участка</h3>
                         <div>
                             <label for="plot-width">Ширина (м):</label>
-                            <input type="number" id="plot-width" min="0" step="any" value="20" aria-describedby="plot-width-error">
+                            <input type="text" inputmode="decimal" id="plot-width" value="20" aria-describedby="plot-width-error">
                             <p id="plot-width-error" class="field-error" role="alert"></p>
 
                             <label for="plot-length">Длина (м):</label>
-                            <input type="number" id="plot-length" min="0" step="any" value="35" aria-describedby="plot-length-error">
+                            <input type="text" inputmode="decimal" id="plot-length" value="35" aria-describedby="plot-length-error">
                             <p id="plot-length-error" class="field-error" role="alert"></p>
 
                             <button id="create-plot">Создать участок</button>
+                            <div id="plot-size-pending" hidden>
+                                <strong role="status">Размеры не применены</strong>
+                                <button type="button" class="secondary-button" id="reset-plot-size">Сбросить размеры</button>
+                            </div>
                             <p id="plot-summary" role="status"></p>
                             <button id="new-project" class="secondary-button" hidden>Новый проект</button>
                             <div id="new-project-confirmation" class="confirmation-panel" hidden>

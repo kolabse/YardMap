@@ -8,6 +8,9 @@ let pendingObjectDeletion = null;
 let objectPanelId = null;
 let objectPanelDirty = false;
 let assessmentPanelDirty = false;
+let plotSizeDirty = false;
+let lastPlotSizeField = null;
+const plotSizeIds = ['plot-width','plot-length'];
 const plotContainer = document.querySelector('.plot-container');
 const waitingArea = document.getElementById('waiting-area');
 let view = null;
@@ -235,19 +238,29 @@ function focusDraftField() {
     if(section) section.open=true;
     openPanel('object-panel',field.id);
 }
-// Each resumed project action checks again so both drafts get an independent choice.
+// Each resumed project action checks again so each draft gets an independent choice.
 function deferProjectChange(action,historyChange=false) {
     return deferForDraft(action,{historyChange,includeAssessment:true});
 }
 function deferForDraft(action,{historyChange=false,includeAssessment=false}={}) {
     const assessment=includeAssessment && assessmentPanelDirty && !objectPanelDirty;
-    if ((!objectPanelDirty && !assessment) || propertyDraft) return false;
+    const size=includeAssessment && plotSizeDirty && !objectPanelDirty && !assessment;
+    if ((!objectPanelDirty && !assessment && !size) || propertyDraft) return false;
     if (pendingDraftAction) return true;
-    pendingDraftAction={action,historyChange,assessment};
+    pendingDraftAction={action,historyChange,assessment,size};
     document.getElementById('draft-apply').textContent=historyChange?'Применить правки':'Применить и продолжить';
     document.getElementById('object-select').value=selectedId;
     document.getElementById('variant-select').value=layouts.activeId;
-    document.getElementById('draft-description').textContent=assessment ?
+    const description=document.getElementById('draft-description');
+    if (size) {
+        const values=plotSizeIds.map(id=>document.getElementById(id).value.trim() || '…');
+        description.textContent='Новые размеры участка — '+values.join(' × ')+' м.';
+        if (project.plot?.kind==='polygon') {
+            description.textContent+=' Применение заменит контур прямоугольником.';
+            document.getElementById('draft-apply').textContent=historyChange ?
+                'Сделать прямоугольным' : 'Сделать прямоугольным и продолжить';
+        }
+    } else description.textContent=assessment ?
         'Вы изменили сведения об участке для проверки правил.' :
         'У объекта «'+selectedObject().name+'» есть неприменённые правки.';
     draftChoice.showModal();
@@ -255,7 +268,7 @@ function deferForDraft(action,{historyChange=false,includeAssessment=false}={}) 
 }
 function resolveDraft(decision) {
     if (!pendingDraftAction) return;
-    const {action,historyChange,assessment,quickClose}=pendingDraftAction;
+    const {action,historyChange,assessment,size,quickClose}=pendingDraftAction;
     draftChoice.close();
     pendingDraftAction=null;
     if (quickClose) {
@@ -268,6 +281,14 @@ function resolveDraft(decision) {
         if (decision==='discard') return closeProperties(true);
         if (applyObjectProperties()) closeProperties(false);
         return;
+    }
+    if (size) {
+        if (decision==='continue') return focusPlotSizeDraft();
+        if (decision==='discard') {
+            resetPlotSize();
+            refreshDraftStatus();
+        } else if (!createPlot() || historyChange) return;
+        return action();
     }
     if (assessment) {
         if (decision==='continue') return focusAssessmentDraft();
@@ -572,7 +593,43 @@ document.getElementById('cancel-new-project').addEventListener('click', () => {
     document.getElementById('new-project-confirmation').hidden = true;
 });
 document.getElementById('confirm-new-project').addEventListener('click', confirmNewProject);
-const sizeFields = ['plot-width', 'plot-length', 'building-width', 'building-length', 'catalog-x', 'catalog-y'];
+function currentPlotSizes() {
+    return [String(project.plot?.width ?? 20),String(project.plot?.length ?? 35)];
+}
+function setPlotSizePending(pending) {
+    plotSizeDirty=pending;
+    document.getElementById('plot-size-pending').hidden=!pending;
+    const error=document.getElementById('plot-contour-error');
+    if (!pending && error.dataset.sizePending) {
+        delete error.dataset.sizePending;
+        error.textContent='';
+    }
+}
+function trackPlotSize(field) {
+    const original=currentPlotSizes();
+    const changed=plotSizeIds.filter((id,i)=>document.getElementById(id).value!==original[i]);
+    lastPlotSizeField=changed.includes(field) ? field : changed[0];
+    setPlotSizePending(changed.length>0);
+    refreshDraftStatus();
+}
+function focusPlotSizeDraft() {
+    openPanel('plot-settings',lastPlotSizeField || 'plot-width');
+}
+function resetPlotSize() {
+    const sizes=currentPlotSizes();
+    plotSizeIds.forEach((id,i)=>{
+        document.getElementById(id).value=sizes[i];
+        setFieldError(id,'');
+    });
+    lastPlotSizeField=null;
+    setPlotSizePending(false);
+}
+document.getElementById('reset-plot-size').addEventListener('click',()=>{
+    resetPlotSize();
+    refreshDraftStatus();
+    focusPlotSizeDraft();
+});
+const sizeFields = [...plotSizeIds, 'building-width', 'building-length', 'catalog-x', 'catalog-y'];
 for (const id of sizeFields) {
     document.getElementById(id).addEventListener('input', () => {
         if (id.startsWith('building-')) {
@@ -592,6 +649,7 @@ for (const id of sizeFields) {
             }
         }
         setFieldError(id, '');
+        if (plotSizeIds.includes(id)) trackPlotSize(id);
     });
 }
 for (const side of ['north', 'east', 'south', 'west']) {
@@ -709,7 +767,8 @@ function readDimensions(prefix) {
     let valid = true;
     for (const side of ['width', 'length']) {
         const id = `${prefix}-${side}`;
-        const value = Number(document.getElementById(id).value);
+        const raw = document.getElementById(id).value;
+        const value = prefix==='plot' ? draftNumber(raw) : Number(raw);
         const error = !Number.isFinite(value) || value <= 0;
         setFieldError(id, error ? 'Укажите конечное число больше нуля в метрах.' : '');
         if (error) valid = false;
@@ -726,9 +785,13 @@ function returnToPlan() {
 }
 function createPlot() {
     const dimensions = readDimensions('plot');
-    if (!dimensions) return;
+    if (!dimensions) {
+        openPanel('plot-settings',plotSizeIds.find(id=>document.getElementById(id+'-error').textContent));
+        return false;
+    }
     cancelDrag();
     YardMap.setPlot(project, ...dimensions);
+    resetPlotSize();
     viewState.zoom=1;viewState.panX=0;viewState.panY=0;
     // Borders can be selected before a plot exists; preserve these selections.
     for (const side of ['north', 'east', 'south', 'west']) {
@@ -741,6 +804,7 @@ function createPlot() {
     render();
     saveCommittedProject();
     returnToPlan();
+    return true;
 }
 
 function cancelPlacement() {
@@ -1202,8 +1266,7 @@ function syncProjectFields({keepView = false} = {}) {
     document.getElementById('project-name').value = project.name;
     document.getElementById('new-project-confirmation').hidden = true;
     for (const side of ['north','east','south','west']) document.getElementById(`${side}-side`).value = project.plot?.borders[side] || '';
-    document.getElementById('plot-width').value = String(project.plot?.width ?? 20);
-    document.getElementById('plot-length').value = String(project.plot?.length ?? 35);
+    resetPlotSize();
     for (const id of [...sizeFields,'building-type']) setFieldError(id,'');
     for (const id of ['building-section','waiting-section','rules-info']) document.getElementById(id).style.display = project.plot ? 'block' : 'none';
 }
@@ -1242,10 +1305,10 @@ function exportProject() {
 
 function showSaveStatus(state,text) {
     const objectDraft=objectPanelDirty;
-    if ((objectDraft || assessmentPanelDirty) && ['saved','empty'].includes(state)) {
+    if ((objectDraft || assessmentPanelDirty || plotSizeDirty) && ['saved','empty'].includes(state)) {
         state='dirty';
-        const where=objectDraft && assessmentPanelDirty ? 'свойствах объекта и сведениях участка' :
-            assessmentPanelDirty ? 'сведениях участка' : 'свойствах объекта';
+        const where=[objectDraft && 'свойствах объекта', assessmentPanelDirty && 'сведениях участка',
+            plotSizeDirty && 'размерах участка'].filter(Boolean).join(' и ');
         text='Есть неприменённые правки в '+where+'.';
     }
     const badge = document.getElementById('save-badge');
