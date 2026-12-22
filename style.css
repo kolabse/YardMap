@@ -1144,13 +1144,14 @@ body { padding: 12px; }
     #save-badge[data-state=dirty] { color: #764300; background: #fff0cf; }
     #draft-choice h2 { margin: 0; font-size: 20px; }
     #draft-choice p { max-height: 22dvh; overflow: auto; }
-    #draft-actions:not([hidden]) {
+    #draft-actions:not([hidden]), #assessment-actions:has(#assessment-pending:not([hidden])) {
         position: sticky; top: 52px; z-index: 2; background: var(--surface);
         display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
         margin: 8px 0; padding-block: 6px; color: var(--accent-down);
     }
-    #draft-actions strong { grid-column: 1 / -1; font-size: 14px; }
-    #draft-actions button { min-height: 44px; margin: 0; padding: 4px; font-size: 14px; }
+    #draft-actions strong, #assessment-pending { grid-column: 1 / -1; font-size: 14px; }
+    #draft-actions button, #assessment-actions button { min-height: 44px; margin: 0; padding: 4px; font-size: 14px; }
+    #assessment-panel :is(input,select) { scroll-margin-block: 156px 12px; }
     #object-properties :is(input,select) { scroll-margin-block: 144px 12px; }
     #object-checks, #check-editor, #draft-choice {
         box-sizing: border-box; width: min(450px,96vw); max-width: 100%; max-height: 92dvh;
