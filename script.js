@@ -9,6 +9,7 @@ let objectPanelId = null;
 let objectPanelDirty = false;
 let assessmentPanelDirty = false;
 let plotSizeDirty = false;
+let contourDirty = false;
 let lastPlotSizeField = null;
 const plotSizeIds = ['plot-width','plot-length'];
 const plotContainer = document.querySelector('.plot-container');
@@ -242,17 +243,26 @@ function focusDraftField() {
 function deferProjectChange(action,historyChange=false) {
     return deferForDraft(action,{historyChange,includeAssessment:true});
 }
-function deferForDraft(action,{historyChange=false,includeAssessment=false}={}) {
+function deferForDraft(action,{historyChange=false,includeAssessment=false,shapeChange=false}={}) {
     const assessment=includeAssessment && assessmentPanelDirty && !objectPanelDirty;
-    const size=includeAssessment && plotSizeDirty && !objectPanelDirty && !assessment;
-    if ((!objectPanelDirty && !assessment && !size) || propertyDraft) return false;
+    const contour=(includeAssessment || shapeChange) && contourDirty && !objectPanelDirty && !assessment;
+    const size=includeAssessment && plotSizeDirty && !objectPanelDirty && !assessment && !contour;
+    if ((!objectPanelDirty && !assessment && !size && !contour) || propertyDraft) return false;
     if (pendingDraftAction) return true;
-    pendingDraftAction={action,historyChange,assessment,size};
+    pendingDraftAction={action,historyChange,assessment,size,contour,shapeChange};
     document.getElementById('draft-apply').textContent=historyChange?'Применить правки':'Применить и продолжить';
     document.getElementById('object-select').value=selectedId;
     document.getElementById('variant-select').value=layouts.activeId;
     const description=document.getElementById('draft-description');
-    if (size) {
+    if (contour) {
+        description.textContent='Вы изменили контур участка. Применение сохранит многоугольник.'+
+            (plotSizeDirty?' Новые размеры прямоугольника при этом будут сброшены.':'')+
+            (shapeChange?' Если отбросить правки контура, будут применены размеры прямоугольника.':'');
+        document.getElementById('draft-apply').textContent=shapeChange || historyChange ?
+            'Применить контур' : 'Применить контур и продолжить';
+        document.getElementById('draft-discard').textContent=shapeChange ?
+            'Отбросить правки контура и применить размеры' : 'Отбросить правки контура';
+    } else if (size) {
         const values=plotSizeIds.map(id=>document.getElementById(id).value.trim() || '…');
         description.textContent='Новые размеры участка — '+values.join(' × ')+' м.';
         if (project.plot?.kind==='polygon') {
@@ -268,8 +278,9 @@ function deferForDraft(action,{historyChange=false,includeAssessment=false}={}) 
 }
 function resolveDraft(decision) {
     if (!pendingDraftAction) return;
-    const {action,historyChange,assessment,size,quickClose}=pendingDraftAction;
+    const {action,historyChange,assessment,size,quickClose,contour,shapeChange}=pendingDraftAction;
     draftChoice.close();
+    document.getElementById('draft-discard').textContent='Отбросить правки';
     pendingDraftAction=null;
     if (quickClose) {
         if (decision==='continue') {
@@ -281,6 +292,18 @@ function resolveDraft(decision) {
         if (decision==='discard') return closeProperties(true);
         if (applyObjectProperties()) closeProperties(false);
         return;
+    }
+    if (contour) {
+        if (decision==='continue') return focusContourDraft();
+        if (decision==='discard') {
+            if (shapeChange && !readDimensions('plot')) {
+                focusPlotSizeDraft();
+                return;
+            }
+            resetPlotContour();
+            refreshDraftStatus();
+        } else if (!commitPlotContour() || historyChange || shapeChange) return;
+        return action();
     }
     if (size) {
         if (decision==='continue') return focusPlotSizeDraft();
@@ -783,7 +806,14 @@ function returnToPlan() {
     fit.focus?.({preventScroll:true});
     if (window.matchMedia?.('(max-width: 1100px)').matches) revealPlanControls();
 }
+function choosePlotShape() {
+    deferForDraft(createPlot,{shapeChange:true});
+}
 function createPlot() {
+    if (contourDirty) {
+        choosePlotShape();
+        return false;
+    }
     const dimensions = readDimensions('plot');
     if (!dimensions) {
         openPanel('plot-settings',plotSizeIds.find(id=>document.getElementById(id+'-error').textContent));
@@ -1305,10 +1335,10 @@ function exportProject() {
 
 function showSaveStatus(state,text) {
     const objectDraft=objectPanelDirty;
-    if ((objectDraft || assessmentPanelDirty || plotSizeDirty) && ['saved','empty'].includes(state)) {
+    if ((objectDraft || assessmentPanelDirty || plotSizeDirty || contourDirty) && ['saved','empty'].includes(state)) {
         state='dirty';
         const where=[objectDraft && 'свойствах объекта', assessmentPanelDirty && 'сведениях участка',
-            plotSizeDirty && 'размерах участка'].filter(Boolean).join(' и ');
+            plotSizeDirty && 'размерах участка',contourDirty && 'контуре участка'].filter(Boolean).join(' и ');
         text='Есть неприменённые правки в '+where+'.';
     }
     const badge = document.getElementById('save-badge');
