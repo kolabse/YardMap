@@ -15,6 +15,10 @@
             return { ok: true };
         }
         return {
+            isCurrent() {
+                try { return getStorage().getItem(projectStorageKey) === baseline; }
+                catch { return false; }
+            },
             load() {
                 try {
                     baseline = getStorage().getItem(projectStorageKey);

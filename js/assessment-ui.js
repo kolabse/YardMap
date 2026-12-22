@@ -224,6 +224,7 @@ function renderAssessmentControls() {
     if(assessmentProjectIdentity!==project){assessmentPanelDirty=false;assessmentProjectIdentity=project;renderer.focusedCheck=null;}
     const c=project.assessment;
     if(!assessmentPanelDirty) {
+        resetNumberInputs([roadField.id]);
         for(const [id,value] of assessmentValues()) assessmentField(id).value=value??'';
     }
     const list=assessmentField('constraint-list');list.replaceChildren();
@@ -237,6 +238,7 @@ function renderAssessmentControls() {
     const o=selectedObject();if(!o)return;
     for(const [key,type] of [['tree-class','tree'],['septic-kind','septic']]){assessmentField('object-'+key).hidden=o.type!==type;assessmentField('object-'+key+'-label').hidden=o.type!==type;}
     if(!objectPanelDirty) {
+        resetNumberInputs(assessmentObjectFields.map(key=>'object-'+key));
         const a=o.assessment;
         fillPurposeOptions(assessmentField('object-purpose'),o.type);
         assessmentField('object-tree-class').value=a.treeClass??'unknown';assessmentField('object-septic-kind').value=a.septicKind??'unknown';
