@@ -30,6 +30,8 @@ for(const [width,height] of [[480,320],[360,740]])for(const long of [false,true]
             const bounds=await card.boundingBox(),label=await number.boundingBox();
             expect(label.x).toBeGreaterThanOrEqual(bounds.x);
             expect(label.x+label.width).toBeLessThanOrEqual(bounds.x+bounds.width);
+            expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+            await expect(page.locator('#zoom-selected')).toBeInViewport({ratio:1});
             if(process.env.SELECTION_SHOTS && info.project.name==='touch' && long===(width===360)){
                 await page.screenshot({path:`../docs/reports/ym072/${width}-${i+1}.png`});
             }
