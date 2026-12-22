@@ -14,6 +14,72 @@ test.beforeEach(async({page})=>{
     await page.locator('.plot-container .building').first().focus();
 });
 
+for(const form of ['quick','panel','site']){
+    test('YM-062 замена, вставка, удаление и повторное открытие '+form,async({page})=>{
+        const site=form==='site',quick=form==='quick';
+        const field=page.locator(site?'#assessment-local-road':'#object-width');
+        if(site) await page.click('#assessment-panel summary');
+        if(quick) await page.click('#open-properties');
+        const state=()=>page.evaluate(()=>JSON.stringify([YardMap.serializeLayouts(currentLayouts(project)),history.counts(),localStorage]));
+        const before=await state();
+        const recover=async value=>{
+            await page.reload();
+            await page.click('#restore-draft');
+            await expect(field).toHaveValue(value,{timeout:1500});
+            expect(await state()).toBe(before);
+        };
+        await field.fill('5');
+        await field.selectText();
+        await page.keyboard.type('-');
+        await recover('-');
+        await field.fill('123');
+        await field.press('End');
+        await field.press('Shift+ArrowLeft');
+        await page.keyboard.insertText('e-');
+        await recover('12e-');
+        await field.press('End');
+        await field.press('Backspace');
+        await recover('12e');
+        const apply=site?'#apply-assessment':quick?'#save-properties':'#apply-object-properties';
+        await page.click(apply);
+        expect(await state()).toBe(before);
+        await field.selectText();
+        await page.keyboard.insertText('4,25');
+        await recover('4,25');
+        await page.click(apply);
+        await expect.poll(()=>page.evaluate(([key,site])=>{
+            const p=JSON.parse(localStorage.getItem(key)).variants[0].project;
+            return site?p.assessment.localRoadMinimum:p.objects[0].width;
+        },[key,site])).toBe(4.25);
+        await page.reload();
+        await expect(page.locator('#restore-draft')).toBeHidden();
+        expect(await page.evaluate(site=>site?project.assessment.localRoadMinimum:project.objects[0].width,site)).toBe(4.25);
+    });
+}
+
+test('YM-062 старый черновик с недостоверным числом предлагает повторить ввод',async({page})=>{
+    await page.fill('#object-name','Садовый дом');
+    await page.fill('#object-width','4');
+    await page.reload();
+    await page.evaluate(()=>{
+        const key='yardmap.draft.v1',saved=JSON.parse(sessionStorage.getItem(key));
+        delete saved.exactNumbers;
+        saved.object.values['object-width']='5-';
+        sessionStorage.setItem(key,JSON.stringify(saved));
+    });
+    await page.reload();
+    await expect(page.locator('#recovery-description')).toContainText('повторно',{timeout:1500});
+    await page.click('#restore-draft');
+    await expect(page.locator('#object-name')).toHaveValue('Садовый дом');
+    await expect(page.locator('#object-width')).toHaveValue('3');
+    await page.fill('#object-width','-');
+    await page.reload();
+    await page.click('#discard-draft');
+    await page.reload();
+    await expect(page.locator('#restore-draft')).toBeHidden();
+    expect(await page.evaluate(()=>project.objects[0].width)).toBe(3);
+});
+
 test('YM-058 ввод возвращается только в формы до применения',async({page})=>{
     const state=()=>page.evaluate(()=>JSON.stringify([YardMap.serializeLayouts(currentLayouts(project)),history.counts(),localStorage]));
     const before=await state();
@@ -62,7 +128,8 @@ test('YM-058 незавершённое число и исправление',as
     await page.click('#restore-draft');
     await expect(width).toHaveValue('1e');
     await width.fill('4');
-    await expect(width).toHaveAttribute('type','number');
+    await expect(width).toHaveAttribute('inputmode','decimal');
+    await expect(width).toHaveValue('4');
     await page.click('#apply-object-properties');
     expect(await page.evaluate(()=>project.objects[0].width)).toBe(4);
 });
