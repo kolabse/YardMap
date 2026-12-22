@@ -666,8 +666,14 @@ body { padding: 12px; }
     cursor: pointer;
     touch-action: manipulation;
 }
-#zoom-selected { display: none; }
-#selected-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: normal; color: #37474f; }
+#zoom-selected {
+    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 44px; gap: 4px; padding: 0; font-weight: bold;
+}
+#zoom-selected span { display: none; }
+.selection-label { display: flex; justify-content: center; align-items: baseline; gap: 4px; }
+#selected-number { flex: none; font-weight: bold; }
+#selected-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: normal; color: #37474f; }
 #open-properties:hover { background: #e3f2e8; }
 .plan-workspace { position: relative; }
 .placing + #selection-actions { display: none; }
@@ -1146,11 +1152,6 @@ body { padding: 12px; }
     #fit-view { white-space: nowrap; flex-basis: 100px; flex-grow: 0; }
     .plan-workspace .plot-container { height: max(130px, calc(100dvh - 172px)); }
     .plan-workspace #selection-actions { width: min(100%, 384px); }
-    #zoom-selected {
-        display: flex; align-items: center; justify-content: center;
-        flex: 0 0 44px; gap: 4px; padding: 0; font-weight: bold;
-    }
-    #zoom-selected span { display: none; }
     @container (min-width: 350px) {
         #zoom-selected { flex-basis: 124px; }
         #zoom-selected span { display: inline; }
@@ -1259,9 +1260,9 @@ body { padding: 12px; }
     .workspace-header:has(#save-badge:not([data-state=saved])) h1 { display: none; }
 }
 @media screen and (max-width: 479px), screen and (min-height: 521px) {
-    @container (min-width: 130px) and (max-width: 220px) {
-        #open-object-checks { flex-basis: 67px; font-size: 12px; }
-        #open-object-checks strong { display: block; }
+    @container (max-width: 260px) {
+        #open-object-checks { flex-basis: 44px; padding: 0; }
+        #open-object-checks strong { display: none; }
         #open-properties { font-size: 12px; }
     }
 }

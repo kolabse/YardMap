@@ -758,6 +758,9 @@ function render() {
     document.getElementById('zoom-selected').hidden = selection?.status!=='placed';
     document.getElementById('selection-actions').hidden = !selection;
     document.getElementById('selected-name').textContent = selection?.name || '';
+    const number=selection ? objectNumber(project.objects.indexOf(selection)) : '';
+    document.getElementById('selected-number').textContent=number;
+    document.getElementById('quick-title').textContent=('Свойства объекта '+number).trim();
     if (!project.plot && catalog.open) catalog.close();
     if(typeof assessmentProjectIdentity!=='undefined'&&assessmentProjectIdentity!==project)renderer.focusedCheck=null;
     document.getElementById('plot-start').hidden = !!project.plot;
@@ -979,12 +982,14 @@ function objectsAtPoint(point) {
     });
 }
 
+// Display numbers follow the current variant's order, never the object's stored ID.
+function objectNumber(index) { return '№'+(index+1); }
 function objectChoice(item,index) {
     const option = document.createElement('button');
     option.type = 'button';
     const metres = value => String(value).replace('.',',')+' м';
     const position = item.status === 'placed' ? 'X '+metres(item.x)+' · Y '+metres(item.y) : 'Не размещён';
-    option.textContent = item.name+' · №'+(index+1)+'\n'+
+    option.textContent = item.name+' · '+objectNumber(index)+'\n'+
         YardMap.definitions[item.type].name+' · '+position+(item.locked ? ' · Закреплён' : '');
     return option;
 }
@@ -1837,9 +1842,9 @@ function selectObject(id,preventScroll=false,afterSelect) {
 function renderObjectProperties() {
     const select=document.getElementById('object-select');select.replaceChildren();
     const empty=document.createElement('option');empty.value='';empty.textContent='Выберите объект';select.appendChild(empty);
-    for(const object of project.objects) {
+    for(const [index,object] of project.objects.entries()) {
         const option=document.createElement('option');option.value=object.id;
-        option.textContent=`${object.name} — ${object.width} × ${object.length} м${object.locked?' (закреплён)':''}`;
+        option.textContent=`${objectNumber(index)} ${object.name} — ${object.width} × ${object.length} м${object.locked?' (закреплён)':''}`;
         select.appendChild(option);
     }
     const object=selectedObject(); select.value=object?.id || '';
@@ -2034,7 +2039,7 @@ function requestObjectDeletion() {
     if (deferForDraft(requestObjectDeletion)) return;
     cancelDrag();const object=selectedObject();if(!object)return;
     pendingObjectDeletion=object.id;
-    document.getElementById('object-delete-summary').textContent=`Удалить «${object.name}» из активного варианта?`;
+    document.getElementById('object-delete-summary').textContent=`Удалить объект ${objectNumber(project.objects.indexOf(object))} «${object.name}» из активного варианта?`;
     document.getElementById('object-delete-confirmation').hidden=false;
 }
 function cancelObjectDeletion() { pendingObjectDeletion=null; document.getElementById('object-delete-confirmation').hidden=true; }
