@@ -121,6 +121,37 @@ for(const change of ['delete','replace','variant']){
     });
 }
 
+test('YM-058 версия изменилась во время выбора',async({page,context})=>{
+    await page.fill('#object-name','Мастерская');
+    await page.reload();
+    await expect(page.locator('#restore-draft')).toBeVisible();
+    const other=await context.newPage();
+    await other.goto('/');
+    await other.evaluate(key=>{
+        const data=JSON.parse(localStorage.getItem(key));
+        data.variants[0].project.name='Вторая вкладка';
+        localStorage.setItem(key,JSON.stringify(data));
+    },key);
+    await page.click('#restore-draft');
+    await expect(page.locator('#save-badge')).toHaveAttribute('data-state','conflict');
+    expect(await page.evaluate(()=>objectPanelDirty)).toBe(false);
+    await page.reload();
+    expect(await page.evaluate(()=>project.name)).toBe('Вторая вкладка');
+});
+
+test('YM-058 незавершённое число панели переживает отмену быстрых свойств',async({page})=>{
+    const width=page.locator('#object-width');
+    await width.fill('');
+    await width.pressSequentially('1e');
+    await page.click('#open-properties');
+    await width.fill('5');
+    await page.reload();
+    await page.click('#restore-draft');
+    await page.click('#cancel-properties');
+    await page.click('#draft-discard');
+    await expect(width).toHaveValue('1e');
+});
+
 test('YM-058 запрет sessionStorage не мешает редактированию',async({page})=>{
     await page.addInitScript(()=>Object.defineProperty(window,'sessionStorage',{get(){throw Error('blocked');}}));
     await page.reload();
