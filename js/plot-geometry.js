@@ -14,25 +14,40 @@
         const v=plot.vertices;
         return Math.abs(v.reduce((sum,p,i)=>{const q=v[(i+1)%v.length];return sum+p.x*q.y-q.x*p.y;},0))/2;
     }
+    function contourError(message,indices,fields=['x','y']) {
+        return Object.assign(new Error(message),{indices,fields});
+    }
     function normalizePolygon(input,nextVertexId) {
         if(!Array.isArray(input)||input.length<3||input.length>100)throw new Error('Контур: от 3 до 100 вершин.');
         const ids=new Set();let largest=0;
-        const vertices=input.map(p=>{
+        const vertices=input.map((p,i)=>{
             if(!p||typeof p!=='object'||Array.isArray(p)||typeof p.id!=='string'||!p.id.trim()||p.id.length>200||ids.has(p.id))throw new Error('Вершины: уникальные непустые ID.');
             ids.add(p.id);const match=/^vertex-([1-9]\d*)$/.exec(p.id);if(match)largest=Math.max(largest,Number(match[1]));
-            if(![p.x,p.y].every(n=>Number.isFinite(n)&&n>=0))throw new Error('Вершины: конечные неотрицательные координаты в метрах.');
+            const invalid=['x','y'].filter(key=>!Number.isFinite(p[key])||p[key]<0);
+            if(invalid.length)throw contourError(`Вершина ${i+1}. Укажите неотрицательные координаты в метрах.`,[i],invalid);
             const border=p.border??'',lanes=p.lanes??'unknown',minimum=p.minimum??null;
             if(border!==''&&!Object.hasOwn(catalog.borderLabels,border))throw new Error('Неверное соседство стороны.');
             if(!['unknown','one','two'].includes(lanes))throw new Error('Неверная полосность стороны.');
-            if(minimum!==null&&(!Number.isFinite(minimum)||minimum<0))throw new Error('Мой отступ: неотрицательное конечное число или пустое поле.');
+            if(minimum!==null&&(!Number.isFinite(minimum)||minimum<0))throw contourError(`Сторона ${i+1}. Укажите неотрицательный отступ или оставьте поле пустым.`,[i],['minimum']);
             return {id:p.id,x:p.x,y:p.y,border,lanes,minimum};
         });
         const n=vertices.length;
+        // A collapsed edge can also look like a contact between non-adjacent sides.
+        for(let i=0;i<n;i++){
+            const j=(i+1)%n,a=vertices[i],b=vertices[j];
+            if(Math.hypot(b.x-a.x,b.y-a.y)<=epsilon)
+                throw contourError(`Сторона ${i+1} имеет нулевую длину, вершины ${i+1} и ${j+1} совпадают.`,[i,j]);
+        }
         for(let i=0;i<n;i++) {
             const a=vertices[i],b=vertices[(i+1)%n],c=vertices[(i+2)%n];
-            if(Math.hypot(b.x-a.x,b.y-a.y)<=epsilon)throw new Error('Сторона не может иметь нулевую длину.');
-            if(Math.abs(cross(a,b,c))<=epsilon&&((a.x-b.x)*(c.x-b.x)+(a.y-b.y)*(c.y-b.y))>0)throw new Error('Смежные стороны перекрываются.');
-            for(let j=i+1;j<n;j++)if(j!==i+1&&!(i===0&&j===n-1)&&intersects(a,b,vertices[j],vertices[(j+1)%n]))throw new Error('Контур самопересекается или несмежные стороны касаются.');
+            const next=(i+1)%n,after=(i+2)%n;
+            if(Math.abs(cross(a,b,c))<=epsilon&&((a.x-b.x)*(c.x-b.x)+(a.y-b.y)*(c.y-b.y))>0)
+                throw contourError(`Стороны ${i+1} и ${next+1} перекрываются. Проверьте вершины ${i+1}, ${next+1} и ${after+1}.`,[i,next,after]);
+            for(let j=i+2;j<n;j++){
+                const end=(j+1)%n;
+                if(end!==i && intersects(a,b,vertices[j],vertices[end]))
+                    throw contourError(`Стороны ${i+1} и ${j+1} пересекаются или касаются. Проверьте вершины ${i+1}–${next+1} и ${j+1}–${end+1}.`,[i,next,j,end]);
+            }
         }
         const width=Math.max(...vertices.map(p=>p.x)),length=Math.max(...vertices.map(p=>p.y));
         const plot={kind:'polygon',vertices,width,length,nextVertexId:nextVertexId??largest+1,borders:{north:'',east:'',south:'',west:''}};

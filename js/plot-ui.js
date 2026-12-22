@@ -44,6 +44,47 @@ function focusContourDraft(){
     field.focus?.({preventScroll:true});
     field.scrollIntoView?.({block:'center'});
 }
+function clearContourError(){
+    const error=document.getElementById('plot-contour-error');
+    error.textContent='';
+    delete error.dataset.sizePending;
+    document.getElementById('contour-links').replaceChildren();
+    for(const {fields,back} of plotDraftRows){
+        if(back.hidden)continue;
+        back.hidden=true;
+        for(const field of Object.values(fields)){
+            field.removeAttribute?.('aria-invalid');
+            field.removeAttribute?.('aria-describedby');
+        }
+    }
+}
+function focusContourError(){
+    const error=document.getElementById('plot-contour-error');
+    error.focus?.({preventScroll:true});
+    document.getElementById('contour-feedback').scrollIntoView?.({block:'center'});
+}
+function showContourError(error){
+    clearContourError();
+    document.getElementById('plot-contour-panel').open=true;
+    document.getElementById('plot-contour-error').textContent=error.message;
+    for(const index of error.indices || []){
+        const {fields,back}=plotDraftRows[index];
+        back.hidden=false;
+        for(const key of error.fields){
+            fields[key].setAttribute('aria-invalid','true');
+            fields[key].setAttribute('aria-describedby','plot-contour-error');
+        }
+        const link=document.createElement('button');
+        link.type='button';
+        link.textContent='Вершина '+(index+1);
+        link.addEventListener('click',()=>{
+            contourField=fields[error.fields[0]].id;
+            focusContourDraft();
+        });
+        document.getElementById('contour-links').appendChild(link);
+    }
+    focusContourError();
+}
 function resetPlotContour() {
     plotDraftIdentity=project;
     plotDraftSource=JSON.stringify(initialContour());
@@ -53,13 +94,13 @@ function resetPlotContour() {
     contourField=null;
     contourDirty=false;
     document.getElementById('contour-pending').hidden=true;
-    document.getElementById('plot-contour-error').textContent='';
+    clearContourError();
 }
 function trackContour(id){
     contourDirty=JSON.stringify(contourValues())!==contourBaseline;
     contourField=contourDirty?id:null;
     document.getElementById('contour-pending').hidden=!contourDirty;
-    document.getElementById('plot-contour-error').textContent='';
+    clearContourError();
     refreshDraftStatus();
 }
 function readPlotDraft() {
@@ -98,6 +139,16 @@ function drawPlotDraft(vertices) {
         const row=document.createElement('fieldset'),legend=document.createElement('legend');
         row.appendChild(legend);
         const fields={};
+        const actions=document.createElement('div');
+        actions.className='vertex-actions';
+        const apply=document.createElement('input'),back=document.createElement('input');
+        apply.type=back.type='button';
+        apply.value='Применить контур';
+        apply.addEventListener('click',applyPlotContour);
+        back.value='К ошибке';
+        back.hidden=true;
+        back.addEventListener('click',focusContourError);
+        actions.append(apply,back);
         for(const [key,title] of Object.entries({x:'X (м)',y:'Y (м)',border:'Соседство этой стороны',lanes:'Полосы дороги этой стороны',minimum:'Мой минимальный отступ (м)'})) {
             const label=document.createElement('label'),input=document.createElement(['border','lanes'].includes(key)?'select':'input');
             input.id=vertex.id+'-'+key;label.setAttribute('for',input.id);label.textContent=title;
@@ -106,6 +157,7 @@ function drawPlotDraft(vertices) {
             input.value=String(vertex[key]??'');
             fields[key]=input;
             row.append(label,input);
+            if(key==='y')row.appendChild(actions);
             input.addEventListener('input',()=>{
                 if(key==='x'||key==='y') updateContourLengths();
                 trackContour(input.id);
@@ -117,7 +169,7 @@ function drawPlotDraft(vertices) {
         remove.addEventListener('click',()=>editVertices(i,false));
         row.append(insert,remove);
         list.appendChild(row);
-        plotDraftRows.push({id:vertex.id,fields,legend});
+        plotDraftRows.push({id:vertex.id,fields,legend,back});
     });
     updateContourLengths();
 }
@@ -147,6 +199,7 @@ function applyPlotContour() {
         const error=document.getElementById('plot-contour-error');
         error.dataset.sizePending='true';
         error.textContent='Чтобы применить контур, сначала сбросьте размеры в разделе «Участок и границы».';
+        focusContourError();
         return;
     }
     if (!deferForDraft(applyPlotContour)) commitPlotContour();
@@ -156,9 +209,7 @@ function commitPlotContour(){
         cancelDrag();stopPan();
         YardMap.setPolygon(project,readPlotDraft(),plotDraftCounter);
     } catch(error) {
-        document.getElementById('plot-contour-error').textContent=error.message;
-        document.getElementById('plot-contour-panel').open=true;
-        document.getElementById('apply-plot-contour').focus?.();
+        showContourError(error);
         return false;
     }
     resetPlotContour();
