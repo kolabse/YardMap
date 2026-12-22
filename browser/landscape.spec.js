@@ -25,7 +25,7 @@ for(const [width,height] of [[568,320],[844,390]]){
         await page.setViewportSize({width,height});
         const toggle=page.locator('#open-zoom');
         await expect(toggle).toBeVisible({timeout:1800});
-        expect(await page.locator('#workspace-name').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+        expect(await page.locator('#plan-name-text').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
         const row=await page.locator('.brand-mark,#save-badge,#open-project-menu,#open-legend,#open-zoom,#pan-mode,#ruler-mode,#open-search,#open-catalog')
             .evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;}));
         expect(Math.max(...row)-Math.min(...row)).toBeLessThan(5);

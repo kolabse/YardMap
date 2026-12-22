@@ -34,7 +34,7 @@ async function checkLayout(page){
 
 test('YM-054 имя и подпись проверок на телефоне',async({page},info)=>{
     await loadPlan(page);
-    const name=page.locator('#workspace-name');
+    const name=page.locator('#plan-name-text');
     expect(await name.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     const checks=page.locator('#open-object-checks');
     await expect(checks.locator('strong')).toBeVisible();
@@ -50,7 +50,7 @@ test('YM-054 имя и подпись проверок на телефоне',as
 test('YM-054 полное имя по нажатию и возврат',async({page,hasTouch})=>{
     const title='Участок '+ 'Я'.repeat(185);
     await loadPlan(page,title);
-    const name=page.locator('#workspace-name');
+    const name=page.locator('#show-plan-name');
     if(hasTouch) await name.tap(); else await name.press('Enter');
     const full=page.locator('#full-plan-name');
     await expect(full).toBeVisible({timeout:1700});
@@ -67,7 +67,7 @@ test('YM-054 поворот и ошибки сохранения',async({page},i
         await page.setViewportSize({width,height:320});
         await expect(page.locator('#open-zoom')).toBeVisible({timeout:1800});
         await expect(page.locator('#zoom-value')).toBeVisible();
-        expect(await page.locator('#workspace-name').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+        expect(await page.locator('#plan-name-text').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
         await expect.poll(async()=> (await page.locator('#plot').boundingBox()).height).toBeGreaterThanOrEqual(170);
         await checkLayout(page);
         if(process.env.SHOTS54 && info.project.name==='touch')
