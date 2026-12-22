@@ -7,6 +7,7 @@ let pendingVariantDeletion = null;
 let pendingObjectDeletion = null;
 let objectPanelId = null;
 let objectPanelDirty = false;
+let assessmentPanelDirty = false;
 const plotContainer = document.querySelector('.plot-container');
 const waitingArea = document.getElementById('waiting-area');
 let view = null;
@@ -222,24 +223,35 @@ function focusDraftField() {
     if(section) section.open=true;
     openPanel('object-panel',field.id);
 }
-// A pointer gesture cannot be resumed after a modal. Resume selection only.
-function deferForDraft(action,{historyChange=false}={}) {
-    if (!objectPanelDirty || propertyDraft) return false;
+// Each resumed project action checks again so both drafts get an independent choice.
+function deferProjectChange(action,historyChange=false) {
+    return deferForDraft(action,{historyChange,includeAssessment:true});
+}
+function deferForDraft(action,{historyChange=false,includeAssessment=false}={}) {
+    const assessment=includeAssessment && assessmentPanelDirty && !objectPanelDirty;
+    if ((!objectPanelDirty && !assessment) || propertyDraft) return false;
     if (pendingDraftAction) return true;
-    pendingDraftAction={action,historyChange};
+    pendingDraftAction={action,historyChange,assessment};
     document.getElementById('draft-apply').textContent=historyChange?'Применить правки':'Применить и продолжить';
     document.getElementById('object-select').value=selectedId;
     document.getElementById('variant-select').value=layouts.activeId;
-    document.getElementById('draft-description').textContent=
+    document.getElementById('draft-description').textContent=assessment ?
+        'Вы изменили сведения об участке для проверки правил.' :
         'У объекта «'+selectedObject().name+'» есть неприменённые правки.';
     draftChoice.showModal();
     return true;
 }
 function resolveDraft(decision) {
     if (!pendingDraftAction) return;
-    const {action,historyChange}=pendingDraftAction;
+    const {action,historyChange,assessment}=pendingDraftAction;
     draftChoice.close();
     pendingDraftAction=null;
+    if (assessment) {
+        if (decision==='continue') return focusAssessmentDraft();
+        if (decision==='discard') discardAssessmentDraft();
+        else if (!applyAssessmentSettings() || historyChange) return;
+        return action();
+    }
     if (decision==='continue') return focusDraftField();
     if (decision==='discard') discardObjectDraft();
     else {
@@ -768,7 +780,7 @@ function placementAnchor(kind) {
 }
 
 function confirmNewProject() {
-    if (deferForDraft(confirmNewProject)) return;
+    if (deferProjectChange(confirmNewProject)) return;
     const dimensions = readDimensions('plot');
     if (!dimensions) return;
     cancelDrag();
@@ -1048,7 +1060,7 @@ function updateRestoreSelection() {
     return selected;
 }
 function confirmRestore() {
-    if (deferForDraft(confirmRestore)) return;
+    if (deferProjectChange(confirmRestore)) return;
     const request = pendingRestore;
     if (!request) return;
     withStorageLock(()=>{
@@ -1109,7 +1121,7 @@ function cancelProjectImport() {
     document.getElementById('project-file-status').textContent = '';
 }
 function confirmProjectImport() {
-    if (deferForDraft(confirmProjectImport)) return;
+    if (deferProjectChange(confirmProjectImport)) return;
     if (!pendingImport) return;
     cancelDrag();
     project = pendingImport;
@@ -1172,9 +1184,12 @@ function exportProject() {
 }
 
 function showSaveStatus(state,text) {
-    if (objectPanelDirty && !propertyDraft && ['saved','empty'].includes(state)) {
+    const objectDraft=objectPanelDirty && !propertyDraft;
+    if ((objectDraft || assessmentPanelDirty) && ['saved','empty'].includes(state)) {
         state='dirty';
-        text='Есть неприменённые правки в свойствах объекта.';
+        const where=objectDraft && assessmentPanelDirty ? 'свойствах объекта и сведениях участка' :
+            assessmentPanelDirty ? 'сведениях участка' : 'свойствах объекта';
+        text='Есть неприменённые правки в '+where+'.';
     }
     const badge = document.getElementById('save-badge');
     badge.dataset.state = state;
@@ -1251,7 +1266,7 @@ function withStorageLock(action) {
 }
 
 document.getElementById('save-conflict-copy').addEventListener('click', function saveConflictCopy() {
-    if (deferForDraft(saveConflictCopy)) return;
+    if (deferProjectChange(saveConflictCopy)) return;
     withStorageLock(() => {
         if (committedSaveStatus.state !== 'conflict') return;
         cancelDrag();
@@ -1383,7 +1398,7 @@ function prepareVariantChange() {
     return true;
 }
 function switchVariant(id) {
-    if (deferForDraft(()=>switchVariant(id))) return;
+    if (deferProjectChange(()=>switchVariant(id))) return;
     const variant = layouts.variants.find(item => item.id === id);
     if (!variant || id === layouts.activeId || !prepareVariantChange()) return;
     layouts.activeId = id; project = variant.project;
@@ -1403,7 +1418,7 @@ function addVariant(plan) {
     syncProjectFields(); render(); saveCommittedProject();
 }
 function createVariant() {
-    if (deferForDraft(createVariant)) return;
+    if (deferProjectChange(createVariant)) return;
     if (layouts.variants.length >= YardMap.maxVariants || !prepareVariantChange()) return;
     const plan = YardMap.createProject();
     plan.version=project.version;
@@ -1414,7 +1429,7 @@ function createVariant() {
     addVariant(plan);
 }
 function copyVariant() {
-    if (deferForDraft(copyVariant)) return;
+    if (deferProjectChange(copyVariant)) return;
     if (layouts.variants.length >= YardMap.maxVariants || !prepareVariantChange()) return;
     const plan = YardMap.cloneProject(project);
     plan.name = project.name.slice(0,190) + ' (копия)';
@@ -1432,7 +1447,7 @@ function cancelVariantDeletion() {
     document.getElementById('variant-delete-confirmation').hidden = true;
 }
 function confirmVariantDeletion() {
-    if (deferForDraft(confirmVariantDeletion)) return;
+    if (deferProjectChange(confirmVariantDeletion)) return;
     if (pendingVariantDeletion !== layouts.activeId || layouts.variants.length <= 1) return;
     cancelDrag(); cancelProjectImport();
     layouts.variants = layouts.variants.filter(item => item.id !== pendingVariantDeletion);
@@ -1586,7 +1601,7 @@ function samePlotOutline(a, b) {
         x === b.vertices[i].x && y === b.vertices[i].y);
 }
 function restoreHistory(direction) {
-    if (deferForDraft(()=>restoreHistory(direction),{historyChange:true})) return;
+    if (deferProjectChange(()=>restoreHistory(direction),true)) return;
     cancelDrag();
     const restored = history[direction]();
     if (!restored) return;

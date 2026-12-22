@@ -3,13 +3,55 @@ function assessmentField(id) { return document.getElementById(id); }
 function optionalAssessmentNumber(id) { const v=assessmentField(id).value;return v.trim()===''?null:Number(v); }
 const assessmentObjectFields=['tree-class','septic-kind','ownership','purpose','standalone','measurement','height','drainage','attached-to',
     'projection-left','projection-right','projection-top','projection-bottom','windows-known'];
-let assessmentPanelDirty=false,assessmentProjectIdentity=null;
+let assessmentProjectIdentity=null;
+const assessmentSides=['north','east','south','west'];
+const roadField=assessmentField('assessment-local-road');
+let lastAssessmentField=null;
+function assessmentValues(){
+    const c=project.assessment;
+    return new Map([
+        ['assessment-territory',c.territory],['assessment-sewer',c.sewer],
+        ['assessment-local-road',c.localRoadMinimum],
+        ...assessmentSides.map(side=>['assessment-lanes-'+side,c.lanes[side]])
+    ]);
+}
+function changedAssessmentFields(){
+    return [...assessmentValues()].filter(([id,value])=>{
+        const field=assessmentField(id);
+        return field===roadField ? field.validity?.badInput || optionalAssessmentNumber(id)!==value :
+            field.value!==value;
+    }).map(([id])=>id);
+}
+function updateAssessmentDraft(field){
+    const changed=changedAssessmentFields();
+    if(field===roadField || !changed.includes(roadField.id)){
+        roadField.setAttribute('aria-invalid','false');
+        assessmentField('assessment-error').textContent='';
+    }
+    if(field) lastAssessmentField=field.id;
+    if(!changed.includes(lastAssessmentField)) lastAssessmentField=changed[0];
+    assessmentPanelDirty=changed.length>0;
+    assessmentField('assessment-pending').hidden=!assessmentPanelDirty;
+    assessmentField('assessment-reset').hidden=!assessmentPanelDirty;
+    refreshDraftStatus();
+}
+function focusAssessmentDraft(){
+    openPanel('assessment-panel',lastAssessmentField || 'assessment-territory');
+}
+function discardAssessmentDraft(){
+    assessmentPanelDirty=false;
+    renderAssessmentControls();
+    updateAssessmentDraft();
+}
 for(const key of assessmentObjectFields) {
     const field=assessmentField('object-'+key);
     for(const event of ['input','change']) field.addEventListener(event,()=>trackObjectDraft(field));
 }
-for(const id of ['assessment-territory','assessment-sewer','assessment-local-road',...['north','east','south','west'].map(s=>'assessment-lanes-'+s)])
-    for(const event of ['input','change'])assessmentField(id).addEventListener(event,()=>assessmentPanelDirty=true);
+for(const id of assessmentValues().keys()){
+    const field=assessmentField(id);
+    for(const event of ['input','change']) field.addEventListener(event,()=>updateAssessmentDraft(field));
+}
+assessmentField('assessment-reset').addEventListener('click',discardAssessmentDraft);
 assessmentField('apply-assessment').addEventListener('click',applyAssessmentSettings);
 assessmentField('add-constraint').addEventListener('click',addAssessmentConstraint);
 assessmentField('add-window').addEventListener('click',function addWindow(){
@@ -126,6 +168,7 @@ function editCheckFields(name,ids,opener,object=selectedObject()) {
         }
         if(!isObject || object.id===selectedId)
             for(const {source,input} of changed) source.value=input.value;
+        if(!isObject && !isBorder) updateAssessmentDraft();
         render();
         saveCommittedProject();
         dialog.close();
@@ -142,12 +185,20 @@ assessmentField('cancel-check-edit').addEventListener('click',()=>checkEditor.cl
 function applyAssessmentSettings() {
     cancelDrag();stopPan();
     try {
+        if(roadField.validity?.badInput) throw new Error('Местный отступ: введите число или оставьте поле пустым.');
         project.assessment=YardMap.projectAssessment({...project.assessment,
             territory:assessmentField('assessment-territory').value,sewer:assessmentField('assessment-sewer').value,
             localRoadMinimum:optionalAssessmentNumber('assessment-local-road'),
-            lanes:Object.fromEntries(['north','east','south','west'].map(s=>[s,assessmentField('assessment-lanes-'+s).value]))});
-        assessmentPanelDirty=false;assessmentField('assessment-error').textContent='';render();saveCommittedProject();
-    }catch(e){assessmentField('assessment-error').textContent=e.message;}
+            lanes:Object.fromEntries(assessmentSides.map(s=>[s,assessmentField('assessment-lanes-'+s).value]))});
+    }catch(e){
+        assessmentField('assessment-error').textContent=e.message;
+        roadField.setAttribute('aria-invalid','true');
+        openPanel('assessment-panel','assessment-local-road');
+        return false;
+    }
+    updateAssessmentDraft();
+    render();saveCommittedProject();
+    return true;
 }
 function addAssessmentConstraint() {
     if(!project.plot){assessmentField('constraint-error').textContent='Сначала создайте участок.';return;}
@@ -173,9 +224,7 @@ function renderAssessmentControls() {
     if(assessmentProjectIdentity!==project){assessmentPanelDirty=false;assessmentProjectIdentity=project;renderer.focusedCheck=null;}
     const c=project.assessment;
     if(!assessmentPanelDirty) {
-        assessmentField('assessment-territory').value=c.territory;assessmentField('assessment-sewer').value=c.sewer;
-        assessmentField('assessment-local-road').value=c.localRoadMinimum===null?'':String(c.localRoadMinimum);
-        for(const s of ['north','east','south','west'])assessmentField('assessment-lanes-'+s).value=c.lanes[s];
+        for(const [id,value] of assessmentValues()) assessmentField(id).value=value??'';
     }
     const list=assessmentField('constraint-list');list.replaceChildren();
     for(const line of c.constraints) {

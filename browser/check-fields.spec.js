@@ -77,6 +77,7 @@ test('YM-048 граница, полосность и черновик сведе
         await editor.getByText('Применить').click();
     }
     await expect(page.locator('#assessment-sewer')).toHaveValue('yes');
+    await expect(page.locator('#save-badge')).toHaveText('Есть правки');
     expect(await page.evaluate(()=>project.assessment.sewer)).toBe('unknown');
     expect(await page.evaluate(()=>Object.values(project.assessment.lanes))).toContain('one');
     await page.locator('#check-incomplete').getByRole('button',{name:'Указать контур стены'}).first().click();
