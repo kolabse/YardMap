@@ -565,10 +565,13 @@
         <p>Введите вершины по порядку обхода. X растёт на восток, Y — на юг; координаты в метрах, от нуля. Соседство, полосы дороги и ваш отступ относятся к стороне от этой вершины до следующей. Последняя сторона замыкается на первую.</p>
         <p>Применение контура сохраняет объекты на своих координатах. Пересечения, касания несмежных сторон и нулевая площадь недопустимы. Изменения можно отменить. Кнопка изменения размеров участка создаёт прямоугольник.</p>
         <strong id="contour-pending" role="status" hidden>Изменения контура не применены</strong>
+        <div id="contour-feedback">
+            <p id="plot-contour-error" class="field-error" role="alert" tabindex="-1"></p>
+            <div id="contour-links"></div>
+        </div>
         <div id="plot-vertices"></div>
         <button type="button" id="apply-plot-contour">Применить контур</button>
         <button type="button" id="reset-plot-contour">Сбросить правки вершин</button>
-        <p id="plot-contour-error" class="field-error" role="alert"></p>
     </details>
     <details id="background-panel" class="input-section">
         <summary>Подложка из изображения</summary>
