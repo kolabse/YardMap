@@ -1,0 +1,17 @@
+engine,kind,mode,ms,requests,validated,bytes,html304,html200,paired_delta_ms,faster_pairs
+edge,first,plain,560.5,26.0,0.0,103412.0,0,10,,
+edge,first,hashed,406.5,26.0,0.0,103412.0,0,10,-118.0,8
+edge,reopen,plain,791.5,26.0,26.0,0.0,10,0,,
+edge,reopen,hashed,405.5,0.0,0.0,0.0,10,0,-366.0,8
+edge,reload,plain,520.0,26.0,26.0,0.0,10,0,,
+edge,reload,hashed,247.0,0.0,0.0,0.0,10,0,-282.5,9
+edge,back,plain,270.0,0.0,0.0,0.0,0,0,,
+edge,back,hashed,224.0,0.0,0.0,0.0,0,0,-38.5,8
+webkit,first,plain,651.0,26.0,0.0,103412.0,0,10,,
+webkit,first,hashed,564.0,26.0,0.0,103412.0,0,10,-50.5,5
+webkit,reopen,plain,952.0,26.0,0.0,103412.0,0,10,,
+webkit,reopen,hashed,557.0,26.0,0.0,103412.0,0,10,46.0,4
+webkit,reload,plain,459.5,26.0,26.0,0.0,0,10,,
+webkit,reload,hashed,434.5,0.0,0.0,0.0,0,10,-94.0,7
+webkit,back,plain,400.5,0.0,0.0,0.0,0,0,,
+webkit,back,hashed,366.0,0.0,0.0,0.0,0,0,28.5,4
