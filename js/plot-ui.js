@@ -40,6 +40,12 @@ function renderPlotContour() {
     for(const side of ['north','east','south','west'])document.getElementById(side+'-side').disabled=project.plot?.kind==='polygon';
 }
 function applyPlotContour() {
+    if (plotSizeDirty) {
+        const error=document.getElementById('plot-contour-error');
+        error.dataset.sizePending='true';
+        error.textContent='Чтобы применить контур, сначала сбросьте размеры в разделе «Участок и границы».';
+        return;
+    }
     if (deferForDraft(applyPlotContour)) return;
     readPlotDraft();
     try {
