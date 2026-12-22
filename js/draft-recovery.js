@@ -9,25 +9,18 @@
     const workspace=()=>YardMap.serializeLayouts(currentLayouts(project));
     const remove=()=>{try {sessionStorage.removeItem(key);} catch {}};
     let pending=null;
+    // Older versions guessed badInput from keystrokes, without knowing the selection.
+    function uncertain(id,value){
+        return byId(id).inputMode==='decimal' && value!=='' && !Number.isFinite(draftNumber(value));
+    }
 
-    // Number inputs expose an empty value during incomplete edits such as "1e".
-    document.addEventListener('beforeinput',event=>{
-        const field=event.target;
-        if(field.type!=='number' || (!objectIds.includes(field.id) && field!==roadField)) return;
-        const previous=field.validity.badInput ? unfinishedNumbers.get(field)||'' : field.value;
-        if(event.data) unfinishedNumbers.set(field,previous+event.data);
-        else if(event.inputType==='deleteContentBackward') unfinishedNumbers.set(field,previous.slice(0,-1));
-    });
-    document.addEventListener('input',event=>{
-        const field=event.target;
-        if(field.dataset?.unfinished && (!field.value || /^-?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?$/i.test(field.value)))
-            resetNumberInputs([field.id]);
-    },true);
     function read(ids){
         return Object.fromEntries(ids.map(id=>[id,draftValue(byId(id))]));
     }
     function fill(ids,values){
-        for(const id of ids) setDraftValue(byId(id),values[id]);
+        for(const id of ids) {
+            if(exactNumbers || !uncertain(id,values[id])) setDraftValue(byId(id),values[id]);
+        }
     }
     function valid(ids,values){
         return values && ids.every(id=>typeof values[id]===(byId(id).type==='checkbox'?'boolean':'string'));
@@ -38,7 +31,7 @@
         if(storageBlocked || !(objectPanelDirty || assessmentPanelDirty) || !projectStore.isCurrent()) return;
         try {
             sessionStorage.setItem(key,JSON.stringify({
-                workspace:workspace(),
+                workspace:workspace(),exactNumbers:true,
                 object:objectPanelDirty ? {id:selectedId,values:read(objectIds),
                     field:draftField?.id,sidebar:propertyDraft?.values,quickField:propertyDraft?.lastField?.id} : null,
                 site:assessmentPanelDirty ? {values:read(siteIds),field:lastAssessmentField} : null
@@ -84,7 +77,15 @@
     } catch { return remove(); }
     const scope=[pending.object && 'свойства объекта «'+project.objects.find(o=>o.id===pending.object.id).name+'»',
         pending.site && 'сведения участка'].filter(Boolean).join(' и ');
-    byId('recovery-description').textContent='Вернуть в форму '+scope+'? План изменится только после применения правок.';
+    const {exactNumbers,object,site}=pending;
+    const retry=exactNumbers ? [] : [...objectIds,...siteIds].filter((id,i)=>{
+        const value=object?.values[id] ?? site?.values[id];
+        const prior=object?.sidebar?.[i];
+        return (value!==undefined && uncertain(id,value)) || (prior!==undefined && uncertain(id,prior));
+    });
+    const labels=retry.map(id=>'«'+byId(id).labels[0].textContent+'»');
+    const warning=labels.length ? ' В старом черновике не удалось прочитать число. Введите повторно '+labels.join(', ')+'.' : '';
+    byId('recovery-description').textContent='Вернуть в форму '+scope+'? План изменится только после применения правок.'+warning;
     function finish(accept){
         const data=pending;
         pending=null;

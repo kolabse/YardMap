@@ -188,30 +188,17 @@ let pendingDraftAction = null;
 let draftField = null;
 let originalFields = '';
 
-const unfinishedNumbers=new WeakMap();
+// Keep the exact edit in the field. Only a complete decimal can enter the model.
+function draftNumber(text) {
+    const decimal=text.trim().replace(',','.');
+    return /^[+-]?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?$/i.test(decimal) ? Number(decimal) : NaN;
+}
 function draftValue(field) {
-    if(field.type==='checkbox') return field.checked;
-    return field.validity?.badInput ? unfinishedNumbers.get(field) || '-' : field.value;
+    return field.type==='checkbox' ? field.checked : field.value;
 }
 function setDraftValue(field,value) {
-    if(field.type==='checkbox') { field.checked=value; return; }
-    if(field.type==='number' || field.dataset?.unfinished) {
-        if(value && !Number.isFinite(Number(value))) {
-            field.type='text';
-            field.dataset.unfinished='true';
-        } else resetNumberInputs([field.id]);
-    }
-    field.value=value;
-}
-function resetNumberInputs(ids) {
-    for (const id of ids) {
-        const field=document.getElementById(id);
-        unfinishedNumbers.delete(field);
-        if (field.dataset?.unfinished) {
-            field.type='number';
-            delete field.dataset.unfinished;
-        }
-    }
+    if(field.type==='checkbox') field.checked=value;
+    else field.value=value;
 }
 function objectFieldValues() {
     return JSON.stringify([...basicFields,...assessmentObjectFields].map(key=>draftValue(document.getElementById('object-'+key))));
@@ -784,9 +771,9 @@ function dimensionValues(prefix) {
 
 function offsetError(x,y) {
     for (const [key,value] of [['width',x],['length',y]]) {
-        if (!value.trim() || !Number.isFinite(Number(value))) return {key,message:'Укажите смещение в метрах.'};
+        if (!value.trim() || !Number.isFinite(draftNumber(value))) return {key,message:'Укажите смещение в метрах.'};
     }
-    if (!Number(x) && !Number(y)) return {key:'width',message:'Хотя бы одно смещение должно отличаться от нуля.'};
+    if (!draftNumber(x) && !draftNumber(y)) return {key:'width',message:'Хотя бы одно смещение должно отличаться от нуля.'};
     return null;
 }
 
@@ -1720,7 +1707,6 @@ function renderObjectProperties() {
     document.getElementById('object-properties').hidden=!object;
     if (!object) { objectPanelId=null; cancelObjectDeletion(); return; }
     if (objectPanelId!==object.id || !objectPanelDirty) {
-        resetNumberInputs(basicFields.map(key=>'object-'+key));
         if(objectPanelId!==object.id) showPropertyError(null);
         objectPanelId=object.id;objectPanelDirty=false;
         configureObjectDimensions(object);
@@ -1764,10 +1750,10 @@ for (const [direction,[axis,sign]] of Object.entries(nudgeDirections)) {
             document.getElementById('object-status').value !== 'placed') return;
         const field = document.getElementById('object-'+axis);
         const step = Number(document.getElementById('nudge-step').value);
-        if (!field.value || !Number.isFinite(Number(field.value)) || !(step > 0)) return;
+        if (!Number.isFinite(draftNumber(field.value)) || !(step > 0)) return;
         // Accumulate whole centimetres from the original draft, including after a free drag.
         const previous = propertyDraft[axis];
-        const move = previous?.result === field.value ? previous : {origin:Number(field.value), cm:0};
+        const move = previous?.result === field.value ? previous : {origin:draftNumber(field.value), cm:0};
         move.cm += sign * Math.round(step * 100);
         const hundredths = Math.round(move.origin * 100);
         const next = hundredths / 100 === move.origin
@@ -1782,22 +1768,22 @@ for (const [direction,[axis,sign]] of Object.entries(nudgeDirections)) {
 function draftPlacement(object) {
     const value = field => document.getElementById('object-'+field).value;
     const line = object.geometry?.kind === 'line';
-    const width = Number(value('width')), length = Number(value('length'));
+    const width = draftNumber(value('width')), length = draftNumber(value('length'));
     const status = value('status');
     return {
         width:line ? Math.max(.1,Math.abs(width)) : width,
         length:line ? Math.max(.1,Math.abs(length)) : length,
         ...(line ? {geometry:{kind:'line',dx:width,dy:length}} : {}),
         rotation:Number(value('rotation')), status,
-        x:status==='waiting' ? null : Number(value('x')),
-        y:status==='waiting' ? null : Number(value('y'))
+        x:status==='waiting' ? null : draftNumber(value('x')),
+        y:status==='waiting' ? null : draftNumber(value('y'))
     };
 }
 
 function previewNudge(object, waiting) {
     const preview = document.getElementById('nudge-preview');
     document.getElementById('nudge-panel').hidden = waiting;
-    const missing = ['x','y'].some(axis => !document.getElementById('object-'+axis).value);
+    const missing = ['x','y'].some(axis => !Number.isFinite(draftNumber(document.getElementById('object-'+axis).value)));
     for (const direction of Object.keys(nudgeDirections)) {
         document.getElementById('nudge-'+direction).disabled = waiting || object.locked || missing;
     }
@@ -1879,13 +1865,13 @@ function applyObjectProperties() {
         if (error) return invalid(error.key,error.message);
     } else {
         for (const key of kind === 'circle' ? ['width'] : ['width','length']) {
-            if (!value(key).trim() || !Number.isFinite(Number(value(key)))) return invalid(key,'Укажите размеры объекта.');
-            if (Number(value(key)) <= 0) return invalid(key,'Размеры должны быть положительными.');
+            if (!value(key).trim() || !Number.isFinite(draftNumber(value(key)))) return invalid(key,'Укажите размеры объекта.');
+            if (draftNumber(value(key)) <= 0) return invalid(key,'Размеры должны быть положительными.');
         }
     }
     if (value('status') === 'placed') {
         for (const axis of ['x','y']) {
-            if (!value(axis).trim() || !Number.isFinite(Number(value(axis)))) return invalid(axis,'Укажите координаты X и Y.');
+            if (!value(axis).trim() || !Number.isFinite(draftNumber(value(axis)))) return invalid(axis,'Укажите координаты X и Y.');
         }
     }
     return editSelectedObject(object=>{
@@ -1947,7 +1933,9 @@ function configureDimensionLabels(prefix,kind) {
     document.getElementById(prefix+'-length').hidden=kind==='circle';document.getElementById(prefix+'-length-label').hidden=kind==='circle';
     for(const key of ['width','length']) {
         const field=document.getElementById(prefix+'-'+key);field.setAttribute('aria-label',kind==='line'?'Смещение конца по '+(key==='width'?'X':'Y')+' (м)':kind==='circle'?'Диаметр кроны (м)':key==='width'?'Ширина (м)':'Длина (м)');
-        if(kind==='line')field.removeAttribute?.('min');else field.setAttribute('min','0');
+        if(prefix==='building') {
+            if(kind==='line')field.removeAttribute?.('min');else field.setAttribute('min','0');
+        }
     }
 }
 function configureCatalogDimensions() {

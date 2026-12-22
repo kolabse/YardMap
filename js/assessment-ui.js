@@ -1,6 +1,6 @@
 // These controls edit the same model/history/storage as geometry controls.
 function assessmentField(id) { return document.getElementById(id); }
-function optionalAssessmentNumber(id) { const v=assessmentField(id).value;return v.trim()===''?null:Number(v); }
+function optionalAssessmentNumber(id) { const v=assessmentField(id).value;return v.trim()===''?null:draftNumber(v); }
 const assessmentObjectFields=['tree-class','septic-kind','ownership','purpose','standalone','measurement','height','drainage','attached-to',
     'projection-left','projection-right','projection-top','projection-bottom','windows-known'];
 let assessmentProjectIdentity=null;
@@ -18,7 +18,7 @@ function assessmentValues(){
 function changedAssessmentFields(){
     return [...assessmentValues()].filter(([id,value])=>{
         const field=assessmentField(id);
-        return field===roadField ? field.validity?.badInput || optionalAssessmentNumber(id)!==value :
+        return field===roadField ? optionalAssessmentNumber(id)!==value :
             field.value!==value;
     }).map(([id])=>id);
 }
@@ -153,7 +153,11 @@ function editCheckFields(name,ids,opener,object=selectedObject()) {
         const [key,side]=keyFor(id).replace('projection-','projections-').split('-');
         const original=side ? data[key][side] : data[key];
         input.value=original??'';
-        if(input.type==='number') input.min='0';
+        if(source.inputMode==='decimal') {
+            input.type='number';
+            input.step='any';
+            input.min='0';
+        }
         host.append(label,input);
         return {source,input,key,side,original};
     });
@@ -197,7 +201,7 @@ assessmentField('cancel-check-edit').addEventListener('click',()=>checkEditor.cl
 function applyAssessmentSettings() {
     cancelDrag();stopPan();
     try {
-        if(roadField.validity?.badInput) throw new Error('Местный отступ: введите число или оставьте поле пустым.');
+        if(Number.isNaN(optionalAssessmentNumber(roadField.id))) throw new Error('Местный отступ: введите число или оставьте поле пустым.');
         project.assessment=YardMap.projectAssessment({...project.assessment,
             territory:assessmentField('assessment-territory').value,sewer:assessmentField('assessment-sewer').value,
             localRoadMinimum:optionalAssessmentNumber('assessment-local-road'),
@@ -236,7 +240,6 @@ function renderAssessmentControls() {
     if(assessmentProjectIdentity!==project){assessmentPanelDirty=false;assessmentProjectIdentity=project;renderer.focusedCheck=null;}
     const c=project.assessment;
     if(!assessmentPanelDirty) {
-        resetNumberInputs([roadField.id]);
         for(const [id,value] of assessmentValues()) assessmentField(id).value=value??'';
     }
     const list=assessmentField('constraint-list');list.replaceChildren();
@@ -250,7 +253,6 @@ function renderAssessmentControls() {
     const o=selectedObject();if(!o)return;
     for(const [key,type] of [['tree-class','tree'],['septic-kind','septic']]){assessmentField('object-'+key).hidden=o.type!==type;assessmentField('object-'+key+'-label').hidden=o.type!==type;}
     if(!objectPanelDirty) {
-        resetNumberInputs(assessmentObjectFields.map(key=>'object-'+key));
         const a=o.assessment;
         fillPurposeOptions(assessmentField('object-purpose'),o.type);
         assessmentField('object-tree-class').value=a.treeClass??'unknown';assessmentField('object-septic-kind').value=a.septicKind??'unknown';
