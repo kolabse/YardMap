@@ -78,7 +78,7 @@ def verify(path, expected, policy):
         status, headers, body = fetch(path, encoding)
         assert status == 200 and headers['Cache-Control'] == policy, (path, status, headers.items())
         if path.endswith(('.js', '.css')):
-            assert 'Accept-Encoding' in headers['Vary'], path
+            assert 'Accept-Encoding' in headers.get('Vary', ''), path
             assert headers.get('Content-Encoding', 'identity') == encoding, path
         if headers.get('Content-Encoding') == 'gzip':
             body = gzip.decompress(body)
@@ -177,12 +177,13 @@ def run(sha, output=None):
             activate('three')
             third = fetch('')[1]
             check('three')
-            shell('echo broken > /srv/releases/three/script.js')
+            shell('echo broken >> /srv/releases/three/script.js')
             try:
                 check('three')
-            except AssertionError as error:
+            except Exception as error:
                 activate('two')
-                assert 'script.js' in str(error), error
+                if not isinstance(error, AssertionError) or str(error) != 'script.js':
+                    raise
             else:
                 raise AssertionError('Corrupt legacy script accepted')
             assert check('two') == second
