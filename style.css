@@ -725,6 +725,35 @@ body { padding: 12px; }
 #catalog-panel input, #catalog-panel select { width: 100%; box-sizing: border-box; }
 #catalog-panel button, #catalog-panel input, #catalog-panel select { border-radius: 5px; }
 #catalog-anchor { color: #43584c; font-size: 14px; }
+@media screen and (min-width: 440px) and (max-height: 520px) {
+    .plot-size-controls > div {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 12px;
+    }
+    .plot-size-controls > div > :is(button, div, #plot-summary) { grid-column: 1 / -1; }
+    .plot-size-controls label[for="plot-length"] { grid-area: 1 / 2; }
+    #plot-width { grid-area: 2 / 1; }
+    #plot-length { grid-area: 2 / 2; }
+    #plot-settings :is(#plot-width,#plot-length):not([aria-invalid="true"]) { scroll-margin-top: 28px; }
+    #plot-width-error { grid-area: 3 / 1; }
+    #plot-length-error { grid-area: 3 / 2; }
+    .plot-size-controls :is(#plot-width,#plot-length) { min-width: 0; margin-bottom: 4px; }
+    #plot-settings #create-plot { margin-top: 4px; }
+    #catalog-panel[open] { width: min(540px,100%); }
+    #catalog-panel[open] header { margin-bottom: 6px; padding-block: 0; }
+    #building-section > div {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        column-gap: 12px;
+    }
+    #building-type-error, #building-size-controls { grid-column: 1 / -1; }
+    #catalog-panel[open] :is(select,input,button) { margin-block: 0; min-height: 44px; }
+    #catalog-panel[open] label { margin-block: 0 3px; }
+    #catalog-panel #building-size-controls { margin-top: 6px; }
+    #catalog-panel #catalog-anchor { margin-block: 5px; }
+}
 #catalog-coordinates { margin: 4px 0; }
 #catalog-coordinates summary { color: #145633; }
 @media (max-width: 1100px) {
