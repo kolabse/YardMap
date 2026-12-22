@@ -604,9 +604,11 @@ document.getElementById('confirm-storage-replacement').addEventListener('click',
 document.getElementById('cancel-storage-replacement').addEventListener('click', () => {
     document.getElementById('storage-replacement-confirmation').hidden = true;
 });
-document.getElementById('download-conflict').addEventListener('click',exportProject);
-document.getElementById('export-project').addEventListener('click', exportProject);
-document.getElementById('export-layouts').addEventListener('click', exportLayouts);
+const exportDialog=document.getElementById('export-drafts');
+exportDialog.addEventListener('keydown',event=>event.stopPropagation());
+document.getElementById('download-conflict').addEventListener('click',()=>requestJson(exportProject));
+document.getElementById('export-project').addEventListener('click',()=>requestJson(exportProject));
+document.getElementById('export-layouts').addEventListener('click',()=>requestJson(exportLayouts));
 document.getElementById('import-project').addEventListener('change', readProjectFile);
 document.getElementById('import-layouts').addEventListener('change', event=>readProjectFile(event,true));
 document.getElementById('restore-options').addEventListener('change', updateRestoreSelection);
@@ -1310,6 +1312,38 @@ function syncProjectFields({keepView = false} = {}) {
     resetPlotSize();
     for (const id of [...sizeFields,'building-type']) setFieldError(id,'');
     for (const id of ['building-section','waiting-section','rules-info']) document.getElementById(id).style.display = project.plot ? 'block' : 'none';
+}
+function requestJson(download) {
+    const drafts=[];
+    if(plotSizeDirty){
+        const sizes=plotSizeIds.map(id=>document.getElementById(id).value.trim() || '…');
+        drafts.push(['Размеры участка — '+sizes.join(' × ')+' м',focusPlotSizeDraft]);
+    }
+    if(contourDirty) drafts.push(['Контур участка',focusContourDraft]);
+    if(objectPanelDirty) drafts.push(['Свойства объекта «'+selectedObject().name+'»',focusDraftField]);
+    if(assessmentPanelDirty) drafts.push(['Сведения об участке для проверки правил',focusAssessmentDraft]);
+    if(backgroundDirty) drafts.push(['Настройки и калибровка подложки',focusBackgroundDraft]);
+    if(!drafts.length) return download();
+
+    document.getElementById('export-title').textContent=download===exportLayouts ?
+        'Скачать все варианты?' : 'Скачать текущий вариант?';
+    const dimensions=plotSizeDirty && project.plot ? ' Размеры участка в файле — '+currentPlotSizes().join(' × ')+' м.' : '';
+    const [,returnToDraft]=drafts[0];
+    document.getElementById('export-note').textContent='В JSON войдут применённые данные из этой вкладки.'+dimensions;
+    document.getElementById('export-omissions').replaceChildren(...drafts.map(([label])=>{
+        const item=document.createElement('li');
+        item.textContent=label;
+        return item;
+    }));
+    document.getElementById('export-applied').onclick=()=>{
+        exportDialog.close();
+        download();
+    };
+    document.getElementById('export-return').onclick=()=>{
+        exportDialog.close();
+        returnToDraft();
+    };
+    exportDialog.showModal();
 }
 function downloadJson(text, filename) {
     const url = URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));

@@ -154,6 +154,8 @@ test('YM-058 файл содержит применённые данные, им
     await page.click('#file-panel summary');
     const download=page.waitForEvent('download');
     await page.click('#export-project');
+    await expect(page.locator('#export-omissions')).toContainText('Сарай');
+    await page.click('#export-applied');
     const plan=JSON.parse(await require('node:fs/promises').readFile(await (await download).path(),'utf8'));
     expect(plan.objects[0].name).toBe('Сарай');
     plan.objects[0].name='Импорт';

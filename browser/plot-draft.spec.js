@@ -122,6 +122,7 @@ test('YM-063 JSON, импорт и создание нового проекта'
     await page.click('#file-panel summary');
     const download=page.waitForEvent('download');
     await page.click('#export-project');
+    await page.click('#export-applied');
     const plan=JSON.parse(await require('node:fs/promises').readFile(await (await download).path(),'utf8'));
     expect(plan.plot.width).toBe(20);
     plan.plot.width=26;
