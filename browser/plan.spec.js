@@ -93,6 +93,7 @@ test('Низкое окно, поворот и ввод координаты', a
     await expect(field).toHaveValue('5.125');
     await visible(page,'#object-x');
     await press('#cancel-properties');
+    await press('#draft-discard');
     await visible(page,'#plot','#history-controls','#open-zoom');
     await expect(page.locator('#measurement-summary')).toContainText('Запад 3 м');
 });
@@ -203,6 +204,7 @@ test('YM-025 точное перемещение на экране 360 пикс�
     await expect(preview).toContainText('Запад 3,1 м · Восток 11,9 м · Север 3,9 м');
     await expect(page.locator('#measurement-summary')).toContainText('Запад 3 м');
     await press('#cancel-properties');
+    await press('#draft-discard');
     await press('#open-properties');
     await expect(page.locator('#object-x')).toHaveValue('3');
     await page.locator('#nudge-step').selectOption('1');

@@ -31,6 +31,8 @@ function editor(options = {}) {
             };
         }
         addEventListener(type, fn) { this.listeners[type] = fn; }
+        showModal() { this.open=true; }
+        close() { this.open=false; }
         removeEventListener(type) { delete this.listeners[type]; }
         setPointerCapture(id) { this.capturedPointer = id; }
         hasPointerCapture(id) { return this.capturedPointer === id; }
@@ -229,6 +231,9 @@ test('YM-018 quick properties edit only the selected house, preserve view on can
     assert.equal(get('object-x').value,'11');
     get('object-x').value='8';
     click('cancel-properties');
+    assert.equal(get('draft-choice').open,true);
+    assert.equal(dialog.open,true);
+    click('draft-discard');
     assert.equal(dialog.open,false);
     assert.equal(get('object-x').value,'11');
     assert.equal(app.run('JSON.stringify(viewState)'),before);
@@ -1542,6 +1547,8 @@ test('YM-025 nudges preview unsaved offsets and commit as one history step', () 
     assert.equal(storage.writes,writes);
     assert.equal(count(),before);
     click('cancel-properties');
+    assert.equal(get('draft-choice').open,true);
+    click('draft-discard');
     assert.equal(app.state().objects[0].x,3);
     click('open-properties');
     for (const dir of ['east','east','north','south','north']) click('nudge-'+dir);

@@ -84,6 +84,7 @@ test('YM-050 быстрые свойства и копирование не ст
     await page.click('#open-properties');
     await name.fill('Склад');
     await page.click('#cancel-properties');
+    await page.click('#draft-discard');
     await expect(name).toHaveValue('Мастерская');
     await page.click('#copy-object');
     await expect(page.locator('#draft-choice')).toBeVisible({timeout:1500});
