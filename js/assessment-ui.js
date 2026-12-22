@@ -96,9 +96,17 @@ function resumeObjectChecks(opener,previousTop) {
     const current=cards();
     const same=current.find(item=>item.dataset.check===old.dataset.check);
     const boundary=old.dataset.boundary;
-    const related=same || (boundary && current.find(item=>item.dataset.boundary===boundary));
-    const card=related || current[index] || current.at(-1);
+    const partner=old.dataset.partner;
+    const related=same || (boundary && current.find(item=>item.dataset.boundary===boundary)) ||
+        (partner && current.find(item=>item.dataset.partner===partner));
     assessmentField('check-result').textContent='Проверки обновлены';
+    if(partner && !related) {
+        const overlap=Array.from(checksDialog.querySelectorAll('#check-overlaps li'))
+            .find(item=>item.dataset.partner===partner);
+        if(overlap) return focusCheckAction(overlap,previousTop);
+        return assessmentField('return-to-object').focus({preventScroll:true});
+    }
+    const card=related || current[index] || current.at(-1);
     if(!card){
         assessmentField('return-to-object').focus({preventScroll:true});
         return;
@@ -107,6 +115,10 @@ function resumeObjectChecks(opener,previousTop) {
     const lanes=actions.find(button=>button.dataset.field.startsWith('assessment-lanes-'));
     const target=(related && opener.dataset.field.endsWith('-side') && lanes) ||
         (same && actions[fieldIndex]) || actions[0];
+    focusCheckAction(target,previousTop);
+}
+
+function focusCheckAction(target,previousTop=0) {
     target.focus({preventScroll:true});
     // Keep the new action near the old one, clear of the sticky controls.
     const top=checksDialog.querySelector('header').getBoundingClientRect().bottom+7;

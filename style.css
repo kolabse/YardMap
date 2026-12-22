@@ -1173,7 +1173,7 @@ body { padding: 12px; }
     #object-check-title { margin: 0; font-size: 19px; max-height: 20dvh; overflow-y: auto; }
     #check-update { font-size: 14px; color: var(--accent-down); }
     #check-result:not(:empty) + #check-side:not(:empty)::before { content: ' · '; }
-    #check-incomplete .check-action:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+    #object-checks .check-action:focus, #check-overlaps li:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
     #close-object-checks { flex: 0 0 44px; background: var(--mint); color: var(--accent-down); font-size: 22px; margin: 0; }
     #object-checks footer { bottom: 0; border-top: 1px solid var(--line); }
     #return-to-object { margin: 0; }
@@ -1186,7 +1186,8 @@ body { padding: 12px; }
     #check-incomplete li { background: #fff8df; border-color: #d69c26; }
     #check-incomplete li[data-check="object-fields"] { background: var(--mint); border-color: var(--accent); }
     #check-incomplete .check-action, #check-editor-title { overflow-wrap: anywhere; white-space: normal; }
-    #check-incomplete .check-action { scroll-margin-block: 90px; min-height: 44px; }
+    #object-checks .check-action { scroll-margin-block: 90px; min-height: 44px; }
+    #check-overlaps .check-action { margin-bottom: 0; }
     #check-editor form { padding: 14px 0; }
     #check-editor-title { font-size: 19px; margin: 0 0 12px; }
     #check-editor [role=alert] { color: var(--danger); }

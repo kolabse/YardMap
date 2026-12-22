@@ -510,6 +510,8 @@
             document.getElementById('object-check-title').textContent=names.get(selectedId);
             const related=c=>c.objectIds.includes(selectedId);
             const issues=this.analysis.issues.filter(related);
+            // Every card here includes selectedId, so the other ID identifies the pair.
+            const overlaps=new Map();
             const groups={
                 overlaps:issues.filter(c=>c.kind==='overlap'),
                 violations:issues.filter(c=>c.kind!=='overlap'),
@@ -531,8 +533,16 @@
                     const objects=check.objectIds.map(id=>names.get(id)).join(' ↔ ');
                     title.textContent=check.objectIds.length>1 ? objects : checkTitle(check) || 'Выход за границы';
                     item.appendChild(title);
+                    if(check.objectIds.length===2) {
+                        const partner=check.objectIds.find(id=>id!==selectedId);
+                        item.dataset.partner=partner;
+                        if(key==='overlaps') {
+                            item.tabIndex=-1;
+                            overlaps.set(partner,item);
+                        }
+                    }
                     const text=document.createElement('p');
-                    if(check.kind==='overlap') text.textContent='Контуры пересекаются. Разместите объекты без перекрытия.';
+                    if(check.kind==='overlap') text.textContent='Разместите объекты без перекрытия.';
                     else if(check.kind==='outside') text.textContent='Объект выходит за контур участка'+
                         (check.sides.length?' ('+check.sides.map(side=>sideNames[side]).join(', ')+')':'')+'.';
                     else {
@@ -555,7 +565,15 @@
                         item.dataset.check=JSON.stringify([check.ruleId,check.objectIds,check.side,
                             check.edgeId,check.lineId,check.windowIndex,check.metric]);
                         addCheckFields(item,check,shared);
-                        if(check.objectIds.length>1) addPairFields(item,check,objectsById,names);
+                        if(check.objectIds.length>1) {
+                            addPairFields(item,check,objectsById,names);
+                            const overlap=overlaps.get(item.dataset.partner);
+                            const first=item.querySelector('.check-action');
+                            if(overlap && first && !overlap.querySelector('button')) {
+                                const jump=addAction(overlap,'Сведения пары',()=>globalThis.focusCheckAction(first));
+                                jump.setAttribute('aria-label','Сведения пары «'+objects+'»');
+                            }
+                        }
                     }
                     list.appendChild(item);
                 }

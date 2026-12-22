@@ -34,6 +34,7 @@ test('YM-041 проверки выбранного объекта и возвр�
         await expect(dialog.locator('h2')).toContainText(i?'Сарай':'Дом');
         await expect(dialog.locator('#check-overlaps')).toContainText('Дом · №1 ↔ Сарай · №2');
         await expect(dialog.locator('#check-incomplete')).toContainText('Назначение территории');
+        await expect(dialog.locator('#check-overlaps button')).toHaveCount(0);
         await expect(dialog.locator('#check-incomplete a').first()).toHaveAttribute('href',/^https:/);
         await expect(dialog).not.toContainText('Гараж');
         if(!i) await expect(dialog.locator('#check-violations')).toContainText('Мой отступ');

@@ -2,18 +2,20 @@ const {test,expect}=require('@playwright/test');
 const model=require('../js/model');
 const {createLayoutCollection,serializeLayouts}=require('../js/variants');
 
-async function openChecks(page,hasTouch,twins=false,firstType='house'){
+async function openChecks(page,hasTouch,twins=false,firstType='house',extra=false,viewport){
     const plan=model.createProject();
     model.setPlot(plan,20,35);
     plan.assessment.territory='gardening';
-    for(const [type,x] of [[firstType,3],['shed',5]]){
+    const objects=[[firstType,3],['shed',5]];
+    if(extra) objects.push(['house',7]);
+    for(const [type,x] of objects){
         const o=model.addObject(plan,type,5,6);
         if(twins) o.name='Постройка';
         model.placeObject(plan,o.id,x,x);
     }
     await page.addInitScript(text=>localStorage.setItem('yardmap.project.v1',text),
         serializeLayouts(createLayoutCollection(plan)));
-    if(hasTouch) await page.setViewportSize({width:360,height:740});
+    if(viewport || hasTouch) await page.setViewportSize(viewport || {width:360,height:740});
     await page.goto('/');
     await page.locator('.plot-container .building').nth(1).focus();
     const press=async el=>{
@@ -24,6 +26,64 @@ async function openChecks(page,hasTouch,twins=false,firstType='house'){
     await press(page.locator('#open-object-checks'));
     return press;
 }
+
+async function betweenPanels(action){
+    expect(await action.evaluate(el=>{
+        const dialog=el.closest('dialog'),r=el.getBoundingClientRect();
+        return r.top>=dialog.querySelector('header').getBoundingClientRect().bottom &&
+            r.bottom<=dialog.querySelector('footer').getBoundingClientRect().top &&
+            el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+    })).toBe(true);
+}
+
+async function visibleAction(action){
+    await expect(action).toBeFocused();
+    await betweenPanels(action);
+}
+
+for(const [width,height] of [[480,320],[360,740]]){
+    test('YM-060 переход из пересечения к полям пары '+width,async({page,hasTouch})=>{
+        const press=await openChecks(page,hasTouch,false,'house',false,{width,height});
+        const jump=page.locator('#check-overlaps button');
+        await expect(jump).toHaveAccessibleName(/Сведения пары.*№1.*№2/,{timeout:1800});
+        await betweenPanels(jump);
+        const state=()=>page.evaluate(()=>JSON.stringify([project,history.counts(),localStorage,selectedId,viewState]));
+        const before=await state();
+        if(hasTouch) await jump.tap(); else await jump.press('Enter');
+        const first=page.locator('#check-incomplete button[data-target]').first();
+        await visibleAction(first);
+        if(hasTouch) await first.tap(); else await first.press('Enter');
+        await page.selectOption('#check-editor select','house');
+        if(hasTouch) await press(page.locator('#cancel-check-edit')); else await page.keyboard.press('Escape');
+        await visibleAction(first);
+        await press(page.locator('#return-to-object'));
+        await expect(page.locator('#open-object-checks')).toBeFocused();
+        expect(await state()).toBe(before);
+    });
+}
+
+test('YM-060 одноимённые пары и исчезновение последнего поля',async({page,hasTouch})=>{
+    const press=await openChecks(page,hasTouch,true,'house',true);
+    const jumps=page.locator('#check-overlaps button');
+    await expect(jumps).toHaveCount(2,{timeout:1800});
+    const jump=jumps.last();
+    await expect(jump).toHaveAccessibleName(/№2.*№3/);
+    const camera=()=>page.evaluate(()=>JSON.stringify([selectedId,viewState]));
+    const before=await camera();
+    await press(jump);
+    const cards=page.locator('#check-incomplete li').filter({hasText:'Постройка · №2 ↔ Постройка · №3'});
+    for(const value of ['outbuilding','house','own','own']){
+        const action=cards.locator('button').first();
+        await visibleAction(action);
+        await press(action);
+        await page.selectOption('#check-editor select',value);
+        await press(page.locator('#check-editor button[type=submit]'));
+    }
+    await expect(jumps).toHaveCount(1);
+    await expect(jumps).toHaveAccessibleName(/№1.*№2/);
+    await visibleAction(page.locator('#check-overlaps li').last());
+    expect(await camera()).toBe(before);
+});
 
 test('YM-053 общие поля один раз, четыре стороны и источники',async({page,hasTouch})=>{
     const press=await openChecks(page,hasTouch);
