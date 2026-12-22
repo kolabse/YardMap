@@ -576,20 +576,21 @@
         <label for="background-file">Загрузить или заменить изображение</label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp">
         <p id="background-summary" role="status"></p>
         <div id="background-controls" hidden>
-            <label for="background-x">Положение X (м)</label><input id="background-x" type="number" step="any">
-            <label for="background-y">Положение Y (м)</label><input id="background-y" type="number" step="any">
-            <label for="background-opacity">Непрозрачность (0–1)</label><input id="background-opacity" type="number" min="0" max="1" step=".05">
+            <div id="background-pending" hidden><p role="status">Есть правки. Применение сохранит настройки и изменения калибровки вместе.</p><button id="reset-background" class="secondary-button">Сбросить правки подложки</button></div>
+            <label for="background-x">Положение X (м)</label><input id="background-x" type="text" inputmode="decimal">
+            <label for="background-y">Положение Y (м)</label><input id="background-y" type="text" inputmode="decimal">
+            <label for="background-opacity">Непрозрачность (0–1)</label><input id="background-opacity" type="text" inputmode="decimal">
             <label><input id="background-visible" type="checkbox">Показывать подложку</label>
             <button id="apply-background">Применить настройки подложки</button><button id="lock-background">Закрепить положение подложки</button>
-            <p>Для калибровки выберите две точки на изображении ниже или задайте их координаты в исходных пикселях. Введите известное расстояние в метрах. Калибровка меняет только масштаб подложки, сохраняя её начало и объекты.</p>
+            <p>Выберите две точки на изображении или задайте их координаты в пикселях. Введите расстояние между ними в метрах. При калибровке сохранятся и другие правки подложки. Объекты участка останутся на месте.</p>
             <img id="background-preview" alt="Изображение для выбора точек калибровки">
             <p id="calibration-selection" role="status"></p>
             <div class="calibration-fields">
-                <label for="calibration-ax">Первая точка X (px)</label><input id="calibration-ax" type="number" min="0" step="any" value="0">
-                <label for="calibration-ay">Первая точка Y (px)</label><input id="calibration-ay" type="number" min="0" step="any" value="0">
-                <label for="calibration-bx">Вторая точка X (px)</label><input id="calibration-bx" type="number" min="0" step="any" value="100">
-                <label for="calibration-by">Вторая точка Y (px)</label><input id="calibration-by" type="number" min="0" step="any" value="0">
-                <label for="calibration-distance">Известное расстояние (м)</label><input id="calibration-distance" type="number" min="0" step="any" value="10">
+                <label for="calibration-ax">Первая точка X (px)</label><input id="calibration-ax" type="text" inputmode="decimal">
+                <label for="calibration-ay">Первая точка Y (px)</label><input id="calibration-ay" type="text" inputmode="decimal">
+                <label for="calibration-bx">Вторая точка X (px)</label><input id="calibration-bx" type="text" inputmode="decimal">
+                <label for="calibration-by">Вторая точка Y (px)</label><input id="calibration-by" type="text" inputmode="decimal">
+                <label for="calibration-distance">Известное расстояние (м)</label><input id="calibration-distance" type="text" inputmode="decimal">
             </div>
             <button id="calibrate-background">Калибровать подложку</button><button id="remove-background">Убрать подложку</button>
         </div>

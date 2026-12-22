@@ -6,7 +6,26 @@
     const dialog=byId('draft-recovery');
     const objectIds=[...basicFields,...assessmentObjectFields].map(name=>'object-'+name);
     const siteIds=[...assessmentValues().keys()];
-    const workspace=()=>YardMap.serializeLayouts(currentLayouts(project));
+    // pagehide is synchronous. Keep image fingerprints, never a second copy of the pixels.
+    function imageStamp(url){
+        let a=2166136261,b=5381;
+        for(let i=0;i<url.length;i++){
+            const c=url.charCodeAt(i);
+            a=Math.imul(a^c,16777619);
+            b=Math.imul(b,33)^c;
+        }
+        return [url.length,a,b];
+    }
+    function workspace(legacy=false){
+        const serialized=YardMap.serializeLayouts(currentLayouts(project));
+        if(legacy || !serialized.includes('data:image/')) return serialized;
+        const data=JSON.parse(serialized);
+        for(const {project} of data.variants){
+            const image=project.background;
+            if(image?.dataUrl) image.dataUrl=imageStamp(image.dataUrl);
+        }
+        return JSON.stringify(data);
+    }
     const remove=()=>{try {sessionStorage.removeItem(key);} catch {}};
     let pending=null;
     // Older versions guessed badInput from keystrokes, without knowing the selection.
@@ -28,7 +47,7 @@
     window.addEventListener('pagehide',()=>{
         if(pending) return;
         remove();
-        if(storageBlocked || !(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty) || !projectStore.isCurrent()) return;
+        if(storageBlocked || !(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty) || !projectStore.isCurrent()) return;
         try {
             sessionStorage.setItem(key,JSON.stringify({
                 workspace:workspace(),exactNumbers:true,
@@ -36,21 +55,31 @@
                     field:draftField?.id,sidebar:propertyDraft?.values,quickField:propertyDraft?.lastField?.id} : null,
                 site:assessmentPanelDirty ? {values:read(siteIds),field:lastAssessmentField} : null,
                 size:plotSizeDirty ? {values:read(plotSizeIds),field:lastPlotSizeField} : null,
+                background:backgroundDirty ? {values:read(backgroundIds),field:lastBackgroundField,point:calibrationPointIndex} : null,
                 contour:contourDirty ? contourSnapshot() : null
             }));
         } catch { remove(); }
     });
     function matches(data){
-        if(!data || storageBlocked || !projectStore.isCurrent() || data.workspace!==workspace()) return false;
-        const {object,site,size,contour}=data;
-        return !!(object || site || size || contour) && (!site || valid(siteIds,site.values)) &&
+        if(!data || storageBlocked || !projectStore.isCurrent()) return false;
+        // Earlier drafts stored the full workspace, including embedded images.
+        if(data.workspace!==workspace() && (Object.hasOwn(data,'background') || data.workspace!==workspace(true))) return false;
+        const {object,site,size,contour,background}=data;
+        return !!(object || site || size || contour || background) &&
+            (!background || (project.background && valid(backgroundIds,background.values) &&
+                Number.isSafeInteger(background.point) && background.point>=0)) && (!site || valid(siteIds,site.values)) &&
             (!contour || validContourSnapshot(contour)) &&
             (!size || valid(plotSizeIds,size.values)) &&
             (!object || (project.objects.some(item=>item.id===object.id) && valid(objectIds,object.values) &&
             (!object.sidebar || (Array.isArray(object.sidebar) && object.sidebar.length===basicFields.length &&
                 object.sidebar.every(value=>typeof value==='string')))));
     }
-    function restore({object,site,size,contour}){
+    function restore({object,site,size,contour,background}){
+        if(background){
+            fill(backgroundIds,background.values);
+            calibrationPointIndex=background.point;
+            trackBackgroundDraft(background.field);
+        }
         if(contour) restoreContourDraft(contour);
         if(size){
             fill(plotSizeIds,size.values);
@@ -79,7 +108,8 @@
         } else if(object) focusDraftField();
         else if(site) focusAssessmentDraft();
         else if(contour) focusContourDraft();
-        else focusPlotSizeDraft();
+        else if(size) focusPlotSizeDraft();
+        else focusBackgroundDraft();
     }
     try {
         const data=JSON.parse(sessionStorage.getItem(key));
@@ -88,7 +118,7 @@
     } catch { return remove(); }
     const scope=[pending.object && 'свойства объекта «'+project.objects.find(o=>o.id===pending.object.id).name+'»',
         pending.site && 'сведения участка',pending.size && 'размеры участка',
-        pending.contour && 'контур участка'].filter(Boolean).join(' и ');
+        pending.background && 'настройки подложки',pending.contour && 'контур участка'].filter(Boolean).join(' и ');
     const {exactNumbers,object,site}=pending;
     const retry=exactNumbers ? [] : [...objectIds,...siteIds].filter((id,i)=>{
         const value=object?.values[id] ?? site?.values[id];
