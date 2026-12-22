@@ -28,27 +28,30 @@
     window.addEventListener('pagehide',()=>{
         if(pending) return;
         remove();
-        if(storageBlocked || !(objectPanelDirty || assessmentPanelDirty || plotSizeDirty) || !projectStore.isCurrent()) return;
+        if(storageBlocked || !(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty) || !projectStore.isCurrent()) return;
         try {
             sessionStorage.setItem(key,JSON.stringify({
                 workspace:workspace(),exactNumbers:true,
                 object:objectPanelDirty ? {id:selectedId,values:read(objectIds),
                     field:draftField?.id,sidebar:propertyDraft?.values,quickField:propertyDraft?.lastField?.id} : null,
                 site:assessmentPanelDirty ? {values:read(siteIds),field:lastAssessmentField} : null,
-                size:plotSizeDirty ? {values:read(plotSizeIds),field:lastPlotSizeField} : null
+                size:plotSizeDirty ? {values:read(plotSizeIds),field:lastPlotSizeField} : null,
+                contour:contourDirty ? contourSnapshot() : null
             }));
         } catch { remove(); }
     });
     function matches(data){
         if(!data || storageBlocked || !projectStore.isCurrent() || data.workspace!==workspace()) return false;
-        const {object,site,size}=data;
-        return !!(object || site || size) && (!site || valid(siteIds,site.values)) &&
+        const {object,site,size,contour}=data;
+        return !!(object || site || size || contour) && (!site || valid(siteIds,site.values)) &&
+            (!contour || validContourSnapshot(contour)) &&
             (!size || valid(plotSizeIds,size.values)) &&
             (!object || (project.objects.some(item=>item.id===object.id) && valid(objectIds,object.values) &&
             (!object.sidebar || (Array.isArray(object.sidebar) && object.sidebar.length===basicFields.length &&
                 object.sidebar.every(value=>typeof value==='string')))));
     }
-    function restore({object,site,size}){
+    function restore({object,site,size,contour}){
+        if(contour) restoreContourDraft(contour);
         if(size){
             fill(plotSizeIds,size.values);
             trackPlotSize(size.field);
@@ -75,6 +78,7 @@
             field.focus();
         } else if(object) focusDraftField();
         else if(site) focusAssessmentDraft();
+        else if(contour) focusContourDraft();
         else focusPlotSizeDraft();
     }
     try {
@@ -83,7 +87,8 @@
         pending=data;
     } catch { return remove(); }
     const scope=[pending.object && 'свойства объекта «'+project.objects.find(o=>o.id===pending.object.id).name+'»',
-        pending.site && 'сведения участка',pending.size && 'размеры участка'].filter(Boolean).join(' и ');
+        pending.site && 'сведения участка',pending.size && 'размеры участка',
+        pending.contour && 'контур участка'].filter(Boolean).join(' и ');
     const {exactNumbers,object,site}=pending;
     const retry=exactNumbers ? [] : [...objectIds,...siteIds].filter((id,i)=>{
         const value=object?.values[id] ?? site?.values[id];
