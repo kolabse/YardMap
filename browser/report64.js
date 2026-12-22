@@ -1,6 +1,9 @@
 // Generate a reproducible snapshot without cookies, URLs, response bodies or user data.
 const fs=require('node:fs'), assert=require('node:assert/strict');
-const dir='test-results-64', out='../docs/reports/ym064';
+const comparison=process.argv[2];
+if(comparison && !['before','after'].includes(comparison)) throw Error('Expected before or after');
+const dir=comparison?'test-results-65/'+comparison:'test-results-64';
+const out=comparison?'../docs/reports/ym065/'+comparison:'../docs/reports/ym064';
 const rows=[], traces=[], groups=new Map();
 const round=x=>Math.round(x*10)/10;
 const stats=values=>{
@@ -9,6 +12,7 @@ const stats=values=>{
 };
 for(const name of fs.readdirSync(dir).filter(id=>id.endsWith('.json')).sort()){
     const samples=JSON.parse(fs.readFileSync(dir+'/'+name));
+    if(comparison) assert(samples.every(s=>s.route==='normal' && s.mode==='solo'));
     // WebKit can reuse the first context's TLS connection in the second.
     if(samples[0].route!=='normal')assert(samples[0].tunnel.length,'Missing CONNECT for '+name);
     assert.equal(new Set(samples.map(s=>[s.houses,s.visit].join())).size,4);
@@ -70,7 +74,7 @@ for(const engine of ['edge','webkit']){
         if(data.length) console.log(engine,mode,data.length,...['request','assetsEnd','restore','frame','trial'].map(k=>stats(data.map(r=>r[k]))));
     }
 }
-if(groups.size!==48 || [...groups.values()].some(g=>g.values.length<10)){
+if(groups.size!==(comparison?8:48) || [...groups.values()].some(g=>g.values.length<10)){
     console.warn('Partial series. Need at least 10 pairs per configuration.');
     process.exitCode=2;
 }

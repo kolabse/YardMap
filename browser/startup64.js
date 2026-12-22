@@ -7,7 +7,9 @@ const plan=model.createProject();
 model.setPlot(plan,20,35);
 for(let i=0;i<20;i++) model.placeObject(plan,model.addObject(plan,'house',3,4).id,1+i%4*5,1+Math.floor(i/4)*7);
 const seed=variants.serializeLayouts(variants.createLayoutCollection(plan));
-const out='test-results-64';
+const comparison=process.argv[3];
+if(comparison && !['before','after'].includes(comparison)) throw Error('Expected before or after');
+const out=comparison?'test-results-65/'+comparison:'test-results-64';
 fs.mkdirSync(out,{recursive:true});
 
 // CONNECT only to this site's HTTPS port. The browser still verifies TLS.
@@ -119,10 +121,10 @@ async function pair(engine,route,mode,round){
 (async()=>{
     const engines=['webkit','edge'];
     for(let i=1;i<=Number(process.argv[2]||10);i++){
-        for(const route of i%2?['pin','normal','dns']:['dns','normal','pin']){
+        for(const route of comparison?['normal']:i%2?['pin','normal','dns']:['dns','normal','pin']){
             const run=engine=>pair(engine,route,'solo',i);
             for(const engine of engines) await run(engine);
-            await Promise.all(engines.map(engine=>pair(engine,route,'parallel',i)));
+            if(!comparison) await Promise.all(engines.map(engine=>pair(engine,route,'parallel',i)));
         }
         engines.reverse();
     }
