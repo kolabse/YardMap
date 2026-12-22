@@ -188,11 +188,33 @@ let pendingDraftAction = null;
 let draftField = null;
 let originalFields = '';
 
+const unfinishedNumbers=new WeakMap();
+function draftValue(field) {
+    if(field.type==='checkbox') return field.checked;
+    return field.validity?.badInput ? unfinishedNumbers.get(field) || '-' : field.value;
+}
+function setDraftValue(field,value) {
+    if(field.type==='checkbox') { field.checked=value; return; }
+    if(field.type==='number' || field.dataset?.unfinished) {
+        if(value && !Number.isFinite(Number(value))) {
+            field.type='text';
+            field.dataset.unfinished='true';
+        } else resetNumberInputs([field.id]);
+    }
+    field.value=value;
+}
+function resetNumberInputs(ids) {
+    for (const id of ids) {
+        const field=document.getElementById(id);
+        unfinishedNumbers.delete(field);
+        if (field.dataset?.unfinished) {
+            field.type='number';
+            delete field.dataset.unfinished;
+        }
+    }
+}
 function objectFieldValues() {
-    return JSON.stringify([...basicFields,...assessmentObjectFields].map(key=>{
-        const field=document.getElementById('object-'+key);
-        return field.type==='checkbox' ? field.checked : field.value;
-    }));
+    return JSON.stringify([...basicFields,...assessmentObjectFields].map(key=>draftValue(document.getElementById('object-'+key))));
 }
 function refreshDraftStatus() {
     draftActions.hidden = !objectPanelDirty || !!propertyDraft;
@@ -291,7 +313,7 @@ propertiesButton.addEventListener('click', () => {
     if (!selectedObject() || pendingPlacement) return;
     propertyDraft = {
         id: selectedId, dirty: objectPanelDirty,
-        values: basicFields.map(key => document.getElementById('object-' + key).value),
+        values: basicFields.map(key => draftValue(document.getElementById('object-' + key))),
         invalidProperty, error: document.getElementById('object-properties-error').textContent
     };
     document.getElementById('quick-fields').append(document.getElementById('basic-properties'));
@@ -310,7 +332,7 @@ function closeProperties(discard) {
     document.getElementById('property-slot').appendChild(document.getElementById('basic-properties'));
     showPropertyError(null);
     if (discard && snapshot.id === selectedId) {
-        basicFields.forEach((key,i) => { document.getElementById('object-' + key).value = snapshot.values[i]; });
+        basicFields.forEach((key,i) => setDraftValue(document.getElementById('object-' + key),snapshot.values[i]));
         objectPanelDirty = snapshot.dirty;
         showPropertyError(snapshot.invalidProperty,snapshot.error);
         updatePositionInputs();
@@ -325,7 +347,7 @@ function refreshQuickDraft() {
     propertyDraft.changed=basicFields.some((key,i)=>{
         if (waiting && (key==='x' || key==='y')) return false;
         const field=document.getElementById('object-'+key);
-        return field.validity?.badInput || field.value!==propertyDraft.values[i];
+        return draftValue(field)!==propertyDraft.values[i];
     });
     objectPanelDirty=propertyDraft.changed || propertyDraft.dirty;
     document.getElementById('quick-pending').hidden=!objectPanelDirty;
@@ -1685,6 +1707,7 @@ function renderObjectProperties() {
     document.getElementById('object-properties').hidden=!object;
     if (!object) { objectPanelId=null; cancelObjectDeletion(); return; }
     if (objectPanelId!==object.id || !objectPanelDirty) {
+        resetNumberInputs(basicFields.map(key=>'object-'+key));
         if(objectPanelId!==object.id) showPropertyError(null);
         objectPanelId=object.id;objectPanelDirty=false;
         configureObjectDimensions(object);

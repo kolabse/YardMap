@@ -189,6 +189,12 @@
                 </header>
                 <div id="overlap-options"></div>
             </dialog>
+            <dialog id="draft-recovery" aria-labelledby="recovery-title" aria-describedby="recovery-description">
+                <h2 id="recovery-title">Восстановить черновик?</h2>
+                <p id="recovery-description"></p>
+                <button id="restore-draft" autofocus>Восстановить</button>
+                <button id="discard-draft" class="secondary-button">Отбросить черновик</button>
+            </dialog>
             <dialog id="draft-choice" aria-labelledby="draft-title" aria-describedby="draft-description">
                 <h2 id="draft-title">Применить изменения?</h2>
                 <p id="draft-description"></p>
@@ -651,5 +657,6 @@
     <script src="js/plot-ui.js"></script>
     <script src="js/background-ui.js"></script>
     <script src="js/export-ui.js"></script>
+    <script src="js/draft-recovery.js"></script>
 </body>
 </html>
