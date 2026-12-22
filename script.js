@@ -653,6 +653,16 @@ document.addEventListener('keydown',event=>{
     cancelPointerGesture();
     if (ruler) setRuler(false);
 });
+const planNameText = document.getElementById('plan-name-text');
+const showPlanName = document.getElementById('show-plan-name');
+const fullPlanName = document.getElementById('full-plan-name');
+function updateNameOverflow() {
+    const clipped = planNameText.scrollWidth > planNameText.clientWidth;
+    showPlanName.hidden = !clipped;
+    planNameText.setAttribute('aria-hidden',String(clipped));
+    if (!clipped && fullPlanName.matches?.(':popover-open')) fullPlanName.hidePopover();
+}
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateNameOverflow).observe(planNameText);
 renderCatalogChoices();
 restoreSavedProject();
 history.reset(project);
@@ -1353,9 +1363,12 @@ function confirmStorageReplacement() {
 }
 
 function renderVariants() {
-    const name = document.getElementById('workspace-name');
-    name.textContent = name.title = project.name || 'Без названия';
-    document.getElementById('full-plan-name').textContent=name.textContent;
+    const title = project.name || 'Без названия';
+    if (planNameText.textContent !== title) {
+        planNameText.textContent = fullPlanName.textContent = title;
+        showPlanName.setAttribute('aria-label','Показать полное название плана «'+title+'»');
+        updateNameOverflow();
+    }
     const single = layouts.variants.length < 2;
     document.getElementById('compare-variants').disabled = single;
     document.getElementById('compare-hint').hidden = !single;

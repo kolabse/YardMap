@@ -531,11 +531,16 @@ body { padding: 12px; }
 }
 .brand-mark { flex: none; color: var(--accent); }
 #workspace-name {
-    flex: 1; white-space: nowrap; text-align: left; padding: 0; margin: 0; background: transparent;
-    min-width: 44px; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 500; border-radius: 0;
-    letter-spacing: normal; color: var(--muted); border-left: 1px solid var(--field-line); padding-left: 12px;
+    flex: 1; position: relative; min-height: 44px; align-content: center;
+    min-width: 44px; box-sizing: border-box; font-size: 15px; font-weight: 500;
+    letter-spacing: normal; color: var(--muted); box-shadow: inset 1px 0 var(--field-line); padding-left: 12px;
 }
-#workspace-name:hover, #workspace-name:focus-visible { text-decoration: underline; }
+#plan-name-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#show-plan-name {
+    position: absolute; inset: 0; height: 100%; margin: 0; padding: 0;
+    background: transparent; border-radius: 0;
+}
+#workspace-name:has(#show-plan-name:not([hidden])) { text-decoration: underline dotted; text-underline-offset: 3px; }
 #full-plan-name {
     inset: 56px auto auto 10px; margin: 0; padding: 12px; box-sizing: border-box;
     max-width: min(440px, 94vw); max-height: 70dvh; overflow-wrap: anywhere;
@@ -881,7 +886,7 @@ body { padding: 12px; }
         color: white; background: var(--danger);
     }
     button:enabled:active { transform: translateY(1px); }
-    button:enabled:active:where(:not(.legend-item,[id^="delete"],[id^="confirm-"],#remove-background)) {
+    button:enabled:active:where(:not(.legend-item,[id^="delete"],[id^="confirm-"],#remove-background,#show-plan-name)) {
         background-color: var(--accent-down); color: white;
     }
     button:disabled, .history-controls button:disabled, .view-buttons button:not(#open-catalog):disabled,
@@ -1236,7 +1241,7 @@ body { padding: 12px; }
     #compact-tools #fit-view { width: 112px; }
     @media (max-width: 539px) {
         .workspace-header { gap: 2px; }
-        #workspace-name { border-left: none; padding-left: 0; }
+        #workspace-name { box-shadow: none; padding-left: 0; }
         #compact-tools #open-zoom { width: 64px; gap: 1px; }
         #compact-tools #zoom-value { display: inline; }
         .workspace-header h1 { display: none; }

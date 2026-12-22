@@ -28,7 +28,12 @@ test('YM-035 контраст действий, фокус, нажатие и о
     if(!hasTouch){
         await page.keyboard.press('Tab');
         await expect(main).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(secondary).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(main).toBeFocused();
         await expect(main).toHaveCSS('outline-style','solid');
+        expect(await main.evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth))).toBeGreaterThanOrEqual(2);
         await main.hover();
         const hover=await colors(main);
         expect(hover.bg).not.toBe(resting.bg);
@@ -55,4 +60,43 @@ test('YM-035 контраст действий, фокус, нажатие и о
     const active=await colors(page.locator('#pan-mode'));
     expect(active.bg).not.toBe((await colors(page.locator('#fit-view'))).bg);
     expect(active.contrast).toBeGreaterThanOrEqual(4.5);
+});
+
+test('YM-059 полное название доступно только при обрезке',async({page,hasTouch})=>{
+    const title='Участок на берегу озера у старой мельницы';
+    const plan=require('../js/model').createProject();
+    plan.name=title;
+    await page.addInitScript(plan=>localStorage.setItem('yardmap.project.v1',JSON.stringify(plan)),plan);
+    await page.setViewportSize({width:320,height:640});
+    await page.goto('/');
+    const button=page.getByRole('button',{name:'Показать полное название плана «'+title+'»'});
+    const full=page.locator('#full-plan-name');
+    await expect(button).toBeVisible();
+    if(hasTouch) await button.tap();
+    else {
+        await page.keyboard.press('Tab');
+        await expect(button).toBeFocused();
+        await expect(button).toHaveCSS('outline-style','solid');
+        await page.keyboard.press('Enter');
+    }
+    await expect(full).toBeVisible();
+    await expect(full).toHaveText(title);
+    await page.keyboard.press('Escape');
+    await expect(full).toBeHidden();
+    if(!hasTouch) {
+        await expect(button).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#open-legend')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#open-size')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.locator('#open-legend')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(button).toBeFocused();
+    }
+    await page.setViewportSize({width:1280,height:720});
+    await expect(button).toBeHidden();
+    await expect(page.locator('#workspace-name')).toHaveText(title);
+    await page.setViewportSize({width:320,height:640});
+    await expect(button).toBeVisible();
 });
