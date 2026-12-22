@@ -50,7 +50,7 @@ for(const count of [2,20]) test('YM-049 переход к проверкам и 
     }
 });
 
-test('YM-039 переходы поверх длинного отчёта и возврат к карте',async({page,hasTouch})=>{
+async function loadLongReport(page){
     const plan=model.createProject();
     model.setPlot(plan,20,35);
     plan.name='Мой сад '.repeat(24);
@@ -59,11 +59,44 @@ test('YM-039 переходы поверх длинного отчёта и во
     await page.addInitScript(text=>localStorage.setItem('yardmap.project.v1',text),
         serializeLayouts(createLayoutCollection(plan)));
     await page.goto('/');
-    const press=id=>hasTouch?page.tap('#'+id):page.click('#'+id);
-    const menu=page.locator('#open-project-menu');
-    await expect(menu).toBeVisible({timeout:2000});
-    for (const [width,height] of [[320,640],[360,740],[390,844],[568,320],[1280,720]]) {
+    await expect(page.locator('#open-project-menu')).toBeVisible({timeout:2000});
+}
+
+const sizes=[[320,640],[360,740],[390,844],[568,320],[1280,720]];
+test.describe.parallel('YM-061',()=>{
+    for (const [width,height] of sizes) test('YM-039 переходы поверх длинного отчёта '+width,async({context,hasTouch},info)=>{
+        const start=performance.now();
+        const page=await context.newPage();
+        const pageMs=Math.round(performance.now()-start);
         await page.setViewportSize({width,height});
+        const timing=process.env.YARDMAP_MENU_TIMING;
+        if(timing) await page.addInitScript(()=>{
+            for(const event of ['pointerdown','click']) document.addEventListener(event,e=>{
+                const times=window.menuTimes;
+                if(!times || e.target.closest('button')?.id!==times.id) return;
+                times[event]=performance.now();
+                if(event==='click') requestAnimationFrame(()=>{times.frame=performance.now();});
+            },true);
+        });
+        await loadLongReport(page);
+        const menu=page.locator('#open-project-menu');
+        const press=async id=>{
+            if(timing) await page.evaluate(id=>{
+                window.menuTimes={id,start:performance.now()};
+            },id);
+            if(hasTouch) await page.tap('#'+id); else await page.click('#'+id);
+            if(timing){
+                const data=await page.evaluate(async()=>{
+                    await new Promise(requestAnimationFrame);
+                    const {start,pointerdown,click,frame}=window.menuTimes;
+                    const load=performance.getEntriesByType('navigation')[0].loadEventEnd;
+                    return {load:Math.round(load),wait:Math.round(pointerdown-start),
+                        input:Math.round(click-pointerdown),frame:Math.round(frame-click)};
+                });
+                console.log('YM061',JSON.stringify({run:timing,project:info.project.name,width,id,pageMs,...data}));
+                expect(Object.values(data).every(Number.isFinite)).toBe(true);
+            }
+        };
         await page.locator('#placement-report').evaluate(el=>el.scrollIntoView());
         await expect(menu).toBeInViewport({ratio:1});
         const box=await menu.boundingBox();
@@ -74,8 +107,12 @@ test('YM-039 переходы поверх длинного отчёта и во
             const summary=page.locator('#'+target+' summary').first();
             await expect(summary).toBeFocused();
             await expect(summary).toBeInViewport({ratio:.99});
-            expect((await summary.boundingBox()).y).toBeGreaterThanOrEqual(box.height);
-            expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+            expect(await summary.evaluate(el=>{
+                const r=el.getBoundingClientRect();
+                return r.top>=document.querySelector('.workspace-header').getBoundingClientRect().bottom &&
+                    el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)) &&
+                    document.documentElement.scrollWidth<=innerWidth;
+            })).toBe(true);
         }
         await press('open-project-menu');
         await press('go-plan');
@@ -85,6 +122,38 @@ test('YM-039 переходы поверх длинного отчёта и во
             await expect(page.locator(id)).toBeInViewport({ratio:.99});
         }
         if(width<1100) await expect(page.locator('#open-legend')).toBeInViewport({ratio:1});
+        await menu.press('Enter');
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeFocused();
+    });
+});
+
+test('YM-061 поворот с сохранением плана и выбора',async({page,hasTouch})=>{
+    await page.setViewportSize({width:360,height:740});
+    await loadLongReport(page);
+    const menu=page.locator('#open-project-menu');
+    const press=id=>hasTouch?page.tap('#'+id):page.click('#'+id);
+    await press('zoom-in');
+    await page.locator('.plot-container .building').first().focus();
+    // Rotation changes pixel offsets to preserve the same centre in metres.
+    const state=()=>page.evaluate(()=>{
+        const {panX,panY,...settings}=viewState;
+        const center=YardMap.toMetres({x:view.width/2,y:view.height/2},view);
+        return {center,data:JSON.stringify([selectedId,settings,project,history.counts(),localStorage])};
+    });
+    const before=await state();
+    await press('open-project-menu');
+    await press('go-variants-panel');
+    for(const [width,height] of [[568,320],[360,740]]){
+        await page.setViewportSize({width,height});
+        await press('open-project-menu');
+        await press('go-plan');
+        await expect(page.locator(width===568?'#open-zoom':'#fit-view')).toBeFocused();
+        await expect(page.locator('.plot-container .building').first()).toHaveAttribute('aria-pressed','true');
+        const after=await state();
+        expect(after.data).toBe(before.data);
+        expect(after.center.x).toBeCloseTo(before.center.x,5);
+        expect(after.center.y).toBeCloseTo(before.center.y,5);
     }
     await menu.press('Enter');
     await page.keyboard.press('Escape');
