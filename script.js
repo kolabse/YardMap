@@ -10,6 +10,7 @@ let objectPanelDirty = false;
 let assessmentPanelDirty = false;
 let plotSizeDirty = false;
 let contourDirty = false;
+let backgroundDirty = false;
 let lastPlotSizeField = null;
 const plotSizeIds = ['plot-width','plot-length'];
 const plotContainer = document.querySelector('.plot-container');
@@ -243,18 +244,22 @@ function focusDraftField() {
 function deferProjectChange(action,historyChange=false) {
     return deferForDraft(action,{historyChange,includeAssessment:true});
 }
-function deferForDraft(action,{historyChange=false,includeAssessment=false,shapeChange=false}={}) {
+function deferForDraft(action,{historyChange=false,includeAssessment=false,shapeChange=false,imageAction=''}={}) {
     const assessment=includeAssessment && assessmentPanelDirty && !objectPanelDirty;
     const contour=(includeAssessment || shapeChange) && contourDirty && !objectPanelDirty && !assessment;
     const size=includeAssessment && plotSizeDirty && !objectPanelDirty && !assessment && !contour;
-    if ((!objectPanelDirty && !assessment && !size && !contour) || propertyDraft) return false;
+    const background=backgroundDirty && (imageAction || (includeAssessment && !objectPanelDirty && !assessment && !contour && !size));
+    if (imageAction ? !background : ((!objectPanelDirty && !assessment && !size && !contour && !background) || propertyDraft)) return false;
     if (pendingDraftAction) return true;
-    pendingDraftAction={action,historyChange,assessment,size,contour,shapeChange};
+    pendingDraftAction={action,historyChange,assessment,size,contour,shapeChange,background,imageAction};
     document.getElementById('draft-apply').textContent=historyChange?'Применить правки':'Применить и продолжить';
     document.getElementById('object-select').value=selectedId;
     document.getElementById('variant-select').value=layouts.activeId;
     const description=document.getElementById('draft-description');
-    if (contour) {
+    if (background) {
+        description.textContent='У подложки «'+project.background.name+'» есть неприменённые настройки.'+
+            (imageAction==='replace'?' Изменения относятся только к текущей картинке. Вернуть её можно через отмену.':'');
+    } else if (contour) {
         description.textContent='Вы изменили контур участка. Применение сохранит многоугольник.'+
             (plotSizeDirty?' Новые размеры прямоугольника при этом будут сброшены.':'')+
             (shapeChange?' Если отбросить правки контура, будут применены размеры прямоугольника.':'');
@@ -278,7 +283,7 @@ function deferForDraft(action,{historyChange=false,includeAssessment=false,shape
 }
 function resolveDraft(decision) {
     if (!pendingDraftAction) return;
-    const {action,historyChange,assessment,size,quickClose,contour,shapeChange}=pendingDraftAction;
+    const {action,historyChange,assessment,size,quickClose,contour,shapeChange,background,imageAction}=pendingDraftAction;
     draftChoice.close();
     document.getElementById('draft-discard').textContent='Отбросить правки';
     pendingDraftAction=null;
@@ -292,6 +297,12 @@ function resolveDraft(decision) {
         if (decision==='discard') return closeProperties(true);
         if (applyObjectProperties()) closeProperties(false);
         return;
+    }
+    if (background) {
+        if (decision==='continue') return focusBackgroundDraft();
+        if (decision==='discard') resetBackgroundDraft();
+        else if (!commitBackgroundDraft({toggleLock:imageAction==='lock'}) || historyChange || imageAction==='lock') return;
+        return action();
     }
     if (contour) {
         if (decision==='continue') return focusContourDraft();
@@ -1335,10 +1346,11 @@ function exportProject() {
 
 function showSaveStatus(state,text) {
     const objectDraft=objectPanelDirty;
-    if ((objectDraft || assessmentPanelDirty || plotSizeDirty || contourDirty) && ['saved','empty'].includes(state)) {
+    if ((objectDraft || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty) && ['saved','empty'].includes(state)) {
         state='dirty';
         const where=[objectDraft && 'свойствах объекта', assessmentPanelDirty && 'сведениях участка',
-            plotSizeDirty && 'размерах участка',contourDirty && 'контуре участка'].filter(Boolean).join(' и ');
+            plotSizeDirty && 'размерах участка',contourDirty && 'контуре участка',
+            backgroundDirty && 'настройках подложки'].filter(Boolean).join(' и ');
         text='Есть неприменённые правки в '+where+'.';
     }
     const badge = document.getElementById('save-badge');

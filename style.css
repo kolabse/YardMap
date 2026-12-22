@@ -500,7 +500,7 @@ input[type="checkbox"] { min-height: 24px; width: 24px !important; height: 24px;
 #background-preview, #export-preview { display: block; max-width: 100%; height: auto; }
 #background-preview { max-height: none; cursor: crosshair; outline: 1px solid #90a4ae; }
 #background-panel label, #export-panel label { display: block; margin-top: 8px; }
-#background-panel input[type=number], #export-panel input, #export-panel select { max-width: 100%; box-sizing: border-box; }
+#background-panel input[inputmode=decimal], #export-panel input, #export-panel select { max-width: 100%; box-sizing: border-box; }
 #background-panel button, #export-panel button { margin-top: 8px; }
 .print-frame { position: fixed; left: -10000px; width: 1px; height: 1px; border: 0; }
 .history-controls {
