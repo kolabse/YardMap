@@ -859,6 +859,8 @@ body { padding: 12px; }
     #quick-properties label, .input-section label { font-size: 14px; font-weight: 600; }
     #quick-properties input, #quick-properties select, #quick-properties button { border-radius: var(--radius); }
     #quick-properties header { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+    #quick-pending { color: #764300; font-size: 13px; font-weight: 600; }
+    #quick-fields :is(input,select) { scroll-margin-block: 66px 64px; }
     #quick-properties footer { border-top: 1px solid var(--line); }
     #quick-fields .property-pair {
         display: grid;

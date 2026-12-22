@@ -197,8 +197,12 @@
                 <button id="draft-continue" class="secondary-button" autofocus>Продолжить ввод</button>
             </dialog>
             <dialog id="quick-properties" aria-labelledby="quick-title">
-                <header><h2 id="quick-title">Свойства объекта</h2>
-                    <button id="cancel-properties" aria-label="Закрыть без применения">×</button>
+                <header>
+                    <div>
+                        <h2 id="quick-title">Свойства объекта</h2>
+                        <div id="quick-pending" role="status" hidden>Правки не применены</div>
+                    </div>
+                    <button id="cancel-properties" aria-label="Закрыть свойства объекта">×</button>
                 </header>
                 <div id="quick-fields"></div>
                 <section id="nudge-panel" aria-label="Точное перемещение">

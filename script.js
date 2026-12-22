@@ -200,15 +200,18 @@ function refreshDraftStatus() {
 }
 function trackObjectDraft(field) {
     const wasDirty=objectPanelDirty;
+    if (propertyDraft) {
+        propertyDraft.lastField=field;
+        refreshQuickDraft();
+        return;
+    }
     objectPanelDirty = objectFieldValues() !== originalFields;
-    if (!propertyDraft) {
-        draftField = field;
-        refreshDraftStatus();
-        if (wasDirty!==objectPanelDirty) {
-            window.requestAnimationFrame?.(()=>{
-                if (document.activeElement===field) field.scrollIntoView({block:'nearest'});
-            });
-        }
+    draftField = field;
+    refreshDraftStatus();
+    if (wasDirty!==objectPanelDirty) {
+        window.requestAnimationFrame?.(()=>{
+            if (document.activeElement===field) field.scrollIntoView({block:'nearest'});
+        });
     }
 }
 function discardObjectDraft() {
@@ -243,9 +246,20 @@ function deferForDraft(action,{historyChange=false,includeAssessment=false}={}) 
 }
 function resolveDraft(decision) {
     if (!pendingDraftAction) return;
-    const {action,historyChange,assessment}=pendingDraftAction;
+    const {action,historyChange,assessment,quickClose}=pendingDraftAction;
     draftChoice.close();
     pendingDraftAction=null;
+    if (quickClose) {
+        if (decision==='continue') {
+            const field=propertyDraft.lastField || document.getElementById('object-name');
+            field.focus();
+            field.scrollIntoView({block:'nearest'});
+            return;
+        }
+        if (decision==='discard') return closeProperties(true);
+        if (applyObjectProperties()) closeProperties(false);
+        return;
+    }
     if (assessment) {
         if (decision==='continue') return focusAssessmentDraft();
         if (decision==='discard') discardAssessmentDraft();
@@ -284,6 +298,7 @@ propertiesButton.addEventListener('click', () => {
     draftActions.hidden=true;
     showPropertyError(propertyDraft.invalidProperty,propertyDraft.error);
     updatePositionInputs();
+    refreshQuickDraft();
     quick.showModal();
     document.getElementById('object-name').focus?.();
 });
@@ -304,8 +319,31 @@ function closeProperties(discard) {
     refreshDraftStatus();
     propertiesButton.focus?.({preventScroll:true});
 }
-document.getElementById('cancel-properties').addEventListener('click', () => closeProperties(true));
-quick.addEventListener('cancel', event => { event.preventDefault(); closeProperties(true); });
+function refreshQuickDraft() {
+    // Compare with the values at open, including any earlier sidebar edits.
+    const waiting=document.getElementById('object-status').value==='waiting';
+    propertyDraft.changed=basicFields.some((key,i)=>{
+        if (waiting && (key==='x' || key==='y')) return false;
+        const field=document.getElementById('object-'+key);
+        return field.validity?.badInput || field.value!==propertyDraft.values[i];
+    });
+    objectPanelDirty=propertyDraft.changed || propertyDraft.dirty;
+    document.getElementById('quick-pending').hidden=!objectPanelDirty;
+    refreshDraftStatus();
+}
+function requestQuickClose() {
+    if (!propertyDraft || pendingDraftAction) return;
+    refreshQuickDraft();
+    if (!propertyDraft.changed) return closeProperties(true);
+    pendingDraftAction={quickClose:true};
+    document.getElementById('draft-apply').textContent='Применить';
+    document.getElementById('draft-description').textContent=propertyDraft.dirty
+        ? 'Применятся и правки из боковой панели. При отказе останется прежний черновик.'
+        : 'Вы изменили свойства объекта «'+selectedObject().name+'».';
+    draftChoice.showModal();
+}
+document.getElementById('cancel-properties').addEventListener('click',requestQuickClose);
+quick.addEventListener('cancel', event => { event.preventDefault(); requestQuickClose(); });
 document.getElementById('save-properties').addEventListener('click', () => {
     if (document.getElementById('object-status').value === 'placed') applyAndShow();
     else if (applyObjectProperties()) closeProperties(false);
@@ -1184,7 +1222,7 @@ function exportProject() {
 }
 
 function showSaveStatus(state,text) {
-    const objectDraft=objectPanelDirty && !propertyDraft;
+    const objectDraft=objectPanelDirty;
     if ((objectDraft || assessmentPanelDirty) && ['saved','empty'].includes(state)) {
         state='dirty';
         const where=objectDraft && assessmentPanelDirty ? 'свойствах объекта и сведениях участка' :
@@ -1700,7 +1738,7 @@ for (const [direction,[axis,sign]] of Object.entries(nudgeDirections)) {
             ? (hundredths + move.cm) / 100 : move.origin + move.cm / 100;
         move.result = field.value = String(next);
         propertyDraft[axis] = move;
-        objectPanelDirty = true;
+        trackObjectDraft(field);
         updatePositionInputs();
     });
 }
@@ -1789,6 +1827,14 @@ function applyObjectProperties() {
     const invalid = (key,message) => {
         showPropertyError(key,message);
         document.getElementById('object-' + key).focus?.();
+        if (propertyDraft) {
+            const error=document.getElementById('object-properties-error');
+            const footer=quick.querySelector?.('footer');
+            if (footer) {
+                const overlap=error.getBoundingClientRect().bottom-footer.getBoundingClientRect().top;
+                if (overlap>0) quick.scrollTop+=Math.ceil(overlap)+8;
+            }
+        }
         return false;
     };
     if (!value('name').trim()) return invalid('name','Укажите название объекта.');
