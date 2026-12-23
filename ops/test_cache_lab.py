@@ -7,6 +7,13 @@ import check_release
 
 
 class CacheLab(unittest.TestCase):
+    def test_pilot_budget(self):
+        from migration_lab import admit
+        # A full set, staging copy and rollback reserve must fit before switching.
+        self.assertTrue(admit(100, 300, 400, 50, 550, 200))
+        self.assertFalse(admit(101, 300, 400, 50, 550, 200))
+        self.assertFalse(admit(100, 300, 400, 50, 549, 200))
+
     def test_build(self):
         import cache_lab as lab
         with TemporaryDirectory() as folder:

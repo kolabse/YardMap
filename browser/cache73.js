@@ -4,7 +4,9 @@ const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict');
 const [log,out,container]=process.argv.slice(2);
-const url=mode=>'http://127.0.0.1:'+(mode==='plain'?8795:8794)+'/';
+const tls=process.argv[5]==='https';
+const url=mode=>(tls?'https':'http')+'://127.0.0.1:'+(mode==='plain'?8795:8794)+'/';
+const newContext=browser=>browser.newContext({ignoreHTTPSErrors:tls});
 const csv=out+'/samples.csv';
 const fields=['engine','version','round','mode','kind','ms','requests','validated','bytes','html','bfcache'];
 fs.writeFileSync(csv,fields.join(',')+'\n');
@@ -36,7 +38,7 @@ async function visit(page,mode,kind){
 }
 
 async function pair(browser,engine,round,mode){
-    const context=await browser.newContext();
+    const context=await newContext(browser);
     try{
         await context.addInitScript(()=>{
             window.restored=false;
@@ -53,7 +55,7 @@ async function pair(browser,engine,round,mode){
 }
 
 async function rollout(browser){
-    const context=await browser.newContext();
+    const context=await newContext(browser);
     function publish(label){
         execFileSync('docker',['exec',container,'sh','-ec',
             'cd /srv; ln -s releases/'+label+' next; mv -Tf next current']);

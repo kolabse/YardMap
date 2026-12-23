@@ -85,7 +85,7 @@ def verify(path, expected, policy):
         assert body == expected, path
 
 
-def run(sha, output=None):
+def run(sha, output=None, *, https=False, checks_only=False):
     if not __debug__:
         raise RuntimeError('Run without -O')
     manifest = check_release.manifest(sha)
@@ -95,6 +95,9 @@ def run(sha, output=None):
         root = Path(tmp)
         for name in ['gzip.conf', 'cache-lab.conf']:
             shutil.copyfile(HERE/name, root/name)
+        if https:
+            import migration_lab
+            migration_lab.configure(root)
         (root/'access.log').touch()
         for name, body in source.items():
             dest = root/'plain'/name
@@ -113,6 +116,7 @@ def run(sha, output=None):
         container = sp.check_output([
             'docker', 'run', '--rm', '--pull=never', '-d',
             '-p', '127.0.0.1:8794:80', '-p', '127.0.0.1:8795:81',
+            *(['--tmpfs', '/limited:size=128k'] if https else []),
             '-v', f'{root}:/lab', '-v', f'{root/"cache-lab.conf"}:/etc/nginx/conf.d/default.conf:ro',
             'nginx:latest'], text=True).strip()
 
@@ -143,6 +147,9 @@ def run(sha, output=None):
                   'i=0; for v in base one two three; do '
                   'find /srv/releases/$v -type f -exec touch -t 202601010000.0$i {} +; i=$((i+1)); done')
             activate('base')
+            if https:
+                migration_lab.run(root, container, shell, output, sha, versions, source, checks_only)
+                return
             for _ in range(50):
                 try:
                     if fetch('')[0] == 200:
