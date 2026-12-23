@@ -1,0 +1,18 @@
+{
+  "unique": 32,
+  "asset_bytes": 903820,
+  "full_set": 385983,
+  "release_bytes": 484722,
+  "stock_same_second": 304,
+  "mutable_same_second": 200,
+  "immutable_repeat": 304,
+  "enospc": "current unchanged",
+  "rollback": "two to one",
+  "original_manifest": "index.html mismatch",
+  "built_manifest": "ok",
+  "pinned_script": "does not match new Git blob",
+  "asset_limit": 268435456,
+  "free_reserve": 134217728,
+  "required_free": 135088433,
+  "remaining_sets": 693
+}

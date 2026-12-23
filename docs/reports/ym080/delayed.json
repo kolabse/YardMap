@@ -1,0 +1,22 @@
+{
+  "edge": {
+    "unprotected": [
+      "one",
+      "two"
+    ],
+    "pinned": [
+      "one",
+      "one"
+    ]
+  },
+  "webkit": {
+    "unprotected": [
+      "one",
+      "two"
+    ],
+    "pinned": [
+      "one",
+      "one"
+    ]
+  }
+}
