@@ -1,5 +1,4 @@
-// Only the departing document writes a draft. Applying or abandoning changes
-// leaves nothing to recover, and opening another tab never offers a copied draft.
+// Only reloads may recover input. Detached values never enter the editor.
 (() => {
     const key='yardmap.draft.v1';
     const byId=id=>document.getElementById(id);
@@ -44,13 +43,53 @@
     function valid(ids,values){
         return values && ids.every(id=>typeof values[id]===(byId(id).type==='checkbox'?'boolean':'string'));
     }
-    window.addEventListener('pagehide',()=>{
-        if(pending) return;
-        remove();
-        if(storageBlocked || !(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty) || !projectStore.isCurrent()) return;
-        try {
-            sessionStorage.setItem(key,JSON.stringify({
-                workspace:workspace(),exactNumbers:true,
+    const separateKey='yardmap.separate.v1';
+    const warning=byId('draft-storage-warning');
+    let entries=[];
+    function describe(entry){
+        const lines=[entry.name+' ('+entry.variant+')'];
+        function section(title,values){
+            if(!values) return;
+            lines.push('',title);
+            for(const [id,value] of Object.entries(values)){
+                const label=byId(id)?.labels?.[0]?.textContent.trim().replace(/:$/,'') || id;
+                lines.push(label+' — '+value);
+            }
+        }
+        section('Свойства объекта',entry.object?.values);
+        if(entry.object?.sidebar) section('До открытия быстрых свойств',
+            Object.fromEntries(basicFields.map((key,i)=>['object-'+key,entry.object.sidebar[i]])));
+        section('Сведения участка',entry.site?.values);
+        section('Размеры участка',entry.size?.values);
+        section('Линия ограничения',entry.line?.values);
+        section('Подложка',entry.background?.values);
+        entry.contour?.vertices?.forEach((row,i)=>section('Вершина '+(i+1),row));
+        return lines.join('\n');
+    }
+    function showEntries(){
+        byId('separate-draft').hidden=!entries.length;
+        byId('separate-values').value=entries.map(describe).join('\n\n');
+    }
+    byId('download-separate').onclick=()=>downloadJson(JSON.stringify(entries,null,2),'yardmap-input.json');
+    byId('discard-separate').onclick=()=>{
+        try { sessionStorage.removeItem(separateKey); }
+        catch { warning.hidden=false; return; }
+        entries=[];
+        showEntries();
+    };
+    function detached({name,variant,object,site,line,size,background,contour}){
+        return {name,variant,object,site,line,size,background,contour};
+    }
+    function keepSeparate(data){
+        entries.push(detached(data));
+        showEntries();
+        try { sessionStorage.setItem(separateKey,JSON.stringify(entries)); }
+        catch { warning.hidden=false; }
+    }
+    function capture(){
+        if(!(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty)) return null;
+        return {
+                name:project.name,variant:layouts.activeId,exactNumbers:true,
                 object:objectPanelDirty ? {id:selectedId,values:read(objectIds),
                     field:draftField?.id,sidebar:propertyDraft?.values,quickField:propertyDraft?.lastField?.id} : null,
                 site:assessmentPanelDirty ? {values:read(siteIds),field:lastAssessmentField} : null,
@@ -58,8 +97,46 @@
                 size:plotSizeDirty ? {values:read(plotSizeIds),field:lastPlotSizeField} : null,
                 background:backgroundDirty ? {values:read(backgroundIds),field:lastBackgroundField,point:calibrationPointIndex} : null,
                 contour:contourDirty ? contourSnapshot() : null
-            }));
-        } catch { remove(); }
+        };
+    }
+    function checkVersion(){
+        if(!storageBlocked && committedSaveStatus.state!=='conflict' && projectStore.hasExternalChange()){
+            setSaveStatus('conflict','Планы изменены в другой вкладке. Сохраните свои изменения копиями или скачайте JSON. После перезагрузки неприменённый ввод будет показан отдельно.');
+            checkSpace();
+        }
+    }
+    window.addEventListener('storage',event=>{
+        if(event.key===null || event.key===YardMap.projectStorageKey) checkVersion();
+    });
+    window.addEventListener('focus',checkVersion);
+    window.addEventListener('pageshow',checkVersion);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden) checkVersion();});
+    // Test the actual payload while the user still has access to the form.
+    function checkSpace(){
+        if(pending) return;
+        const data=capture();
+        warning.hidden=true;
+        if(!data) return;
+        try {
+            const probe=key+'.probe';
+            const value=storageBlocked || !projectStore.isCurrent() ? [...entries,detached(data)] : {...data,workspace:workspace()};
+            sessionStorage.setItem(probe,JSON.stringify(value));
+            sessionStorage.removeItem(probe);
+        } catch { warning.hidden=false; }
+    }
+    let timer;
+    YardMap.checkDraftSpace=()=>{
+        clearTimeout(timer);
+        timer=setTimeout(checkSpace,120);
+    };
+    window.addEventListener('pagehide',()=>{
+        if(pending) return;
+        remove();
+        const data=capture();
+        if(!data) return;
+        if(storageBlocked || !projectStore.isCurrent()) return keepSeparate(data);
+        try { sessionStorage.setItem(key,JSON.stringify({...data,workspace:workspace()})); }
+        catch { keepSeparate(data); }
     });
     function matches(data){
         if(!data || storageBlocked || !projectStore.isCurrent()) return false;
@@ -121,8 +198,18 @@
         else focusBackgroundDraft();
     }
     try {
+        if(performance.getEntriesByType('navigation')[0]?.type!=='reload'){
+            sessionStorage.removeItem(separateKey);
+            return remove();
+        }
+        const saved=JSON.parse(sessionStorage.getItem(separateKey));
+        if(Array.isArray(saved)){ entries=saved; showEntries(); }
         const data=JSON.parse(sessionStorage.getItem(key));
-        if(performance.getEntriesByType('navigation')[0]?.type!=='reload' || !matches(data)) return remove();
+        if(!matches(data)){
+            remove();
+            if(data?.variant && data.workspace!==workspace()) keepSeparate(data);
+            return;
+        }
         pending=data;
     } catch { return remove(); }
     const scope=[pending.object && 'свойства объекта '+draftObjectLabel(project.objects.find(o=>o.id===pending.object.id)),
@@ -136,8 +223,8 @@
         return (value!==undefined && uncertain(id,value)) || (prior!==undefined && uncertain(id,prior));
     });
     const labels=retry.map(id=>'«'+byId(id).labels[0].textContent+'»');
-    const warning=labels.length ? ' В старом черновике не удалось прочитать число. Введите повторно '+labels.join(', ')+'.' : '';
-    byId('recovery-description').textContent='Вернуть в форму '+scope+'? План изменится только после применения правок.'+warning;
+    const numberWarning=labels.length ? ' В старом черновике не удалось прочитать число. Введите повторно '+labels.join(', ')+'.' : '';
+    byId('recovery-description').textContent='Вернуть в форму '+scope+'? План изменится только после применения правок.'+numberWarning;
     function finish(accept){
         const data=pending;
         pending=null;
@@ -145,7 +232,10 @@
         dialog.close();
         if(!accept) return;
         if(matches(data)) restore(data);
-        else setSaveStatus('conflict','Сохранённый план изменился. Черновик не восстановлен. Обновите страницу.');
+        else {
+            keepSeparate(data);
+            setSaveStatus('conflict','Сохранённый план изменился. Ввод доступен отдельно.');
+        }
     }
     byId('restore-draft').onclick=()=>finish(true);
     byId('discard-draft').onclick=()=>finish(false);

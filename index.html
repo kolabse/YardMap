@@ -43,6 +43,14 @@
     <div class="editor-surface">
     <div class="main-container">
         <div class="center-column" id="planner">
+            <p class="confirmation-panel" id="draft-storage-warning" role="alert" hidden>Черновик может потеряться при перезагрузке. Скопируйте ввод перед уходом.</p>
+            <section class="confirmation-panel" id="separate-draft" hidden>
+                <strong>Ввод из прежней версии</strong>
+                <p>План изменился. Эти данные не применены. Скопируйте нужные значения или скачайте их до закрытия вкладки.</p>
+                <textarea id="separate-values" aria-label="Неприменённые значения" readonly rows="6"></textarea>
+                <button id="download-separate">Скачать ввод в JSON</button>
+                <button id="discard-separate" class="secondary-button">Удалить сохранённый ввод</button>
+            </section>
             <div class="confirmation-panel" id="conflict-panel" hidden>
                 <button id="save-conflict-copy" hidden>Сохранить правки отдельными копиями</button>
                 <button id="download-conflict" class="secondary-button">Скачать активный вариант в JSON</button>

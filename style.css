@@ -114,6 +114,7 @@ body {
 .waiting-card:has(.selected-building) { box-shadow: inset 0 0 0 2px #145633; }
 .waiting-card:has(.locked-building) { cursor: default; }
 .center-column { min-width: 0; }
+#separate-values { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
 .view-controls { padding: 12px; background: white; margin-bottom: 12px; }
 .view-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 .view-buttons button { width: auto; flex: 1; }

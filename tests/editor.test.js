@@ -106,7 +106,7 @@ function editor(options = {}) {
     } });
     const context = vm.createContext({ document, console, Blob,
         URL: { createObjectURL(blob) { const url='blob:'+blobs.size; blobs.set(url,blob); return url; }, revokeObjectURL() {} },
-        setTimeout(fn) { fn(); }, alert(message) { alerts.push(message); }, window: testWindow });
+        setTimeout(fn) { fn(); }, clearTimeout() {}, alert(message) { alerts.push(message); }, window: testWindow });
     const root = path.join(__dirname, '..');
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     const run = code => vm.runInContext(code, context);

@@ -1,0 +1,88 @@
+const {test,expect}=require('@playwright/test');
+const model=require('../js/model');
+const {createLayoutCollection,serializeLayouts}=require('../js/variants');
+const key='yardmap.project.v1';
+
+test.beforeEach(async({page})=>{
+    const plan=model.createProject();
+    model.setPlot(plan,20,35);
+    model.placeObject(plan,model.addObject(plan,'shed',3,6).id,5,10);
+    await page.goto('/');
+    await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,serializeLayouts(createLayoutCollection(plan))]);
+    await page.reload();
+    await page.locator('.plot-container .building').first().focus();
+});
+
+test('YM-082 возврат до записи и отдельный ввод после перезагрузки',async({page,context})=>{
+    const other=await context.newPage();
+    await other.goto('/');
+    await other.evaluate(k=>{
+        const data=JSON.parse(localStorage.getItem(k));
+        data.variants[0].project.name='Свежая версия';
+        localStorage.setItem(k,JSON.stringify(data));
+    },key);
+    await other.waitForFunction(k=>localStorage.getItem(k).includes('Свежая версия'),key);
+    await page.bringToFront();
+    await expect(page.locator('#save-badge')).toHaveAttribute('data-state','conflict',{timeout:2000});
+    await page.fill('#object-name','Новая мастерская');
+    await page.click('#plot-settings summary');
+    await page.fill('#plot-width','24.5');
+    await page.reload();
+    await expect(page.locator('#restore-draft')).toBeHidden();
+    const output=page.locator('#separate-values');
+    await expect(output).toHaveValue(/Новая мастерская/);
+    await expect(output).toHaveValue(/24\.5/);
+    const download=page.waitForEvent('download');
+    await page.click('#download-separate');
+    const file=await download;
+    const [saved]=JSON.parse(await require('node:fs/promises').readFile(await file.path(),'utf8'));
+    expect(saved.object.values['object-name']).toBe('Новая мастерская');
+    expect(saved.size.values['plot-width']).toBe('24.5');
+    expect(saved.workspace).toBeUndefined();
+    expect(await page.evaluate(()=>[project.name,project.plot.width,objectPanelDirty])).toEqual(['Свежая версия',20,false]);
+    const popup=page.waitForEvent('popup');
+    await page.evaluate(()=>{window.open(location.href);});
+    const copy=await popup;
+    await copy.waitForLoadState();
+    await copy.reload();
+    await expect(copy.locator('#separate-draft')).toBeHidden();
+    await page.reload();
+    await expect(output).toHaveValue(/Новая мастерская/);
+    await page.click('#discard-separate');
+    await page.reload();
+    await expect(page.locator('#separate-draft')).toBeHidden();
+});
+
+test('YM-082 предупреждение до перезагрузки при нехватке места',async({page})=>{
+    await page.evaluate(()=>{
+        const set=Storage.prototype.setItem;
+        Storage.prototype.setItem=function(k,v){
+            if(this===sessionStorage)throw new DOMException('Quota','QuotaExceededError');
+            return set.call(this,k,v);
+        };
+    });
+    await page.fill('#object-name','Новая мастерская');
+    await expect(page.locator('#draft-storage-warning')).toBeVisible({timeout:2000});
+    await expect(page.locator('#object-name')).toHaveValue('Новая мастерская');
+});
+
+for(const remove of [false,true]){
+    test('YM-082 '+(remove?'удаление':'смена')+' исходного варианта',async({page,context})=>{
+        await page.fill('#object-name','Новая мастерская');
+        const other=await context.newPage();
+        await other.goto('/');
+        const latest=await other.evaluate(([k,remove])=>{
+            const data=JSON.parse(localStorage.getItem(k));
+            const copy=structuredClone(data.variants[0]);
+            copy.id=data.activeId='variant-'+data.nextVariantId++;
+            copy.project.name='Следующая версия';
+            data.variants=remove?[copy]:[...data.variants,copy];
+            localStorage.setItem(k,JSON.stringify(data));
+            return localStorage.getItem(k);
+        },[key,remove]);
+        await page.reload();
+        await expect(page.locator('#separate-values')).toHaveValue(/Новая мастерская/);
+        await expect(page.locator('#restore-draft')).toBeHidden();
+        expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(latest);
+    });
+}

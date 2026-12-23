@@ -15,6 +15,10 @@
             return { ok: true };
         }
         return {
+            hasExternalChange() {
+                try { return getStorage().getItem(projectStorageKey) !== baseline; }
+                catch { return false; }
+            },
             isCurrent() {
                 try { return getStorage().getItem(projectStorageKey) === baseline; }
                 catch { return false; }
