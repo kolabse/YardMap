@@ -4,7 +4,7 @@ function exportOptions() {
     const value=document.getElementById('export-scale').value;
     return {paper:document.getElementById('export-paper').value||'A4',orientation:document.getElementById('export-orientation').value||'landscape',scale:value===''?'fit':draftNumber(value)};
 }
-function planExportKey() {return JSON.stringify(project)+'|'+JSON.stringify(exportOptions());}
+function planExportKey() {return JSON.stringify([project,exportOptions(),nameDraft]);}
 function invalidatePlanPreview() {
     if(planPreviewState&&planPreviewState!==planExportKey()) {
         document.getElementById('export-preview').hidden=true;

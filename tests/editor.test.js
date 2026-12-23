@@ -866,6 +866,26 @@ test('active-layout import and new project preserve other variants and failed wr
     storage.failWrites=false;app.run('saveCommittedProject()');
     assert.equal(editor({storage,bootOnly:true}).run('layouts.variants.length'),3);
 });
+test('YM-083 an invalid name stays outside applied geometry and undo/redo snapshots', () => {
+    const app=editor();
+    const input=app.get('project-name').listeners;
+    input.input({target:{value:'Сад'}});
+    input.change();
+    for (const value of ['', '   ', 'Я'.repeat(201)]) {
+        input.input({target:{value}});
+        input.change();
+        assert.equal(app.state().name,'Сад');
+    }
+    app.get('plot-width').value='24';
+    app.run('createPlot()');
+    for (const [action,width] of [['undoAction()',20],['redoAction()',24]]) {
+        app.run(action);
+        assert.equal(app.state().plot.width,width);
+        assert.equal(app.state().name,'Сад');
+        assert.equal(app.get('project-name').value,'Сад');
+    }
+});
+
 test('invalid layout name prevents switching and switching cancels a stale deletion confirmation', () => {
     const app=editor();const originalId=app.run('layouts.activeId');app.run('copyVariant()');
     const copyId=app.run('layouts.activeId');
@@ -1007,6 +1027,8 @@ test('JSON import errors preserve model and empty import clears rendered objects
 test('JSON download contains the current named project as a portable file', async () => {
     const app=editor(); app.add(); app.place(4,5);
     app.get('project-name').listeners.input({target:{value:'Мой сад'}});
+    app.get('project-name').listeners.change();
+    assert.equal(app.state().name,'Мой сад');
     app.run('exportProject()');
     assert.equal(app.downloads.length,1);
     assert.equal(app.downloads[0].filename,'yardmap-project.json');
