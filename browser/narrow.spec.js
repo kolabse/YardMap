@@ -32,6 +32,42 @@ async function checkLayout(page){
     })).toEqual([]);
 }
 
+for(const level of ['warning','incomplete']){
+    test('YM-075 подпись и номер на узкой панели '+level,async({page},info)=>{
+        const plan=model.createProject();
+        model.setPlot(plan,20,35);
+        for(const x of [3,5]){
+            const size=level==='warning'?5:1;
+            const item=model.addObject(plan,'shed',size,size);
+            item.name='Сарай для хранения садового инвентаря и инструментов';
+            model.placeObject(plan,item.id,x,7);
+        }
+        await page.addInitScript(text=>localStorage.setItem('yardmap.project.v1',text),
+            serializeLayouts(createLayoutCollection(plan)));
+        await page.setViewportSize({width:320,height:640});
+        await page.goto('/');
+        await page.locator('.plot-container .building').last().focus();
+        const checks=page.locator('#open-object-checks');
+        await expect(checks).toHaveAttribute('data-level',level);
+        await expect(checks).toHaveAccessibleName(level==='warning'?/предупреждения/i:/не хватает данных/i);
+        for(const width of [320,360,375,390,412,480]){
+            await page.setViewportSize({width,height:width===480?320:740});
+            await expect(checks.locator('strong')).toBeVisible({timeout:1500});
+            await expect(checks.locator('strong')).toHaveText('Проверки');
+            await expect(page.locator('#selected-number')).toHaveText('№2');
+            for(const selector of ['#open-properties','#open-object-checks','#zoom-selected','#history-controls']){
+                const el=page.locator(selector);
+                await expect(el).toBeInViewport({ratio:.99});
+                expect(await el.evaluate(e=>e.scrollWidth<=e.clientWidth && e.scrollHeight<=e.clientHeight)).toBe(true);
+            }
+            await checkLayout(page);
+            if(process.env.SHOTS75 && info.project.name==='touch' &&
+                (width===320 && level==='warning' || width===360 && level==='incomplete' || width===480 && level==='warning'))
+                await page.screenshot({path:`../docs/reports/ym075/${width}-${level}.png`});
+        }
+    });
+}
+
 test('YM-054 имя и подпись проверок на телефоне',async({page},info)=>{
     await loadPlan(page);
     const name=page.locator('#plan-name-text');

@@ -1,6 +1,9 @@
 {
   "name": "yardmap-browser-checks",
   "private": true,
-  "scripts": { "test": "playwright test" },
+  "scripts": {
+    "test": "playwright test",
+    "test:selection": "playwright test narrow.spec.js selection-number.spec.js --workers=2"
+  },
   "devDependencies": { "@playwright/test": "1.66.0" }
 }
