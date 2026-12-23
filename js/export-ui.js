@@ -1,7 +1,7 @@
 let planPreviewUrl=null,planPreviewState=null;
 function exportOptions() {
-    const value=document.getElementById('export-scale').value.trim();
-    return {paper:document.getElementById('export-paper').value||'A4',orientation:document.getElementById('export-orientation').value||'landscape',scale:value?Number(value):'fit'};
+    const value=document.getElementById('export-scale').value;
+    return {paper:document.getElementById('export-paper').value||'A4',orientation:document.getElementById('export-orientation').value||'landscape',scale:value===''?'fit':draftNumber(value)};
 }
 function planExportKey() {return JSON.stringify(project)+'|'+JSON.stringify(exportOptions());}
 function invalidatePlanPreview() {
@@ -28,8 +28,22 @@ function downloadPlanBlob(blob,filename) {
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;
     document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function clearExportMessages() {
+    document.getElementById('export-scale').setAttribute('aria-invalid','false');
+    for(const id of ['export-error','export-scale-error','export-status'])document.getElementById(id).textContent='';
+}
 async function exportAction(action) {
-    try {return await action();}catch(error){document.getElementById('export-error').textContent=error.message;return null;}
+    clearExportMessages();
+    try {return await action();}catch(error){
+        document.getElementById('export-status').textContent='';
+        if(error instanceof YardMap.PlanScaleError){
+            const field=document.getElementById('export-scale');
+            field.setAttribute('aria-invalid','true');
+            document.getElementById('export-scale-error').textContent=error.message;
+            field.focus();
+        }else document.getElementById('export-error').textContent=error.message;
+        return null;
+    }
 }
 function downloadPlanSvg() {
     return exportAction(async()=>{const result=await preparePlanExport();downloadPlanBlob(new Blob([result.svg],{type:'image/svg+xml;charset=utf-8'}),'yardmap-plan.svg');});
@@ -79,5 +93,10 @@ for(const [id,action,title,label] of [
 ]){
     document.getElementById(id).addEventListener('click',()=>requestExport(action,title,label));
 }
-for(const id of ['export-paper','export-orientation','export-scale'])document.getElementById(id).addEventListener('input',invalidatePlanPreview);
+for(const id of ['export-paper','export-orientation','export-scale']){
+    document.getElementById(id).addEventListener('input',()=>{
+        clearExportMessages();
+        invalidatePlanPreview();
+    });
+}
 YardMap.invalidatePlanPreview=invalidatePlanPreview;

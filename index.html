@@ -616,7 +616,9 @@
         <summary>Экспорт плана и печать</summary>
         <label for="export-paper">Бумага</label><select id="export-paper"><option value="A4">A4</option><option value="A3">A3</option></select>
         <label for="export-orientation">Ориентация</label><select id="export-orientation"><option value="landscape">Альбомная</option><option value="portrait">Книжная</option></select>
-        <label for="export-scale">Масштаб 1: (пусто — вписать на страницу)</label><input id="export-scale" type="number" min="1" step="any" placeholder="Вписать автоматически">
+        <label for="export-scale">Масштаб 1: (пусто — вписать на страницу)</label>
+        <input id="export-scale" type="text" inputmode="decimal" aria-describedby="export-scale-error" placeholder="Вписать автоматически">
+        <p id="export-scale-error" class="field-error" role="alert"></p>
         <p>Экспорт включает размещённые объекты, контур с длинами сторон, видимую подложку, линии ограничений, название, легенду и масштабную линейку. Объекты в ожидании указаны только числом. Масштаб вида редактора не влияет на печать.</p>
         <button id="preview-plan">Предпросмотр</button><button id="export-svg">Скачать SVG</button><button id="export-png">Скачать PNG (150 dpi)</button><button id="print-plan">Печатать план</button>
         <p id="export-status" role="status"></p><p id="export-error" class="field-error" role="alert"></p>

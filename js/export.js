@@ -25,6 +25,7 @@
         if(typeof url!=='string'||!url.startsWith('blob:')||![result.widthMm,result.heightMm].every(n=>Number.isFinite(n)&&n>0))throw new Error('Неверная печатная страница.');
         return `<!DOCTYPE html><html lang="ru"><head><title>План участка</title><style>@page{size:${result.widthMm}mm ${result.heightMm}mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:${result.widthMm}mm;height:${result.heightMm}mm}</style></head><body><img alt="Печатный план" src="${escapeXml(url)}"></body></html>`;
     }
+    class PlanScaleError extends Error {}
     function buildPlanSvg(project,options={}) {
         const api=typeof module!=='undefined'&&module.exports?{...require('./catalog.js'),...require('./shapes.js'),...require('./geometry.js')}:globalThis.YardMap;
         if(!project.plot)throw new Error('Сначала создайте участок.');
@@ -44,8 +45,8 @@
         const legendHeight=12+Math.ceil(types.length/2)*5+(constraints.length?5:0),availableWidth=widthMm-30,availableHeight=heightMm-48-legendHeight-headerExtra;
         const minimumScale=Math.max((right-left)*1000/availableWidth,(bottom-top)*1000/availableHeight);
         const requested=options.scale??'fit',scale=requested==='fit'?Math.max(10,Math.ceil(minimumScale/10)*10):requested;
-        if(!Number.isFinite(scale)||scale<=0)throw new Error('Масштаб должен быть положительным числом или «Вписать».');
-        if(scale+1e-9<minimumScale)throw new Error(`План не помещается: выберите масштаб не меньше 1:${Math.ceil(minimumScale)} или «Вписать».`);
+        if(!Number.isFinite(scale)||scale<=0)throw new PlanScaleError('Введите положительное число или очистите поле для автоматического подбора.');
+        if(scale+1e-9<minimumScale)throw new PlanScaleError(`План не помещается. Укажите знаменатель от ${Math.ceil(minimumScale)} (1:${Math.ceil(minimumScale)}) или очистите поле.`);
         const factor=1000/scale,tx=15-left*factor+(availableWidth-(right-left)*factor)/2,ty=27+headerExtra-top*factor+(availableHeight-(bottom-top)*factor)/2;
         const background=project.background;
         if(background?.visible&&!background.dataUrl)throw new Error('Изображение подложки отсутствует. Загрузите его повторно или скройте подложку.');
@@ -79,6 +80,6 @@
         parts.push(text(widthMm/2,barY,`В ожидании: ${project.objects.length-placed.length}. Печать: 100%, без подгонки.`,2.8),'</g></svg>');
         return {svg:parts.join('\n'),widthMm,heightMm,scale,paper,orientation};
     }
-    const api={buildPlanSvg,escapeXml,pngWithResolution,buildPrintDocument};
+    const api={buildPlanSvg,PlanScaleError,escapeXml,pngWithResolution,buildPrintDocument};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;else Object.assign(globalThis.YardMap ||= {},api);
 })();
