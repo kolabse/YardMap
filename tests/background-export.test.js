@@ -3,6 +3,24 @@ const m=require('../js/model'),files=require('../js/project-file'),g=require('..
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jk9sAAAAASUVORK5CYII=';
 const image={name:'Схема.png',dataUrl:png,pixelWidth:100,pixelHeight:80};
 function plan(){const p=m.createProject();m.setPlot(p,20,35);return p;}
+test('print key preserves editor numbers and escapes names for overlapping objects',()=>{
+ const p=plan();
+ m.addObject(p,'house',4,4);
+ for(let i=0;i<2;i++){
+  const o=m.addObject(p,'shed',1,1);
+  o.name='<Сарай & склад>';
+  m.placeObject(p,o.id,3,7);
+ }
+ const before=files.serializeProject(p);
+ const {svg,scale}=g.buildPlanSvg(p,{scale:300});
+ assert.equal(scale,300);
+ for(const id of ['№2','№3']){
+  assert.ok(svg.includes('>'+id+'</text>'));
+  assert.ok(svg.includes(id+' &lt;Сарай &amp; склад&gt;'));
+ }
+ assert.match(svg,/<path d="M/);
+ assert.equal(files.serializeProject(p),before);
+});
 test('embedded background survives JSON and calibration does not move geometry',()=>{
  const p=plan(),o=m.addObject(p,'house',5,6);m.placeObject(p,o.id,3,4);const before=JSON.stringify(p.objects);
  assert.equal(typeof m.setBackground,'function');m.setBackground(p,{...image,metresPerPixel:.1,x:2,y:3,opacity:.4,locked:false,visible:true});
