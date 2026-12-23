@@ -23,6 +23,7 @@ let selectedId = null;
 let highlightedType = null;
 let activeDrag = null;
 let pendingImport = null;
+let fileTarget = null;
 let importRequest = 0;
 const projectStore = YardMap.createProjectStore(() => window.localStorage);
 const history = YardMap.createHistory();
@@ -242,10 +243,10 @@ function focusDraftField() {
     openPanel('object-panel',field.id);
 }
 // Each resumed project action checks again so each draft gets an independent choice.
-function deferProjectChange(action,historyChange=false) {
+function deferProjectChange(action,stopAfterApply=false) {
     if (constraintDirty && !propertyDraft) {
         if (pendingDraftAction) return true;
-        const stopAfterAdd=historyChange || [confirmNewProject,confirmProjectImport,confirmVariantDeletion].includes(action);
+        const stopAfterAdd=stopAfterApply || action===confirmNewProject;
         pendingDraftAction={action,constraint:true,stopAfterAdd};
         document.getElementById('variant-select').value=layouts.activeId;
         document.getElementById('draft-description').textContent=
@@ -256,17 +257,17 @@ function deferProjectChange(action,historyChange=false) {
         draftChoice.showModal();
         return true;
     }
-    return deferForDraft(action,{historyChange,includeAssessment:true});
+    return deferForDraft(action,{stopAfterApply,includeAssessment:true});
 }
-function deferForDraft(action,{historyChange=false,includeAssessment=false,shapeChange=false,imageAction=''}={}) {
+function deferForDraft(action,{stopAfterApply=false,includeAssessment=false,shapeChange=false,imageAction=''}={}) {
     const assessment=includeAssessment && assessmentPanelDirty && !objectPanelDirty;
     const contour=(includeAssessment || shapeChange) && contourDirty && !objectPanelDirty && !assessment;
     const size=includeAssessment && plotSizeDirty && !objectPanelDirty && !assessment && !contour;
     const background=backgroundDirty && (imageAction || (includeAssessment && !objectPanelDirty && !assessment && !contour && !size));
     if (imageAction ? !background : ((!objectPanelDirty && !assessment && !size && !contour && !background) || propertyDraft)) return false;
     if (pendingDraftAction) return true;
-    pendingDraftAction={action,historyChange,assessment,size,contour,shapeChange,background,imageAction};
-    document.getElementById('draft-apply').textContent=historyChange?'Применить правки':'Применить и продолжить';
+    pendingDraftAction={action,stopAfterApply,assessment,size,contour,shapeChange,background,imageAction};
+    document.getElementById('draft-apply').textContent=stopAfterApply?'Применить правки':'Применить и продолжить';
     document.getElementById('object-select').value=selectedId;
     document.getElementById('variant-select').value=layouts.activeId;
     const description=document.getElementById('draft-description');
@@ -277,7 +278,7 @@ function deferForDraft(action,{historyChange=false,includeAssessment=false,shape
         description.textContent='Вы изменили контур участка. Применение сохранит многоугольник.'+
             (plotSizeDirty?' Новые размеры прямоугольника при этом будут сброшены.':'')+
             (shapeChange?' Если отбросить правки контура, будут применены размеры прямоугольника.':'');
-        document.getElementById('draft-apply').textContent=shapeChange || historyChange ?
+        document.getElementById('draft-apply').textContent=shapeChange || stopAfterApply ?
             'Применить контур' : 'Применить контур и продолжить';
         document.getElementById('draft-discard').textContent=shapeChange ?
             'Отбросить правки контура и применить размеры' : 'Отбросить правки контура';
@@ -286,7 +287,7 @@ function deferForDraft(action,{historyChange=false,includeAssessment=false,shape
         description.textContent='Новые размеры участка — '+values.join(' × ')+' м.';
         if (project.plot?.kind==='polygon') {
             description.textContent+=' Применение заменит контур прямоугольником.';
-            document.getElementById('draft-apply').textContent=historyChange ?
+            document.getElementById('draft-apply').textContent=stopAfterApply ?
                 'Сделать прямоугольным' : 'Сделать прямоугольным и продолжить';
         }
     } else description.textContent=assessment ?
@@ -297,7 +298,7 @@ function deferForDraft(action,{historyChange=false,includeAssessment=false,shape
 }
 function resolveDraft(decision) {
     if (!pendingDraftAction) return;
-    const {action,historyChange,assessment,size,quickClose,contour,shapeChange,background,imageAction,constraint,stopAfterAdd}=pendingDraftAction;
+    const {action,stopAfterApply,assessment,size,quickClose,contour,shapeChange,background,imageAction,constraint,stopAfterAdd}=pendingDraftAction;
     draftChoice.close();
     document.getElementById('draft-discard').textContent='Отбросить правки';
     pendingDraftAction=null;
@@ -321,7 +322,7 @@ function resolveDraft(decision) {
     if (background) {
         if (decision==='continue') return focusBackgroundDraft();
         if (decision==='discard') resetBackgroundDraft();
-        else if (!commitBackgroundDraft({toggleLock:imageAction==='lock'}) || historyChange || imageAction==='lock') return;
+        else if (!commitBackgroundDraft({toggleLock:imageAction==='lock'}) || stopAfterApply || imageAction==='lock') return;
         return action();
     }
     if (contour) {
@@ -333,7 +334,7 @@ function resolveDraft(decision) {
             }
             resetPlotContour();
             refreshDraftStatus();
-        } else if (!commitPlotContour() || historyChange || shapeChange) return;
+        } else if (!commitPlotContour() || stopAfterApply || shapeChange) return;
         return action();
     }
     if (size) {
@@ -341,13 +342,13 @@ function resolveDraft(decision) {
         if (decision==='discard') {
             resetPlotSize();
             refreshDraftStatus();
-        } else if (!createPlot() || historyChange) return;
+        } else if (!createPlot() || stopAfterApply) return;
         return action();
     }
     if (assessment) {
         if (decision==='continue') return focusAssessmentDraft();
         if (decision==='discard') discardAssessmentDraft();
-        else if (!applyAssessmentSettings() || historyChange) return;
+        else if (!applyAssessmentSettings() || stopAfterApply) return;
         return action();
     }
     if (decision==='continue') return focusDraftField();
@@ -359,7 +360,7 @@ function resolveDraft(decision) {
             return;
         }
         // Applying creates a new history entry and clears redo.
-        if (historyChange) return;
+        if (stopAfterApply) return;
     }
     action();
 }
@@ -611,6 +612,7 @@ document.getElementById('confirm-delete-variant').addEventListener('click', conf
 document.getElementById('cancel-delete-variant').addEventListener('click', cancelVariantDeletion);
 document.getElementById('project-name').addEventListener('input', event => {
     project.name = event.target.value;
+    invalidateStaleConfirmations();
     YardMap.invalidatePlanPreview?.();
     renderVariants();
     if (!storageBlocked && committedSaveStatus.state !== 'conflict') setSaveStatus('dirty','Название изменено. Сохранение — после завершения ввода.');
@@ -1194,12 +1196,35 @@ function highlightBuildings(type) {
     document.querySelector(`.legend-item[data-type="${type}"]`)?.focus?.({preventScroll:true});
 }
 
+function confirmationTarget(plan=project) {
+    // Keep the image by reference instead of copying its data URL into every comparison.
+    const image = plan.background?.dataUrl;
+    const data = image ? {...plan,background:{...plan.background,dataUrl:null}} : plan;
+    return {id:layouts.activeId, image, data:JSON.stringify(data)};
+}
+function sameTarget(a,b) {
+    return a.id===b.id && a.image===b.image && a.data===b.data;
+}
+function cancelStaleFile() {
+    cancelProjectImport();
+    document.getElementById('project-file-status').textContent = 'План изменён. Выберите файл заново.';
+}
+function invalidateStaleConfirmations(plan=project) {
+    if (!pendingVariantDeletion && !fileTarget) return;
+    const current = confirmationTarget(plan);
+    if (pendingVariantDeletion && !sameTarget(pendingVariantDeletion,current)) {
+        cancelVariantDeletion();
+        document.getElementById('variant-status').textContent = 'План изменён. Запросите удаление заново.';
+    }
+    if (fileTarget && !sameTarget(fileTarget,current)) cancelStaleFile();
+}
 function stageProjectImport(text) {
     pendingImport = null;
     document.getElementById('import-confirmation').hidden = true;
     try {
         pendingImport = YardMap.parseProject(text);
-        document.getElementById('import-summary').textContent = `Открыть «${pendingImport.name}»: ${pendingImport.plot ? `${pendingImport.plot.width} × ${pendingImport.plot.length} м` : 'без участка'}, объектов: ${pendingImport.objects.length}?`;
+        fileTarget = confirmationTarget();
+        document.getElementById('import-summary').textContent = `Заменить «${project.name}» на «${pendingImport.name}» (${pendingImport.plot ? `${pendingImport.plot.width} × ${pendingImport.plot.length} м` : 'без участка'}, объектов: ${pendingImport.objects.length})?`;
         document.getElementById('import-confirmation').hidden = false;
         document.getElementById('project-file-status').textContent = 'Файл проверен. Подтвердите замену текущего плана.';
     } catch (error) {
@@ -1236,6 +1261,7 @@ function stageRestore(text) {
         return input;
     });
     pendingRestore = {backup,inputs};
+    fileTarget = confirmationTarget();
     document.getElementById('restore-confirmation').hidden = false;
     document.getElementById('project-file-status').textContent = 'Копия проверена. Выберите варианты для добавления.';
     updateRestoreSelection();
@@ -1243,24 +1269,30 @@ function stageRestore(text) {
 function updateRestoreSelection() {
     if (!pendingRestore) return;
     const selected = new Set(pendingRestore.inputs.filter(input=>input.checked).map(input=>input.value));
-    const free = YardMap.maxVariants - (freshWorkspace() ? 0 : layouts.variants.length);
+    const fresh = freshWorkspace();
+    const free = YardMap.maxVariants - (fresh ? 0 : layouts.variants.length);
     const excess = selected.size > free;
     document.getElementById('restore-summary').textContent =
+        (fresh ? '' : `Активным останется «${project.name}». `) +
         `Выбрано ${selected.size} из ${pendingRestore.inputs.length}. Свободных мест — ${free}.` +
         (free === 0 ? ' Достигнут лимит в 50 вариантов.' : excess ? ' Снимите лишние отметки.' : '');
     document.getElementById('confirm-restore').disabled = !selected.size || excess;
     return selected;
 }
 function confirmRestore() {
-    if (deferProjectChange(confirmRestore)) return;
+    if (!pendingRestore) return;
+    cancelDrag();
+    invalidateStaleConfirmations();
+    if (!pendingRestore || deferProjectChange(confirmRestore,true)) return;
     const request = pendingRestore;
-    if (!request) return;
     withStorageLock(()=>{
         if (request !== pendingRestore) return;
         const status = document.getElementById('project-file-status');
         try {
             if (storageBlocked) throw new Error('Автосохранение приостановлено. Проверьте сохранённую запись.');
             cancelDrag();
+            invalidateStaleConfirmations();
+            if (request !== pendingRestore) return;
             const selected = updateRestoreSelection();
             const fresh = freshWorkspace();
             const next = YardMap.appendLayouts(fresh ? null : currentLayouts(project), request.backup, selected);
@@ -1287,6 +1319,7 @@ async function readProjectFile(event, backup = false) {
     cancelProjectImport();
     if (!file) return;
     const request = importRequest;
+    const target = confirmationTarget();
     document.getElementById('project-file-status').textContent = 'Чтение файла…';
     try {
         if (backup) {
@@ -1294,6 +1327,11 @@ async function readProjectFile(event, backup = false) {
         } else if (file.size > YardMap.maxProjectFileBytes) throw new Error('Файл проекта слишком большой (максимум 2 МиБ).');
         const text = await file.text();
         if (request === importRequest) {
+            if (!sameTarget(target,confirmationTarget())) {
+                event.target.value = '';
+                cancelStaleFile();
+                return;
+            }
             if (backup) stageRestore(text);
             else stageProjectImport(text);
         }
@@ -1305,6 +1343,7 @@ async function readProjectFile(event, backup = false) {
 }
 function cancelProjectImport() {
     importRequest++;
+    fileTarget = null;
     pendingRestore = null;
     document.getElementById('restore-confirmation').hidden = true;
     document.getElementById('restore-options').textContent = '';
@@ -1313,9 +1352,10 @@ function cancelProjectImport() {
     document.getElementById('project-file-status').textContent = '';
 }
 function confirmProjectImport() {
-    if (deferProjectChange(confirmProjectImport)) return;
     if (!pendingImport) return;
     cancelDrag();
+    invalidateStaleConfirmations();
+    if (!pendingImport || deferProjectChange(confirmProjectImport,true)) return;
     project = pendingImport;
     layouts.variants.find(item => item.id === layouts.activeId).project = project;
     cancelVariantDeletion();
@@ -1484,6 +1524,7 @@ function saveCommittedProject(recordHistory = true) {
     const snapshot = activeDrag ? { ...project, objects: project.objects.map(object =>
         object.id === activeDrag.id ? activeDrag.before : object) } : project;
     if (recordHistory !== false) history.record(snapshot);
+    invalidateStaleConfirmations(snapshot);
     renderHistory();
     if (storageBlocked) return;
     const storedLayouts = currentLayouts(snapshot);
@@ -1689,7 +1730,7 @@ function copyVariant() {
 function requestVariantDeletion() {
     if (layouts.variants.length <= 1) return;
     cancelDrag();
-    pendingVariantDeletion = layouts.activeId;
+    pendingVariantDeletion = confirmationTarget();
     document.getElementById('variant-delete-summary').textContent = `Удалить вариант «${project.name}» (${project.objects.length} объектов)?`;
     document.getElementById('variant-delete-confirmation').hidden = false;
 }
@@ -1698,10 +1739,12 @@ function cancelVariantDeletion() {
     document.getElementById('variant-delete-confirmation').hidden = true;
 }
 function confirmVariantDeletion() {
-    if (deferProjectChange(confirmVariantDeletion)) return;
-    if (pendingVariantDeletion !== layouts.activeId || layouts.variants.length <= 1) return;
-    cancelDrag(); cancelProjectImport();
-    layouts.variants = layouts.variants.filter(item => item.id !== pendingVariantDeletion);
+    if (!pendingVariantDeletion) return;
+    cancelDrag();
+    invalidateStaleConfirmations();
+    if (!pendingVariantDeletion || layouts.variants.length <= 1 || deferProjectChange(confirmVariantDeletion,true)) return;
+    cancelProjectImport();
+    layouts.variants = layouts.variants.filter(item => item.id !== pendingVariantDeletion.id);
     cancelVariantDeletion();
     layouts.activeId = layouts.variants[0].id; project = layouts.variants[0].project;
     selectedId = null; highlightedType = null;
