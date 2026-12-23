@@ -125,7 +125,7 @@
         if(performance.getEntriesByType('navigation')[0]?.type!=='reload' || !matches(data)) return remove();
         pending=data;
     } catch { return remove(); }
-    const scope=[pending.object && 'свойства объекта «'+project.objects.find(o=>o.id===pending.object.id).name+'»',
+    const scope=[pending.object && 'свойства объекта '+draftObjectLabel(project.objects.find(o=>o.id===pending.object.id)),
         pending.site && 'сведения участка',pending.size && 'размеры участка',
         pending.line && 'линию ограничения',
         pending.background && 'настройки подложки',pending.contour && 'контур участка'].filter(Boolean).join(' и ');

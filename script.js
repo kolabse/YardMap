@@ -291,7 +291,7 @@ function deferForDraft(action,{historyChange=false,includeAssessment=false,shape
         }
     } else description.textContent=assessment ?
         'Вы изменили сведения об участке для проверки правил.' :
-        'У объекта «'+selectedObject().name+'» есть неприменённые правки.';
+        'У объекта '+draftObjectLabel(selectedObject())+' есть неприменённые правки.';
     draftChoice.showModal();
     return true;
 }
@@ -421,9 +421,9 @@ function requestQuickClose() {
     if (!propertyDraft.changed) return closeProperties(true);
     pendingDraftAction={quickClose:true};
     document.getElementById('draft-apply').textContent='Применить';
-    document.getElementById('draft-description').textContent=propertyDraft.dirty
-        ? 'Применятся и правки из боковой панели. При отказе останется прежний черновик.'
-        : 'Вы изменили свойства объекта «'+selectedObject().name+'».';
+    document.getElementById('draft-description').textContent=
+        'Вы изменили свойства объекта '+draftObjectLabel(selectedObject())+'.'+
+        (propertyDraft.dirty?' Применятся и правки из боковой панели. При отказе останется прежний черновик.':'');
     draftChoice.showModal();
 }
 document.getElementById('cancel-properties').addEventListener('click',requestQuickClose);
@@ -1004,6 +1004,9 @@ function objectsAtPoint(point) {
 
 // Display numbers follow the current variant's order, never the object's stored ID.
 function objectNumber(index) { return '№'+(index+1); }
+function draftObjectLabel(object) {
+    return objectNumber(project.objects.indexOf(object))+' «'+object.name+'»';
+}
 function objectChoice(item,index) {
     const option = document.createElement('button');
     option.type = 'button';
@@ -1353,7 +1356,7 @@ function requestExport(action,title,confirmLabel) {
         const name=selectedObject().name;
         const input=document.getElementById('object-name').value.trim();
         const rename=input && input!==name ? ' → «'+input+'»' : '';
-        drafts.push(['Свойства объекта «'+name+'»'+rename,focusDraftField]);
+        drafts.push(['Свойства объекта '+draftObjectLabel(selectedObject())+rename,focusDraftField]);
     }
     if(assessmentPanelDirty) drafts.push(['Сведения об участке для проверки правил',focusAssessmentDraft]);
     if(backgroundDirty) drafts.push(['Настройки и калибровка подложки',focusBackgroundDraft]);
@@ -1363,22 +1366,36 @@ function requestExport(action,title,confirmLabel) {
     document.getElementById('export-title').textContent=title;
     document.getElementById('export-applied').textContent=confirmLabel;
     const dimensions=plotSizeDirty && project.plot ? ' Размеры участка — '+currentPlotSizes().join(' × ')+' м.' : '';
-    const [,returnToDraft]=drafts[0];
+    function returnToDraft(focusField){
+        exportDialog.close();
+        focusField();
+    }
     document.getElementById('export-note').textContent='Будут использованы применённые данные из этой вкладки.'+dimensions;
-    document.getElementById('export-omissions').replaceChildren(...drafts.map(([label])=>{
+    document.getElementById('export-excluded').textContent=drafts.length>1 ?
+        'Эти правки не попадут в результат. Выберите раздел, чтобы продолжить редактирование.' :
+        'Эти правки останутся в редакторе и не попадут в результат';
+    document.getElementById('export-omissions').replaceChildren(...drafts.map(([label,focusField])=>{
         const item=document.createElement('li');
-        item.textContent=label;
+        if(drafts.length===1)item.textContent=label;
+        else{
+            const button=document.createElement('button');
+            button.type='button';
+            button.className='secondary-button';
+            button.textContent=label;
+            button.onclick=()=>returnToDraft(focusField);
+            item.appendChild(button);
+        }
         return item;
     }));
     document.getElementById('export-applied').onclick=()=>{
         exportDialog.close();
         action();
     };
-    document.getElementById('export-return').onclick=()=>{
-        exportDialog.close();
-        returnToDraft();
-    };
+    const back=document.getElementById('export-return');
+    back.textContent=drafts.length===1?'Вернуться к правкам':'К первой правке';
+    back.onclick=()=>returnToDraft(drafts[0][1]);
     exportDialog.showModal();
+    exportDialog.scrollTop=0;
 }
 function downloadJson(text, filename) {
     const url = URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));
