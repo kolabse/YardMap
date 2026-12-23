@@ -127,3 +127,15 @@ sudo systemctl daemon-reload
 sudo systemctl start yardmap-deploy.service
 sudo systemctl enable --now yardmap-deploy.timer
 ```
+
+## Локальный стенд кеширования YM-073
+
+Стенд запускается из корня репозитория, использует публичные файлы из HEAD и не обращается к рабочему сайту. Нужны Docker с локальным образом nginx:latest, Python 3, Git, зависимости из browser, Edge и Playwright WebKit. Освободите порты 8794 и 8795 на 127.0.0.1. При запуске без аргументов выполняются проверки публикации, HTTP и отката. Каталог для замеров указывайте отдельно, файлы отчёта в нём перезаписываются.
+
+```powershell
+python -B ops/cache_lab.py
+python -B ops/cache_lab.py browser/measure73
+python -B ops/report_cache.py browser/measure73
+```
+
+Для полного тестового прогона ops установите YARDMAP_NGINX_TEST=1 и выполните `python -B -m unittest discover -s ops`. Не запускайте стенд и тесты одновременно. [Результаты, хранение и порядок отката](../docs/reports/ym073/README.md). Конфигурация cache-lab.conf рассчитана только на временный контейнер.

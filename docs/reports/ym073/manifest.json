@@ -1,0 +1,31 @@
+{
+  "git": "e3b2b16c3f98e1a87f00509a1003df369b45adbf",
+  "paths": {
+    "js/areas.js": "assets/b19a97bb4e3f72220d0fdc92de649bc3d1df6e292bd8eec4d7708f1b146e9ad8/js/areas.js",
+    "js/assessment-ui.js": "assets/381036c6cd84b1319edb7fddeb544ef1156a42e4c2c41e051f8b58ea3bcf77ab/js/assessment-ui.js",
+    "js/assessment.js": "assets/833a125f21ee58c154dbd873a34948f3829b7671333b61ff371376f4273345f6/js/assessment.js",
+    "js/background-ui.js": "assets/49f0a2c6a4cbf5af508f5b5c72e3abe8dab78ac20581a6d9695f4cdfd78dbd2a/js/background-ui.js",
+    "js/background.js": "assets/bfd1d6ccc8f2fd651b01c6b779592e251b743c7e1f5898ee80fe2d164f3e1e7c/js/background.js",
+    "js/catalog.js": "assets/472ebbb452656fc6553a4e905d7644b61abd58a6dfb1e3cb48a54d30ae1ed9d6/js/catalog.js",
+    "js/draft-recovery.js": "assets/c45f0e6a1e820a3001c836f60a0fd131217c72013a2a76787089f38aeedcfe06/js/draft-recovery.js",
+    "js/export-ui.js": "assets/fae0cfc7f3cde93b96cefbb4e4c971d49d1a242defe210ffe4ba6cf8c3d32e58/js/export-ui.js",
+    "js/export.js": "assets/80c761ce06999bbbc8d37e1b62c2952bfff00d1455396c8d6a994937c709adb0/js/export.js",
+    "js/geometry.js": "assets/8d2a548018c675ac9dfdc9a0515244aea2daca6f357699d6dd3afc444876df35/js/geometry.js",
+    "js/history-ui.js": "assets/4c3040f74f97fe3dd08c026de1c8cd4ed8ba27103e9fed1e1d93fd89efc50736/js/history-ui.js",
+    "js/history.js": "assets/e989eeec632e11755245b9338f49d72e8c5f80585104b20243165cae41308350/js/history.js",
+    "js/model.js": "assets/da3adab7d7273d52dcd08981180390d54fb407ad717a222cf78dacc8d98b6e28/js/model.js",
+    "js/placement.js": "assets/8064340840cfbc37733eb0df84900a14fb1150e0b2df29e76234debafb982b0c/js/placement.js",
+    "js/plot-geometry.js": "assets/777c377dd22a63190fba37bf766f8c219ae3ce917d887239a2a3ed62f6909c86/js/plot-geometry.js",
+    "js/plot-ui.js": "assets/960da2b5792026de390cd39d42bb1f5d4c0adc20ee6c34ffbcac66a610e956fa/js/plot-ui.js",
+    "js/project-file.js": "assets/174cbb0ebd2b81bc6308fa67ac9dc0b4a4bbeb1b1b42932dec8da516130cc7cf/js/project-file.js",
+    "js/renderer.js": "assets/68b0f5a10136e2154026c491240092bfbb47249d6443be5263ab455502bf8141/js/renderer.js",
+    "js/rule-engine.js": "assets/b25555cddc3dd8560eba181b1a30f416fb8a51b2cf10f91723e5a387723b9b2c/js/rule-engine.js",
+    "js/rules.js": "assets/d47c31657f2b770ee71d09f4f94dfb8f7ef0812742e7149209eab51482e2d28e/js/rules.js",
+    "js/shapes.js": "assets/e55d1f271307bf5de9a31ba3cf0d817a8d73f9b38c3f3d0f2205b75c6c0559eb/js/shapes.js",
+    "js/storage.js": "assets/d3c105cb765fc02fbd5e52b627bee111138a983307c896fb4412ee40a0aff53c/js/storage.js",
+    "js/variants.js": "assets/809377734dce4e58c2427956b83789088224a448a2602680b85b8091e308782f/js/variants.js",
+    "js/viewport.js": "assets/f31c24fecad13c73f6aad21e448e900122563c1ca181220966caaa45f1371fb1/js/viewport.js",
+    "script.js": "assets/624b67b51effbecfa3d73a5f25b90c816511d74731877e2eec2a54fb95003b0b/script.js",
+    "style.css": "assets/dc84889fef780e8815858a75e095309208a00a2d95e61926d2beb698d9e954fc/style.css"
+  }
+}
