@@ -66,7 +66,13 @@ function downloadPlanPng() {return exportAction(async()=>{const result=await pre
 function previewPlan() {
     return exportAction(async()=>{
         const result=await preparePlanExport(),raster=await planRaster(result);
-        if(result.sourceKey!==planExportKey())throw new Error('План изменился во время подготовки предпросмотра. Повторите действие.');
+        if(result.sourceKey!==planExportKey()){
+            // A newer preview or validation error takes precedence over this stale render.
+            const status=document.getElementById('export-status');
+            if(!status.textContent && !document.getElementById('export-scale-error').textContent &&
+                !document.getElementById('export-error').textContent)status.textContent=stalePreviewMessage;
+            return null;
+        }
         if(planPreviewUrl)URL.revokeObjectURL(planPreviewUrl);
         planPreviewUrl=URL.createObjectURL(raster);planPreviewState=result.sourceKey;
         const preview=document.getElementById('export-preview');preview.src=planPreviewUrl;preview.hidden=false;return result;

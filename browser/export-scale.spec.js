@@ -63,15 +63,37 @@ test('YM-077 запрет вывода и обновление сообщени�
     await page.selectOption('#export-orientation','portrait');
     await expect(error).toBeEmpty();
     for(const text of [' ','2e','300,5','300.5']){
+        const previous=await page.locator('#export-preview').getAttribute('src');
         await scale.fill(text);
         await page.click('#preview-plan');
         if(text.includes('300')){
             await expect(page.locator('#export-preview')).toBeVisible();
+            await expect(page.locator('#export-preview')).not.toHaveAttribute('src',previous||'');
             await expect(page.locator('#export-status')).toContainText('1:300.5');
         }else await expect(error).toContainText('положительн');
     }
     await scale.fill('400');
     await expect(page.locator('#export-preview')).toBeHidden();
+    await expect(page.locator('#export-status')).toContainText('Обновите предпросмотр');
+});
+
+test('YM-077 правка во время подготовки предпросмотра',async({page})=>{
+    await page.evaluate(()=>{
+        const raster=window.planRaster;
+        window.planRaster=async result=>{
+            await new Promise(resolve=>window.resumeRaster=resolve);
+            return raster(result);
+        };
+        window.pendingPreview=previewPlan();
+    });
+    await page.waitForFunction(()=>typeof window.resumeRaster==='function');
+    await page.fill('#export-scale','400');
+    await page.evaluate(async()=>{
+        window.resumeRaster();
+        await window.pendingPreview;
+    });
+    await expect(page.locator('#export-preview')).toBeHidden();
+    await expect(page.locator('#export-error')).toBeEmpty();
     await expect(page.locator('#export-status')).toContainText('Обновите предпросмотр');
 });
 
