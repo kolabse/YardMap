@@ -1212,6 +1212,8 @@ body { padding: 12px; }
     #export-drafts p { margin: 8px 0; }
     #export-drafts ul { margin: 8px 0 12px; padding-left: 22px; color: var(--accent-down); }
     #export-drafts button { width: 100%; margin: 4px 0; min-height: 44px; }
+    #export-omissions:has(button) { list-style: none; padding: 0; }
+    #export-omissions button { text-align: left; white-space: normal; overflow-wrap: anywhere; }
     :is(#draft-choice, #draft-recovery) p { max-height: 22dvh; overflow: auto; }
     #draft-actions:not([hidden]), #assessment-actions:has(#assessment-pending:not([hidden])) {
         position: sticky; top: 52px; z-index: 2; background: var(--surface);

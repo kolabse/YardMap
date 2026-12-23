@@ -198,13 +198,13 @@
                 <button id="restore-draft" autofocus>Восстановить</button>
                 <button id="discard-draft" class="secondary-button">Отбросить черновик</button>
             </dialog>
-            <dialog id="export-drafts" aria-labelledby="export-title" aria-describedby="export-note export-excluded export-omissions">
-                <h2 id="export-title"></h2>
+            <dialog id="export-drafts" aria-labelledby="export-title" aria-describedby="export-note export-excluded">
+                <h2 id="export-title" tabindex="-1" autofocus></h2>
                 <p id="export-note"></p>
                 <p id="export-excluded">Эти правки останутся в редакторе и не попадут в результат</p>
                 <ul id="export-omissions"></ul>
                 <button type="button" id="export-applied">Скачать применённую версию</button>
-                <button type="button" id="export-return" class="secondary-button" autofocus>Вернуться к правкам</button>
+                <button type="button" id="export-return" class="secondary-button">Вернуться к правкам</button>
             </dialog>
             <dialog id="draft-choice" aria-labelledby="draft-title" aria-describedby="draft-description">
                 <h2 id="draft-title">Применить изменения?</h2>
