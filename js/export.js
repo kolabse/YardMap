@@ -26,6 +26,33 @@
         return `<!DOCTYPE html><html lang="ru"><head><title>План участка</title><style>@page{size:${result.widthMm}mm ${result.heightMm}mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:${result.widthMm}mm;height:${result.heightMm}mm}</style></head><body><img alt="Печатный план" src="${escapeXml(url)}"></body></html>`;
     }
     class PlanScaleError extends Error {}
+    // Work in paper millimetres so that labels stay readable at every scale.
+    function placeLabels(items,obstacles,bounds){
+        const occupied=obstacles.slice();
+        function reserve(x,y,width){
+            const box={left:x-width/2,right:x+width/2,top:y-2.2,bottom:y+2.2};
+            if(box.left<bounds.left || box.right>bounds.right || box.top<bounds.top || box.bottom>bounds.bottom ||
+                occupied.some(b=>box.left<b.right && box.right>b.left && box.top<b.bottom && box.bottom>b.top))return false;
+            occupied.push(box);
+            return true;
+        }
+        return items.map(({x,y,name,id},index)=>{
+            const full=id+' '+name;
+            const fullWidth=2.7*[...full].length+1;
+            const crowded=items.some((item,i)=>i!==index && Math.abs(item.y-y)<4.4 &&
+                Math.abs(item.x-x)<fullWidth/2+4);
+            if(!crowded && reserve(x,y,fullWidth))return {x,y,label:full};
+            const width=3+id.length*1.7;
+            if(reserve(x,y,width))return {x,y,label:id,key:full};
+            for(let step=1;step<40;step++){
+                for(const [dx,dy] of [[0,-step],[0,step],[-step,0],[step,0],[-step,-step],[step,-step],[-step,step],[step,step]]){
+                    const cx=x+dx*4,cy=y+dy*5;
+                    if(reserve(cx,cy,width))return {x:cx,y:cy,label:id,key:full,sourceX:x,sourceY:y};
+                }
+            }
+            throw new Error('Для подписей мало места. Выберите больший лист или измените ориентацию.');
+        });
+    }
     function buildPlanSvg(project,options={}) {
         const api=typeof module!=='undefined'&&module.exports?{...require('./catalog.js'),...require('./shapes.js'),...require('./geometry.js')}:globalThis.YardMap;
         if(!project.plot)throw new Error('Сначала создайте участок.');
@@ -42,12 +69,52 @@
         const right=Math.max(project.plot.width,...rects.map(r=>r.right)),bottom=Math.max(project.plot.length,...rects.map(r=>r.bottom));
         const types=Object.keys(api.definitions).filter(t=>placed.some(o=>o.type===t));
         const constraints=project.assessment?.constraints??[];
-        const legendHeight=12+Math.ceil(types.length/2)*5+(constraints.length?5:0),availableWidth=widthMm-30,availableHeight=heightMm-48-legendHeight-headerExtra;
-        const minimumScale=Math.max((right-left)*1000/availableWidth,(bottom-top)*1000/availableHeight);
-        const requested=options.scale??'fit',scale=requested==='fit'?Math.max(10,Math.ceil(minimumScale/10)*10):requested;
-        if(!Number.isFinite(scale)||scale<=0)throw new PlanScaleError('Введите положительное число или очистите поле для автоматического подбора.');
-        if(scale+1e-9<minimumScale)throw new PlanScaleError(`План не помещается. Укажите знаменатель от ${Math.ceil(minimumScale)} (1:${Math.ceil(minimumScale)}) или очистите поле.`);
-        const factor=1000/scale,tx=15-left*factor+(availableWidth-(right-left)*factor)/2,ty=27+headerExtra-top*factor+(availableHeight-(bottom-top)*factor)/2;
+        const baseLegend=12+Math.ceil(types.length/2)*5+(constraints.length?5:0),availableWidth=widthMm-30;
+        const edges=api.plotEdges(project.plot);
+        const ids=new Map(project.objects.map((object,index)=>[object,'№'+(index+1)]));
+        const notes=[
+            ...edges.map(e=>({x:(e.a.x+e.b.x)/2,y:(e.a.y+e.b.y)/2,value:`${e.length.toFixed(2)} м${e.border?' · '+api.borderLabels[e.border]:''}`})),
+            ...constraints.map(c=>({x:(c.x1+c.x2)/2,y:(c.y1+c.y2)/2,value:c.name}))
+        ];
+        const requested=options.scale??'fit';
+        let legendHeight=baseLegend,scale,factor,tx,ty,labels,rows;
+        const columnWidth=(widthMm-20)/2;
+        // Grow the key only when needed. Recheck collisions after the drawing moves.
+        for(;;){
+            const availableHeight=heightMm-48-legendHeight-headerExtra;
+            if(availableHeight<30)throw new Error('Расшифровка номеров не помещается. Выберите больший лист или сократите названия.');
+            const minimumScale=Math.max((right-left)*1000/availableWidth,(bottom-top)*1000/availableHeight);
+            scale=requested==='fit'?Math.max(10,Math.ceil(minimumScale/10)*10):requested;
+            if(!Number.isFinite(scale)||scale<=0)throw new PlanScaleError('Введите положительное число или очистите поле для автоматического подбора.');
+            if(scale+1e-9<minimumScale)throw new PlanScaleError(`План не помещается. Укажите знаменатель от ${Math.ceil(minimumScale)} (1:${Math.ceil(minimumScale)}) или очистите поле.`);
+            factor=1000/scale;
+            tx=15-left*factor+(availableWidth-(right-left)*factor)/2;
+            ty=27+headerExtra-top*factor+(availableHeight-(bottom-top)*factor)/2;
+            const obstacles=notes.map(n=>{
+                const x=tx+n.x*factor,y=ty+n.y*factor-1.6,w=[...n.value].length*1.4;
+                return {left:x-w,right:x+w,top:y-3.5,bottom:y+1.5};
+            });
+            labels=placeLabels(placed.map((o,i)=>{
+                const r=rects[i];
+                return {x:tx+(r.left+r.right)*factor/2,y:ty+(r.top+r.bottom)*factor/2,
+                    name:(o.assessment?.ownership==='neighbor'?'Сосед: ':'')+o.name,id:ids.get(o)};
+            }),obstacles,{left:10,right:widthMm-10,top:23+headerExtra,bottom:heightMm-legendHeight-17});
+            rows=[[],[]];
+            for(const {key} of labels)if(key){
+                const chars=[...key];
+                if(chars.length*2.7<columnWidth-4){
+                    rows[rows[0].length<=rows[1].length?0:1].push(key);
+                }else{
+                    const start=Math.max(rows[0].length,rows[1].length);
+                    rows[0].length=start;
+                    while(chars.length)rows[0].push(chars.splice(0,Math.floor((widthMm-20)/2.7)).join(''));
+                    rows[1].length=rows[0].length;
+                }
+            }
+            const needed=baseLegend+5*Math.max(rows[0].length,rows[1].length);
+            if(needed<=legendHeight)break;
+            legendHeight=needed;
+        }
         const background=project.background;
         if(background?.visible&&!background.dataUrl)throw new Error('Изображение подложки отсутствует. Загрузите его повторно или скройте подложку.');
         const text=(x,y,value,size=3,extra='')=>`<text x="${number(x)}" y="${number(y)}" font-size="${number(size)}" ${extra}>${escapeXml(value)}</text>`;
@@ -65,15 +132,19 @@
             if(o.geometry?.kind==='circle')parts.push(`<circle cx="${number(o.x)}" cy="${number(o.y)}" r="${number(o.geometry.radius)}" fill="${color}" stroke="#37474f" stroke-width="${number(stroke)}"/><circle cx="${number(o.x)}" cy="${number(o.y)}" r="${number(.6/factor)}" fill="#37474f"/>`);
             else if(o.geometry?.kind==='line'){const [a,b]=api.linePoints(o);parts.push(`<line x1="${number(a.x)}" y1="${number(a.y)}" x2="${number(b.x)}" y2="${number(b.y)}" stroke="${color}" stroke-width="${number(.8/factor)}"/>`);}
             else parts.push(`<rect x="${number(r.left)}" y="${number(r.top)}" width="${number(r.right-r.left)}" height="${number(r.bottom-r.top)}" fill="${color}" stroke="#37474f" stroke-width="${number(stroke)}"/>`);
-            parts.push(text((r.left+r.right)/2,(r.top+r.bottom)/2,(o.assessment?.ownership==='neighbor'?'Сосед: ':'')+o.name,2.6/factor,'text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="'+number(.6/factor)+'"'));
         }
-        for(const e of api.plotEdges(project.plot))parts.push(text((e.a.x+e.b.x)/2,(e.a.y+e.b.y)/2-1.6/factor,`${e.length.toFixed(2)} м${e.border?' · '+api.borderLabels[e.border]:''}`,2.7/factor,'text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="'+number(.7/factor)+'"'));
-        for(const c of constraints)parts.push(`<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="#a1487d" stroke-dasharray="${number(1/factor)} ${number(1/factor)}" stroke-width="${number(.35/factor)}"/>`,text((c.x1+c.x2)/2,(c.y1+c.y2)/2-1.6/factor,c.name,2.7/factor,'text-anchor="middle"'));
+        for(const c of constraints)parts.push(`<line x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}" stroke="#a1487d" stroke-dasharray="${number(1/factor)} ${number(1/factor)}" stroke-width="${number(.35/factor)}"/>`);
         parts.push('</g>');
+        const halo='text-anchor="middle" paint-order="stroke" stroke="white" stroke-width=".65"';
+        for(const l of labels)if(l.sourceX!==undefined)
+            parts.push(`<path d="M${number(l.sourceX)} ${number(l.sourceY)} L${number(l.x)} ${number(l.y)}" stroke="#37474f" stroke-width=".25"/>`);
+        for(const n of notes)parts.push(text(tx+n.x*factor,ty+n.y*factor-1.6,n.value,2.7,halo));
+        for(const l of labels)parts.push(text(l.x,l.y+.9,l.label,2.6,halo));
         const legendY=heightMm-legendHeight-12;
         parts.push(text(10,legendY,'Легенда',3.5));
         types.forEach((type,i)=>{const x=10+(i%2)*(widthMm/2),y=legendY+6+Math.floor(i/2)*5;parts.push(`<rect x="${x}" y="${y-3}" width="3" height="3" fill="${api.definitions[type].color}"/>`,text(x+5,y,`${api.definitions[type].name}: ${placed.filter(o=>o.type===type).length}`));});
         if(constraints.length)parts.push(text(10,legendY+6+Math.ceil(types.length/2)*5,`Ограничения: ${constraints.length} (фиолетовый пунктир).`));
+        rows.forEach((column,i)=>column.forEach((row,j)=>parts.push(text(10+i*columnWidth,legendY+baseLegend-6+j*5,row,2.7))));
         // A physical 25–50 mm bar, with a round world length, independent of viewport zoom.
         const world=scale*.04,unit=10**Math.floor(Math.log10(world)),barMetres=Math.floor(world/unit)*unit,barWidth=barMetres*factor;
         const barY=heightMm-10;parts.push(`<line x1="10" y1="${barY}" x2="${number(10+barWidth)}" y2="${barY}" stroke="black" stroke-width=".7"/>`,text(10,barY-3,`Масштабная линейка: ${number(barMetres)} м`,2.8));
