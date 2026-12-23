@@ -1339,23 +1339,32 @@ function syncProjectFields({keepView = false} = {}) {
     for (const id of ['building-section','waiting-section','rules-info']) document.getElementById(id).style.display = project.plot ? 'block' : 'none';
 }
 function requestJson(download) {
+    const title=download===exportLayouts ? 'Скачать все варианты?' : 'Скачать текущий вариант?';
+    return requestExport(download,title,'Скачать применённую версию');
+}
+function requestExport(action,title,confirmLabel) {
     const drafts=[];
     if(plotSizeDirty){
         const sizes=plotSizeIds.map(id=>document.getElementById(id).value.trim() || '…');
         drafts.push(['Размеры участка — '+sizes.join(' × ')+' м',focusPlotSizeDraft]);
     }
     if(contourDirty) drafts.push(['Контур участка',focusContourDraft]);
-    if(objectPanelDirty) drafts.push(['Свойства объекта «'+selectedObject().name+'»',focusDraftField]);
+    if(objectPanelDirty) {
+        const name=selectedObject().name;
+        const input=document.getElementById('object-name').value.trim();
+        const rename=input && input!==name ? ' → «'+input+'»' : '';
+        drafts.push(['Свойства объекта «'+name+'»'+rename,focusDraftField]);
+    }
     if(assessmentPanelDirty) drafts.push(['Сведения об участке для проверки правил',focusAssessmentDraft]);
     if(backgroundDirty) drafts.push(['Настройки и калибровка подложки',focusBackgroundDraft]);
     if(constraintDirty) drafts.push([constraintLabel(),focusConstraintDraft]);
-    if(!drafts.length) return download();
+    if(!drafts.length) return action();
 
-    document.getElementById('export-title').textContent=download===exportLayouts ?
-        'Скачать все варианты?' : 'Скачать текущий вариант?';
-    const dimensions=plotSizeDirty && project.plot ? ' Размеры участка в файле — '+currentPlotSizes().join(' × ')+' м.' : '';
+    document.getElementById('export-title').textContent=title;
+    document.getElementById('export-applied').textContent=confirmLabel;
+    const dimensions=plotSizeDirty && project.plot ? ' Размеры участка — '+currentPlotSizes().join(' × ')+' м.' : '';
     const [,returnToDraft]=drafts[0];
-    document.getElementById('export-note').textContent='В JSON войдут применённые данные из этой вкладки.'+dimensions;
+    document.getElementById('export-note').textContent='Будут использованы применённые данные из этой вкладки.'+dimensions;
     document.getElementById('export-omissions').replaceChildren(...drafts.map(([label])=>{
         const item=document.createElement('li');
         item.textContent=label;
@@ -1363,7 +1372,7 @@ function requestJson(download) {
     }));
     document.getElementById('export-applied').onclick=()=>{
         exportDialog.close();
-        download();
+        action();
     };
     document.getElementById('export-return').onclick=()=>{
         exportDialog.close();

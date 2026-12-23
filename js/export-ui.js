@@ -71,9 +71,13 @@ function printPlan() {
         }catch(error){URL.revokeObjectURL(url);frame.remove();throw error;}
     });
 }
-document.getElementById('export-svg').addEventListener('click',downloadPlanSvg);
-document.getElementById('export-png').addEventListener('click',downloadPlanPng);
-document.getElementById('preview-plan').addEventListener('click',previewPlan);
-document.getElementById('print-plan').addEventListener('click',printPlan);
+for(const [id,action,title,label] of [
+    ['export-svg',downloadPlanSvg,'Скачать план в SVG?','Скачать SVG'],
+    ['export-png',downloadPlanPng,'Скачать план в PNG?','Скачать PNG'],
+    ['preview-plan',previewPlan,'Открыть предпросмотр?','Показать применённую версию'],
+    ['print-plan',printPlan,'Напечатать план?','Печатать применённую версию']
+]){
+    document.getElementById(id).addEventListener('click',()=>requestExport(action,title,label));
+}
 for(const id of ['export-paper','export-orientation','export-scale'])document.getElementById(id).addEventListener('input',invalidatePlanPreview);
 YardMap.invalidatePlanPreview=invalidatePlanPreview;
