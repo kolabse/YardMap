@@ -431,12 +431,17 @@
 <label for="assessment-lanes-east">Восток: улица/проезд</label><select id="assessment-lanes-east"><option value="unknown">Неизвестно</option><option value="one">Проезд с одной полосой</option><option value="two">Улица / проезд с двумя полосами</option></select>
 <label for="assessment-lanes-south">Юг: улица/проезд</label><select id="assessment-lanes-south"><option value="unknown">Неизвестно</option><option value="one">Проезд с одной полосой</option><option value="two">Улица / проезд с двумя полосами</option></select>
 <label for="assessment-lanes-west">Запад: улица/проезд</label><select id="assessment-lanes-west"><option value="unknown">Неизвестно</option><option value="one">Проезд с одной полосой</option><option value="two">Улица / проезд с двумя полосами</option></select>
-</details><details class="input-section"><summary>Линии пользовательских ограничений</summary><p>Граница участка, ограждение и красная линия различаются. Значение отступа здесь задаёте вы; оно не становится нормативом. Координаты в метрах от северо-западного угла участка.</p><ul id="constraint-list"></ul><label for="constraint-kind">Вид линии</label><select id="constraint-kind"><option value="redline">Красная линия</option><option value="road_edge">Край дороги</option><option value="fence">Ограждение</option><option value="restriction">Другая линия ограничения</option></select>
-<label for="constraint-name">Название ограничения</label><input id="constraint-name" maxlength="200"><label for="constraint-x1">X начала (м)</label><input id="constraint-x1" type="number" step="any">
-<label for="constraint-y1">Y начала (м)</label><input id="constraint-y1" type="number" step="any">
-<label for="constraint-x2">X конца (м)</label><input id="constraint-x2" type="number" step="any">
-<label for="constraint-y2">Y конца (м)</label><input id="constraint-y2" type="number" step="any">
-<label for="constraint-minimum">Мой минимальный отступ (м)</label><input id="constraint-minimum" type="number" step="any">
+</details><details class="input-section" id="constraint-panel"><summary>Линии пользовательских ограничений</summary><p>Граница участка, ограждение и красная линия различаются. Значение отступа здесь задаёте вы; оно не становится нормативом. Координаты в метрах от северо-западного угла участка.</p><ul id="constraint-list"></ul>
+<div id="constraint-pending" hidden>
+    <strong role="status">Линия ещё не добавлена</strong>
+    <button id="constraint-reset" type="button" class="secondary-button">Сбросить ввод линии</button>
+</div>
+<label for="constraint-kind">Вид линии</label><select id="constraint-kind"><option value="redline">Красная линия</option><option value="road_edge">Край дороги</option><option value="fence">Ограждение</option><option value="restriction">Другая линия ограничения</option></select>
+<label for="constraint-name">Название ограничения</label><input id="constraint-name" maxlength="200" aria-describedby="constraint-error"><label for="constraint-x1">X начала (м)</label><input id="constraint-x1" type="text" inputmode="decimal" aria-describedby="constraint-error">
+<label for="constraint-y1">Y начала (м)</label><input id="constraint-y1" type="text" inputmode="decimal" aria-describedby="constraint-error">
+<label for="constraint-x2">X конца (м)</label><input id="constraint-x2" type="text" inputmode="decimal" aria-describedby="constraint-error">
+<label for="constraint-y2">Y конца (м)</label><input id="constraint-y2" type="text" inputmode="decimal" aria-describedby="constraint-error">
+<label for="constraint-minimum">Мой минимальный отступ (м)</label><input id="constraint-minimum" type="text" inputmode="decimal" aria-describedby="constraint-error">
 <button id="add-constraint">Добавить линию</button><p id="constraint-error" class="field-error" role="alert"></p></details>
             <details class="input-section" id="object-panel" open>
                 <summary>Свойства объекта</summary>

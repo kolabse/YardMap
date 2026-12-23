@@ -47,13 +47,14 @@
     window.addEventListener('pagehide',()=>{
         if(pending) return;
         remove();
-        if(storageBlocked || !(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty) || !projectStore.isCurrent()) return;
+        if(storageBlocked || !(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty) || !projectStore.isCurrent()) return;
         try {
             sessionStorage.setItem(key,JSON.stringify({
                 workspace:workspace(),exactNumbers:true,
                 object:objectPanelDirty ? {id:selectedId,values:read(objectIds),
                     field:draftField?.id,sidebar:propertyDraft?.values,quickField:propertyDraft?.lastField?.id} : null,
                 site:assessmentPanelDirty ? {values:read(siteIds),field:lastAssessmentField} : null,
+                line:constraintDirty ? {values:read(constraintIds),field:lastConstraintField,variant:layouts.activeId} : null,
                 size:plotSizeDirty ? {values:read(plotSizeIds),field:lastPlotSizeField} : null,
                 background:backgroundDirty ? {values:read(backgroundIds),field:lastBackgroundField,point:calibrationPointIndex} : null,
                 contour:contourDirty ? contourSnapshot() : null
@@ -64,8 +65,11 @@
         if(!data || storageBlocked || !projectStore.isCurrent()) return false;
         // Earlier drafts stored the full workspace, including embedded images.
         if(data.workspace!==workspace() && (Object.hasOwn(data,'background') || data.workspace!==workspace(true))) return false;
-        const {object,site,size,contour,background}=data;
-        return !!(object || site || size || contour || background) &&
+        const {object,site,size,contour,background,line}=data;
+        return !!(object || site || size || contour || background || line) &&
+            (!line || (line.variant===layouts.activeId && valid(constraintIds,line.values) &&
+                [...byId('constraint-kind').options].some(o=>o.value===line.values['constraint-kind']) &&
+                line.values['constraint-name'].length<=200)) &&
             (!background || (project.background && valid(backgroundIds,background.values) &&
                 Number.isSafeInteger(background.point) && background.point>=0)) && (!site || valid(siteIds,site.values)) &&
             (!contour || validContourSnapshot(contour)) &&
@@ -74,7 +78,11 @@
             (!object.sidebar || (Array.isArray(object.sidebar) && object.sidebar.length===basicFields.length &&
                 object.sidebar.every(value=>typeof value==='string')))));
     }
-    function restore({object,site,size,contour,background}){
+    function restore({object,site,size,contour,background,line}){
+        if(line){
+            fill(constraintIds,line.values);
+            trackConstraintDraft(line.field);
+        }
         if(background){
             fill(backgroundIds,background.values);
             calibrationPointIndex=background.point;
@@ -109,6 +117,7 @@
         else if(site) focusAssessmentDraft();
         else if(contour) focusContourDraft();
         else if(size) focusPlotSizeDraft();
+        else if(line) focusConstraintDraft();
         else focusBackgroundDraft();
     }
     try {
@@ -118,6 +127,7 @@
     } catch { return remove(); }
     const scope=[pending.object && 'свойства объекта «'+project.objects.find(o=>o.id===pending.object.id).name+'»',
         pending.site && 'сведения участка',pending.size && 'размеры участка',
+        pending.line && 'линию ограничения',
         pending.background && 'настройки подложки',pending.contour && 'контур участка'].filter(Boolean).join(' и ');
     const {exactNumbers,object,site}=pending;
     const retry=exactNumbers ? [] : [...objectIds,...siteIds].filter((id,i)=>{

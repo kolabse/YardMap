@@ -53,6 +53,34 @@ for(const id of assessmentValues().keys()){
 }
 assessmentField('assessment-reset').addEventListener('click',discardAssessmentDraft);
 assessmentField('apply-assessment').addEventListener('click',applyAssessmentSettings);
+const constraintNumbers=['x1','y1','x2','y2','minimum'];
+const constraintIds=['kind','name',...constraintNumbers].map(key=>'constraint-'+key);
+let lastConstraintField=null;
+function constraintLabel(){
+    const name=assessmentField('constraint-name').value.trim();
+    return 'Линия ограничения'+(name?' «'+name+'»':'');
+}
+function focusConstraintDraft(){
+    openPanel('constraint-panel',lastConstraintField || 'constraint-name');
+}
+function trackConstraintDraft(id){
+    const changed=constraintIds.filter(key=>assessmentField(key).value!==(key==='constraint-kind'?'redline':''));
+    lastConstraintField=changed.includes(id)?id:changed[0];
+    constraintDirty=changed.length>0;
+    assessmentField('add-constraint').disabled=!constraintDirty;
+    assessmentField('constraint-pending').hidden=!constraintDirty;
+    assessmentField('constraint-error').textContent='';
+    for(const key of constraintIds) assessmentField(key).setAttribute('aria-invalid','false');
+    refreshDraftStatus();
+}
+function resetConstraintDraft(){
+    for(const id of constraintIds)assessmentField(id).value=id==='constraint-kind'?'redline':'';
+    trackConstraintDraft();
+}
+for(const id of constraintIds){
+    assessmentField(id).addEventListener('input',()=>trackConstraintDraft(id));
+}
+assessmentField('constraint-reset').addEventListener('click',resetConstraintDraft);
 assessmentField('add-constraint').addEventListener('click',addAssessmentConstraint);
 assessmentField('add-window').addEventListener('click',function addWindow(){
     if (deferForDraft(addWindow)) return;
@@ -217,19 +245,32 @@ function applyAssessmentSettings() {
     return true;
 }
 function addAssessmentConstraint() {
-    if(!project.plot){assessmentField('constraint-error').textContent='Сначала создайте участок.';return;}
+    if(!project.plot){assessmentField('constraint-error').textContent='Сначала создайте участок.';focusConstraintDraft();return false;}
     cancelDrag();stopPan();
+    let invalid='constraint-name';
     try {
         const lines=project.assessment.constraints;
         let number=1;while(lines.some(l=>l.id==='line-'+number))number++;
         const line={id:'line-'+number,kind:assessmentField('constraint-kind').value,name:assessmentField('constraint-name').value};
-        for(const k of ['x1','y1','x2','y2','minimum']) {
-            if(!assessmentField('constraint-'+k).value.trim())throw new Error('Укажите все координаты и отступ линии.');
-            line[k]=Number(assessmentField('constraint-'+k).value);
+        if(!line.name.trim())throw new Error('Укажите название линии.');
+        for(const k of constraintNumbers) {
+            invalid='constraint-'+k;
+            line[k]=draftNumber(assessmentField(invalid).value);
+            if(!Number.isFinite(line[k]))throw new Error('Укажите все координаты и отступ линии числами.');
         }
+        if(line.x1===line.x2 && line.y1===line.y2)invalid='constraint-x2';
+        if(lines.length>=100)invalid=null;
         project.assessment=YardMap.projectAssessment({...project.assessment,constraints:[...lines,line]});
-        assessmentField('constraint-error').textContent='';render();saveCommittedProject();
-    }catch(e){assessmentField('constraint-error').textContent=e.message;}
+    }catch(e){
+        assessmentField('constraint-error').textContent=e.message;
+        lastConstraintField=invalid;
+        if(invalid)assessmentField(invalid).setAttribute('aria-invalid','true');
+        focusConstraintDraft();
+        return false;
+    }
+    resetConstraintDraft();
+    render();saveCommittedProject();
+    return true;
 }
 function fillPurposeOptions(purpose,type) {
     const allowed=YardMap.purposesForType(type);
@@ -237,7 +278,10 @@ function fillPurposeOptions(purpose,type) {
     purpose.replaceChildren();for(const value of allowed){const option=document.createElement('option');option.value=value;option.textContent=labels[value];purpose.appendChild(option);}
 }
 function renderAssessmentControls() {
-    if(assessmentProjectIdentity!==project){assessmentPanelDirty=false;assessmentProjectIdentity=project;renderer.focusedCheck=null;}
+    if(assessmentProjectIdentity!==project){
+        assessmentPanelDirty=false;assessmentProjectIdentity=project;renderer.focusedCheck=null;
+        resetConstraintDraft();
+    }
     const c=project.assessment;
     if(!assessmentPanelDirty) {
         for(const [id,value] of assessmentValues()) assessmentField(id).value=value??'';

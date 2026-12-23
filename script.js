@@ -11,6 +11,7 @@ let assessmentPanelDirty = false;
 let plotSizeDirty = false;
 let contourDirty = false;
 let backgroundDirty = false;
+let constraintDirty = false;
 let lastPlotSizeField = null;
 const plotSizeIds = ['plot-width','plot-length'];
 const plotContainer = document.querySelector('.plot-container');
@@ -242,6 +243,19 @@ function focusDraftField() {
 }
 // Each resumed project action checks again so each draft gets an independent choice.
 function deferProjectChange(action,historyChange=false) {
+    if (constraintDirty && !propertyDraft) {
+        if (pendingDraftAction) return true;
+        const stopAfterAdd=historyChange || [confirmNewProject,confirmProjectImport,confirmVariantDeletion].includes(action);
+        pendingDraftAction={action,constraint:true,stopAfterAdd};
+        document.getElementById('variant-select').value=layouts.activeId;
+        document.getElementById('draft-description').textContent=
+            constraintLabel()+' ещё не добавлена в вариант «'+project.name+'».'+
+            (stopAfterAdd?' После добавления останетесь в текущем плане.':'');
+        document.getElementById('draft-apply').textContent=stopAfterAdd?'Добавить линию':'Добавить линию и продолжить';
+        document.getElementById('draft-discard').textContent='Отбросить ввод линии и продолжить';
+        draftChoice.showModal();
+        return true;
+    }
     return deferForDraft(action,{historyChange,includeAssessment:true});
 }
 function deferForDraft(action,{historyChange=false,includeAssessment=false,shapeChange=false,imageAction=''}={}) {
@@ -283,10 +297,16 @@ function deferForDraft(action,{historyChange=false,includeAssessment=false,shape
 }
 function resolveDraft(decision) {
     if (!pendingDraftAction) return;
-    const {action,historyChange,assessment,size,quickClose,contour,shapeChange,background,imageAction}=pendingDraftAction;
+    const {action,historyChange,assessment,size,quickClose,contour,shapeChange,background,imageAction,constraint,stopAfterAdd}=pendingDraftAction;
     draftChoice.close();
     document.getElementById('draft-discard').textContent='Отбросить правки';
     pendingDraftAction=null;
+    if (constraint) {
+        if (decision==='continue') return focusConstraintDraft();
+        if (decision==='discard') resetConstraintDraft();
+        else if (!addAssessmentConstraint() || stopAfterAdd) return;
+        return action();
+    }
     if (quickClose) {
         if (decision==='continue') {
             const field=propertyDraft.lastField || document.getElementById('object-name');
@@ -1328,6 +1348,7 @@ function requestJson(download) {
     if(objectPanelDirty) drafts.push(['Свойства объекта «'+selectedObject().name+'»',focusDraftField]);
     if(assessmentPanelDirty) drafts.push(['Сведения об участке для проверки правил',focusAssessmentDraft]);
     if(backgroundDirty) drafts.push(['Настройки и калибровка подложки',focusBackgroundDraft]);
+    if(constraintDirty) drafts.push([constraintLabel(),focusConstraintDraft]);
     if(!drafts.length) return download();
 
     document.getElementById('export-title').textContent=download===exportLayouts ?
@@ -1385,11 +1406,11 @@ function exportProject() {
 
 function showSaveStatus(state,text) {
     const objectDraft=objectPanelDirty;
-    if ((objectDraft || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty) && ['saved','empty'].includes(state)) {
+    if ((objectDraft || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty) && ['saved','empty'].includes(state)) {
         state='dirty';
         const where=[objectDraft && 'свойствах объекта', assessmentPanelDirty && 'сведениях участка',
             plotSizeDirty && 'размерах участка',contourDirty && 'контуре участка',
-            backgroundDirty && 'настройках подложки'].filter(Boolean).join(' и ');
+            backgroundDirty && 'настройках подложки',constraintDirty && 'линии ограничения'].filter(Boolean).join(' и ');
         text='Есть неприменённые правки в '+where+'.';
     }
     const badge = document.getElementById('save-badge');
