@@ -104,6 +104,8 @@ test('YM-074 импорт и новый план требуют явного о�
     await page.click('#draft-apply');
     expect(await lines(page)).toHaveLength(1);
     expect(await page.evaluate(()=>project.plot.width)).toBe(20);
+    await expect(page.locator('#confirm-import')).toBeHidden();
+    await page.setInputFiles('#import-project',{name:'plan.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(plan))});
     await enter(page);
     await page.click('#confirm-import');
     await page.click('#draft-discard');
