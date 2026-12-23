@@ -1,0 +1,132 @@
+{
+  "320": {
+    "width": 8.8125,
+    "height": 8.8125,
+    "gap": 8.828125,
+    "taps": [
+      {
+        "dx": 0,
+        "chosen": "№1",
+        "picker": false
+      },
+      {
+        "dx": 8,
+        "chosen": "№1",
+        "picker": false
+      },
+      {
+        "dx": 12,
+        "chosen": "№2",
+        "picker": false
+      },
+      {
+        "dx": 18,
+        "chosen": "№2",
+        "picker": false
+      }
+    ]
+  },
+  "360": {
+    "width": 10.609375,
+    "height": 10.609375,
+    "gap": 10.625,
+    "taps": [
+      {
+        "dx": 0,
+        "chosen": "№1",
+        "picker": false
+      },
+      {
+        "dx": 8,
+        "chosen": "№1",
+        "picker": false
+      },
+      {
+        "dx": 12,
+        "chosen": "№2",
+        "picker": false
+      },
+      {
+        "dx": 21,
+        "chosen": "№2",
+        "picker": false
+      }
+    ]
+  },
+  "390": {
+    "width": 11.96875,
+    "height": 11.96875,
+    "gap": 11.96875,
+    "taps": [
+      {
+        "dx": 0,
+        "chosen": "№1",
+        "picker": false
+      },
+      {
+        "dx": 8,
+        "chosen": "№1",
+        "picker": false
+      },
+      {
+        "dx": 12,
+        "chosen": "№1",
+        "picker": false
+      },
+      {
+        "dx": 24,
+        "chosen": "№2",
+        "picker": false
+      }
+    ]
+  },
+  "480": {
+    "width": 5.015625,
+    "height": 5.015625,
+    "gap": 5.03125,
+    "taps": [
+      {
+        "dx": 0,
+        "chosen": "№1",
+        "picker": false
+      },
+      {
+        "dx": 8,
+        "chosen": "№2",
+        "picker": false
+      },
+      {
+        "dx": 12,
+        "chosen": "№2",
+        "picker": false
+      },
+      {
+        "dx": 10,
+        "chosen": "№2",
+        "picker": false
+      }
+    ]
+  },
+  "engine": "edge",
+  "version": "159.0.4402.78",
+  "errors": [],
+  "pendingImport": {
+    "visible": true,
+    "before": "Открыть «Загруженный план»: 30 × 40 м, объектов: 0?",
+    "after": {
+      "badge": "Сохранено",
+      "name": "Загруженный план",
+      "stored": [
+        "Загруженный план"
+      ],
+      "objects": 0,
+      "focus": "fit-view"
+    },
+    "undo": false
+  },
+  "autoCopies": [
+    "Загруженный план — объектов: 0, 1200 м²",
+    "Загруженный план (копия) — объектов: 0, 1200 м²",
+    "Загруженный план (копия) — объектов: 0, 1200 м²"
+  ]
+}
