@@ -32,6 +32,8 @@ test('YM-033 печать выбранной пары с длинными име
     await press('#print-comparison');
     expect(await page.evaluate(()=>window.printRequested)).toBe(true);
     await page.emulateMedia({media:'print'});
+    await expect(page.locator('#comparison-name-a')).toHaveText('А — 2 · '+second.name,{timeout:1500});
+    await expect(page.locator('#comparison-name-b')).toHaveText('Б — 1 · '+first.name);
     await expect(page.locator('.editor-surface')).toBeHidden();
     await expect(page.locator('button:visible,select:visible')).toHaveCount(0);
     const report=page.locator('table:visible');
