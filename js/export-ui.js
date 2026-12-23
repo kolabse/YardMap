@@ -1,4 +1,5 @@
 let planPreviewUrl=null,planPreviewState=null;
+const stalePreviewMessage='План или параметры печати изменены. Обновите предпросмотр.';
 function exportOptions() {
     const value=document.getElementById('export-scale').value;
     return {paper:document.getElementById('export-paper').value||'A4',orientation:document.getElementById('export-orientation').value||'landscape',scale:value===''?'fit':draftNumber(value)};
@@ -9,7 +10,7 @@ function invalidatePlanPreview() {
         document.getElementById('export-preview').hidden=true;
         document.getElementById('export-preview').src='';
         if(planPreviewUrl)URL.revokeObjectURL(planPreviewUrl);planPreviewUrl=null;planPreviewState=null;
-        document.getElementById('export-status').textContent='План или параметры печати изменены. Обновите предпросмотр.';
+        document.getElementById('export-status').textContent=stalePreviewMessage;
     }
 }
 async function preparePlanExport() {
@@ -28,9 +29,11 @@ function downloadPlanBlob(blob,filename) {
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;
     document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function clearExportMessages() {
+function clearExportMessages({keepStale=false}={}) {
     document.getElementById('export-scale').setAttribute('aria-invalid','false');
-    for(const id of ['export-error','export-scale-error','export-status'])document.getElementById(id).textContent='';
+    for(const id of ['export-error','export-scale-error'])document.getElementById(id).textContent='';
+    const status=document.getElementById('export-status');
+    if(!keepStale || status.textContent!==stalePreviewMessage)status.textContent='';
 }
 async function exportAction(action) {
     clearExportMessages();
@@ -95,7 +98,7 @@ for(const [id,action,title,label] of [
 }
 for(const id of ['export-paper','export-orientation','export-scale']){
     document.getElementById(id).addEventListener('input',()=>{
-        clearExportMessages();
+        clearExportMessages({keepStale:true});
         invalidatePlanPreview();
     });
 }
