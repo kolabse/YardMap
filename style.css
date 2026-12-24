@@ -973,6 +973,8 @@ body { padding: 12px; }
     #comparison thead, #comparison th[colspan] { background: none; color: #145633; }
     #comparison thead th, #comparison th[colspan] { border-bottom: 1pt solid #145633; }
 }
+#import-summary { white-space: pre-line; }
+#import-confirmation, #restore-confirmation { overflow-wrap: anywhere; }
 #restore-options { max-height: 35vh; overflow-y: auto; overflow-wrap: anywhere; }
 #restore-options label { display: block; padding: 6px 0; cursor: pointer; }
 

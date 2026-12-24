@@ -319,7 +319,7 @@
                 <label for="import-layouts">Восстановить из резервной копии</label>
                 <input id="import-layouts" type="file" accept=".json,application/json">
                 <div id="restore-confirmation" class="confirmation-panel" hidden>
-                    <p>Выберите варианты. Текущие планы сохранятся, даже если названия совпадают.</p>
+                    <p>Добавление из копии «<bdi id="restore-file"></bdi>». Текущие планы сохранятся, даже если названия совпадают.</p>
                     <div id="restore-options"></div>
                     <p id="restore-summary" role="status"></p>
                     <button id="confirm-restore" type="button">Добавить выбранные</button>
@@ -335,8 +335,8 @@
                 </div>
                 <div id="import-confirmation" class="confirmation-panel" hidden>
                     <p id="import-summary"></p>
-                    <p>Открытие заменит активный вариант. Другие варианты сохранятся. Перед заменой можно скачать JSON активного варианта.</p>
-                    <button id="confirm-import">Заменить текущий план</button>
+                    <p>Замена удалит историю правок активного варианта. Остальные варианты сохранятся. Перед заменой можно скачать JSON активного варианта.</p>
+                    <button id="confirm-import" aria-describedby="import-summary">Заменить текущий план</button>
                     <button id="cancel-import" class="secondary-button">Отмена</button>
                 </div>
             </details>
