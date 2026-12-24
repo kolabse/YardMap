@@ -46,10 +46,22 @@
             <p class="confirmation-panel" id="draft-storage-warning" role="alert" hidden>Черновик может потеряться при перезагрузке. Скопируйте ввод перед уходом.</p>
             <section class="confirmation-panel" id="separate-draft" hidden>
                 <strong>Ввод из прежней версии</strong>
-                <p>План изменился. Эти данные не применены. Скопируйте нужные значения или скачайте их до закрытия вкладки.</p>
+                <p>Эти данные не применены. Скачайте их до закрытия вкладки.</p>
+                <label for="separate-select">Записей в этой вкладке — <b id="separate-count"></b></label>
+                <select id="separate-select" aria-label="Выберите запись"></select>
                 <textarea id="separate-values" aria-label="Неприменённые значения" readonly rows="6"></textarea>
-                <button id="download-separate">Скачать ввод в JSON</button>
-                <button id="discard-separate" class="secondary-button">Удалить сохранённый ввод</button>
+                <button id="download-separate">Скачать все записи в JSON</button>
+                <button id="discard-entry" class="secondary-button">Удалить выбранную</button>
+                <button id="discard-separate" class="secondary-button">Удалить все</button>
+                <p id="separate-error" role="alert" hidden>Не удалось удалить записи. Данные сохранены. Скачайте JSON и повторите попытку.</p>
+                <dialog id="separate-confirm" aria-labelledby="separate-question">
+                    <p id="separate-question"></p>
+                    <p>Это действие нельзя отменить. План останется без изменений.</p>
+                    <form method="dialog">
+                        <button class="secondary-button" autofocus>Отмена</button>
+                        <button id="confirm-separate" value="delete">Удалить</button>
+                    </form>
+                </dialog>
             </section>
             <div class="confirmation-panel" id="conflict-panel" hidden>
                 <button id="save-conflict-copy" hidden>Сохранить правки отдельными копиями</button>

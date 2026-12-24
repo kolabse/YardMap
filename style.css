@@ -114,7 +114,9 @@ body {
 .waiting-card:has(.selected-building) { box-shadow: inset 0 0 0 2px #145633; }
 .waiting-card:has(.locked-building) { cursor: default; }
 .center-column { min-width: 0; }
-#separate-values { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+#separate-values, #separate-select { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+#separate-confirm { max-width: min(360px, 85vw); box-sizing: border-box; overflow-wrap: anywhere; border: 0; border-radius: 12px; }
+#separate-confirm::backdrop { background: #102a2040; }
 .view-controls { padding: 12px; background: white; margin-bottom: 12px; }
 .view-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 .view-buttons button { width: auto; flex: 1; }
@@ -157,7 +159,6 @@ button:disabled { cursor: not-allowed; }
     height: 100%;
 }
 
-/* Стили для легенды */
 .legend-item {
     color: #263238;
     text-align: left;
@@ -299,10 +300,9 @@ select option[disabled] {
     font-size: 14px;
     box-sizing: border-box;
     border: 1px dashed rgba(0, 0, 0, 0.3);
-    box-shadow: 0 0 5px rgba(0,0,0,0.2); /* Добавим тень для лучшей видимости */
+    box-shadow: 0 0 5px rgba(0,0,0,0.2);
 }
 
-/* Верхняя граница */
 .north-border {
     top: calc(var(--plot-top) - var(--border-thickness));
     left: var(--plot-left);
@@ -310,7 +310,6 @@ select option[disabled] {
     height: var(--border-thickness);
 }
 
-/* Правая граница */
 .east-border {
     top: var(--plot-top);
     left: calc(var(--plot-left) + var(--plot-width) - 1px);
@@ -320,7 +319,6 @@ select option[disabled] {
     transform: rotate(180deg);
 }
 
-/* Нижняя граница */
 .south-border {
     top: calc(var(--plot-top) + var(--plot-height));
     left: calc(var(--plot-left));
@@ -328,7 +326,6 @@ select option[disabled] {
     height: var(--border-thickness);
 }
 
-/* Левая граница */
 .west-border {
     top: var(--plot-top);
     left: calc(var(--plot-left) - var(--border-thickness));
@@ -337,21 +334,20 @@ select option[disabled] {
     writing-mode: vertical-rl;
 }
 
-/* Цвета для разных типов границ */
 .border-road {
-    background-color: rgba(139, 69, 19, 0.3); /* коричневый для дороги */
+    background-color: rgba(139, 69, 19, 0.3);
 }
 
 .border-forest {
-    background-color: rgba(34, 139, 34, 0.3); /* зеленый для леса */
+    background-color: rgba(34, 139, 34, 0.3);
 }
 
 .border-neighbor {
-    background-color: rgba(169, 169, 169, 0.3); /* серый для соседа */
+    background-color: rgba(169, 169, 169, 0.3);
 }
 
 .border-ditch {
-    background-color: rgba(0, 191, 255, 0.3); /* голубой для канавы */
+    background-color: rgba(0, 191, 255, 0.3);
 }
 
 .main-container {
@@ -398,13 +394,13 @@ select option[disabled] {
 
 @media (min-height: 1000px) {
     .plot-container {
-        height: 800px; /* Большая высота для высоких экранов */
+        height: 800px;
     }
 }
 
 @media (max-height: 800px) {
     .plot-container {
-        height: 500px; /* Меньшая высота для небольших экранов */
+        height: 500px;
     }
 }
 
@@ -546,7 +542,6 @@ input[type="checkbox"] { min-height: 24px; width: 24px !important; height: 24px;
 .history-tooltip p { margin: 8px 0 0; }
 .history-controls::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
 
-/* Компактная компоновка: полотно начинается сразу под заголовком и панелью вида. */
 body { padding: 12px; }
 .app-title {
     display: flex; align-items: center; gap: 10px; margin: 0 0 12px;
@@ -939,7 +934,7 @@ body { padding: 12px; }
     :is(#delete-variant,#delete-object,#remove-background) {
         background: #fff6f4; color: var(--danger); box-shadow: inset 0 0 0 1px #d79690;
     }
-    :is(#confirm-delete-variant,#confirm-delete-object,#confirm-new-project,#confirm-storage-replacement,#confirm-import),
+    :is(#confirm-delete-variant,#confirm-delete-object,#confirm-new-project,#confirm-storage-replacement,#confirm-import,#confirm-separate),
     :is(#delete-variant,#delete-object,#remove-background):hover {
         color: white; background: var(--danger);
     }
