@@ -80,7 +80,6 @@ test('YM-056 копия без правок и замена проекта',asyn
     await sewer.selectOption('yes');
     await page.click('#plot-settings summary');
     await page.click('#new-project');
-    await page.click('#confirm-new-project');
     await page.click('#draft-continue');
     await expect(sewer).toBeFocused();
     await expect(sewer).toHaveValue('yes');

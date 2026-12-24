@@ -113,12 +113,13 @@ test('YM-074 импорт и новый план требуют явного о�
     await enter(page);
     await page.click('#plot-settings summary');
     await page.click('#new-project');
-    await page.click('#confirm-new-project');
     await page.click('#draft-continue');
     await expect(page.locator('#constraint-minimum')).toBeFocused();
-    await page.click('#confirm-new-project');
+    await page.click('#new-project');
+    await expect(page.locator('#draft-discard')).toHaveText('Отбросить ввод линии');
     await page.click('#draft-discard');
     await expect(page.locator('#new-project-confirmation')).toHaveJSProperty('hidden',true);
+    expect(await page.evaluate(()=>project.plot.width)).toBe(26);
     await expect(page.locator('#constraint-name')).toHaveValue('');
     expect(await lines(page)).toEqual([]);
 });

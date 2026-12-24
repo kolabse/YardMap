@@ -39,6 +39,23 @@ test.beforeEach(async({page})=>{
     await page.click('#export-panel summary');
 });
 
+test('YM-088 новое имя второго сарая и размер решаются отдельно',async({page})=>{
+    await page.click('#new-project');
+    await expect(page.locator('#draft-description')).toContainText('№2');
+    await page.click('#draft-apply');
+    await expect(page.locator('#draft-choice')).toBeHidden();
+    await expect(page.locator('#plot-width')).toHaveValue('24');
+    await page.click('#new-project');
+    await expect(page.locator('#draft-description')).toContainText('24 × 35 м');
+    await page.click('#draft-discard');
+    await expect(page.locator('#new-project')).toBeFocused();
+    await expect(page.locator('#new-project-confirmation')).toBeHidden();
+    await page.waitForFunction(k=>localStorage.getItem(k).includes('Мастерская'),key);
+    await page.reload();
+    expect(await page.evaluate(()=>[project.plot.width,...project.objects.map(o=>o.name)]))
+        .toEqual([20,'Сарай','Мастерская']);
+});
+
 async function output(page,id,button,applied){
     if(id.startsWith('export-')){
         const pending=page.waitForEvent('download',{timeout:10000});

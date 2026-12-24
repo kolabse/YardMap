@@ -1024,16 +1024,36 @@ function newProjectConflict() {
     cancelNewProject('Очистка остановлена из-за конфликта вкладок.');
     return true;
 }
+function resolveBeforeNewProject() {
+    if(pendingDraftAction || propertyDraft) return true;
+    if(nameDraft!==null){
+        cancelNewProject();
+        openPanel('file-panel','project-name');
+        return true;
+    }
+    // Neither applying nor discarding a draft authorizes a later clear.
+    if(!deferProjectChange(()=>openPanel('plot-settings','new-project'),true)) return false;
+    cancelNewProject();
+    document.getElementById('draft-description').textContent+=
+        ' План не будет очищен. Для очистки снова нажмите «Новый проект».';
+    if(pendingDraftAction.constraint)
+        document.getElementById('draft-discard').textContent='Отбросить ввод линии';
+    return true;
+}
 function requestNewProject() {
     cancelNewProject();
-    if(newProjectConflict()) return;
+    if(newProjectConflict() || resolveBeforeNewProject()) return;
     const active=layouts.variants.find(item=>item.id===layouts.activeId);
     if(!active || !project.plot) return;
     cancelDrag();
-    pendingNewProject=confirmationTarget();
+    const dimensions=readDimensions('plot');
+    if(!dimensions) return focusPlotSizeDraft();
+    pendingNewProject={...confirmationTarget(),dimensions};
+    const size=dimensions.map(value=>String(value).replace('.',',')).join(' × ');
     document.getElementById('new-project-summary').textContent=
-        `Очистить вариант «${variantLabel(active)}»? Объектов будет удалено: ${project.objects.length}.`;
+        `Очистить вариант «${variantLabel(active)}»? Объектов будет удалено: ${project.objects.length}. Новый участок — ${size} м.`;
     document.getElementById('new-project-confirmation').hidden=false;
+    document.getElementById('cancel-new-project').focus?.();
 }
 function validNewProjectRequest(request) {
     if(!request || request!==pendingNewProject || newProjectConflict()) return false;
@@ -1043,14 +1063,15 @@ function validNewProjectRequest(request) {
     }
     return true;
 }
-function confirmNewProject(request=pendingNewProject) {
-    if(!validNewProjectRequest(request) || deferProjectChange(()=>confirmNewProject(request),true)) return;
-    const dimensions=readDimensions('plot');
-    if(!dimensions) return;
+function confirmNewProject() {
+    const request=pendingNewProject;
+    if(!validNewProjectRequest(request) || resolveBeforeNewProject()) return;
+    const {dimensions}=request;
+    if(!readDimensions('plot')) return;
     withStorageLock(()=>{
         if(!validNewProjectRequest(request)) return;
         if(activeDrag || objectPanelDirty || plotSizeDirty || contourDirty || backgroundDirty ||
-            assessmentPanelDirty || constraintDirty || propertyDraft ||
+            assessmentPanelDirty || constraintDirty || propertyDraft || nameDraft!==null ||
             dimensions.some((value,i)=>value!==draftNumber(document.getElementById(plotSizeIds[i]).value))){
             cancelNewProject(staleProjectMessage);
             return;
