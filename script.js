@@ -211,6 +211,7 @@ function objectFieldValues() {
     return JSON.stringify([...basicFields,...assessmentObjectFields].map(key=>draftValue(document.getElementById('object-'+key))));
 }
 function refreshDraftStatus() {
+    YardMap.checkDraftSpace?.();
     draftActions.hidden = !objectPanelDirty || !!propertyDraft;
     showSaveStatus(committedSaveStatus.state,committedSaveStatus.text);
 }
