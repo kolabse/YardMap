@@ -94,6 +94,10 @@
             ...constraints.map((c,i)=>({id:'Л'+(i+1),x:(c.x1+c.x2)/2,y:(c.y1+c.y2)/2,value:c.name}))
         ];
         const requested=options.scale??'fit';
+        // A 1 mm span leaves room for both 0.4 mm outlines, even at 150 dpi.
+        // Check the plot itself, not the extent of external objects and lines.
+        const minSpanMm=1;
+        const maximumScale=Math.min(project.plot.width,project.plot.length)*1000/minSpanMm;
         let legendHeight=baseLegend,scale,factor,tx,ty,labels,rows;
         const columnWidth=(widthMm-20)/2;
         // Grow the key only when needed. Recheck collisions after the drawing moves.
@@ -101,9 +105,17 @@
             const availableHeight=heightMm-48-legendHeight-headerExtra;
             if(availableHeight<30)throw new Error('Расшифровка номеров не помещается. Выберите больший лист или сократите названия.');
             const minimumScale=Math.max((right-left)*1000/availableWidth,(bottom-top)*1000/availableHeight);
-            scale=requested==='fit'?Math.max(10,Math.ceil(minimumScale/10)*10):requested;
+            const fitScale=Math.max(10,Math.ceil(minimumScale/10)*10);
+            scale=requested==='fit'?fitScale:requested;
             if(!Number.isFinite(scale)||scale<=0)throw new PlanScaleError('Введите положительное число или очистите поле для автоматического подбора.');
-            if(scale+1e-9<minimumScale)throw new PlanScaleError(`План не помещается. Укажите знаменатель от ${Math.ceil(minimumScale)} (1:${Math.ceil(minimumScale)}) или очистите поле.`);
+            if(minimumScale>maximumScale)
+                throw new PlanScaleError('При вписывании плана границы участка неразличимы. Выберите больший лист, смените ориентацию или проверьте удалённые объекты и линии.');
+            const hint=fitScale<=maximumScale?' Либо очистите поле для автоматического подбора.':'';
+            if(scale>maximumScale){
+                const reason='На листе границы участка неразличимы. Ширина или длина участка меньше 1 мм.';
+                throw new PlanScaleError(reason+` Укажите знаменатель не больше ${maximumScale}.`+hint);
+            }
+            if(scale+1e-9<minimumScale)throw new PlanScaleError(`План не помещается. Укажите знаменатель от ${Math.ceil(minimumScale)} (1:${Math.ceil(minimumScale)}).`+hint);
             factor=1000/scale;
             tx=15-left*factor+(availableWidth-(right-left)*factor)/2;
             ty=27+headerExtra-top*factor+(availableHeight-(bottom-top)*factor)/2;
@@ -133,9 +145,10 @@
         if(background?.visible&&!background.dataUrl)throw new Error('Изображение подложки отсутствует. Загрузите его повторно или скройте подложку.');
         const text=(x,y,value,size=3,extra='')=>`<text x="${number(x)}" y="${number(y)}" font-size="${number(size)}" ${extra}>${escapeXml(value)}</text>`;
         const points=api.plotEdges(project.plot).map(e=>`${number(e.a.x)},${number(e.a.y)}`).join(' ');
+        const scaleLabel=`1:${scale}`;
         const parts=[`<svg xmlns="http://www.w3.org/2000/svg" width="${widthMm}mm" height="${heightMm}mm" viewBox="0 0 ${widthMm} ${heightMm}">`,
             '<rect width="100%" height="100%" fill="white"/>',`<g font-family="Arial, sans-serif" fill="#263238">`,
-            ...titleRows.map((row,i)=>text(10,12+i*6,row,5)),text(10,19+headerExtra,`${paper} · ${orientation==='landscape'?'альбомная':'книжная'} · ${widthMm} × ${heightMm} мм · Масштаб 1:${number(scale)} · Участок ${api.plotArea(project.plot).toFixed(2)} м²`),
+            ...titleRows.map((row,i)=>text(10,12+i*6,row,5)),text(10,19+headerExtra,`${paper} · ${orientation==='landscape'?'альбомная':'книжная'} · ${widthMm} × ${heightMm} мм · Масштаб ${scaleLabel} · Участок ${api.plotArea(project.plot).toFixed(2)} м²`),
             `<defs><clipPath id="plot-clip"><polygon points="${points}"/></clipPath></defs>`,
             `<g transform="translate(${number(tx)} ${number(ty)}) scale(${number(factor)})">`,
             `<polygon points="${points}" fill="#f0f7ed"/>`];
@@ -162,7 +175,7 @@
         const world=scale*.04,unit=10**Math.floor(Math.log10(world)),barMetres=Math.floor(world/unit)*unit,barWidth=barMetres*factor;
         const barY=heightMm-10;parts.push(`<line x1="10" y1="${barY}" x2="${number(10+barWidth)}" y2="${barY}" stroke="black" stroke-width=".7"/>`,text(10,barY-3,`Масштабная линейка: ${number(barMetres)} м`,2.8));
         parts.push(text(widthMm/2,barY,`В ожидании: ${project.objects.length-placed.length}. Печать: 100%, без подгонки.`,2.8),'</g></svg>');
-        return {svg:parts.join('\n'),widthMm,heightMm,scale,paper,orientation};
+        return {svg:parts.join('\n'),widthMm,heightMm,scale,scaleLabel,paper,orientation};
     }
     const api={buildPlanSvg,PlanScaleError,escapeXml,pngWithResolution,buildPrintDocument};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;else Object.assign(globalThis.YardMap ||= {},api);
