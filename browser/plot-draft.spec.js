@@ -134,12 +134,16 @@ test('YM-063 JSON, импорт и создание нового проекта'
     await page.click('#plot-settings summary');
     await width.fill('27');
     await page.click('#new-project');
-    await page.click('#confirm-new-project');
     await page.click('#draft-continue');
     await expect(width).toBeFocused();
     expect(await page.evaluate(()=>project.objects.length)).toBe(1);
-    await page.click('#confirm-new-project');
+    await page.click('#new-project');
     await page.click('#draft-discard');
+    await expect(page.locator('#new-project-confirmation')).toHaveJSProperty('hidden',true);
+    expect(await page.evaluate(()=>[project.objects.length,project.plot.width])).toEqual([1,26]);
+    await page.click('#new-project');
+    await expect(page.locator('#new-project-summary')).toContainText('26 ×');
+    await page.click('#confirm-new-project');
     await expect(page.locator('#new-project-confirmation')).toHaveJSProperty('hidden',true);
     expect(await page.evaluate(()=>[project.objects.length,project.plot.width])).toEqual([0,26]);
 });

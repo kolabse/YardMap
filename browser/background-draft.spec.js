@@ -25,6 +25,15 @@ test.beforeEach(async({page})=>{
     await page.fill('#background-x','4');
 });
 
+test('YM-088 применение подложки сохраняет текущий план',async({page})=>{
+    await page.click('#plot-settings summary');
+    await page.click('#new-project');
+    await expect(page.locator('#draft-description')).toContainText('plan.png');
+    await page.click('#draft-apply');
+    await expect(page.locator('#new-project-confirmation')).toBeHidden();
+    expect(await page.evaluate(()=>project.background.x)).toBe(4);
+});
+
 test('YM-069 закрепление, продолжение и отмена',async({page})=>{
     await page.click('#lock-background');
     await expect(page.locator('#draft-choice')).toBeVisible();

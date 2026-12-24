@@ -16,6 +16,17 @@ async function open(page){
     return plan;
 }
 
+test('YM-088 применение контура не создаёт прямоугольный проект',async({page})=>{
+    await open(page);
+    await page.fill(x,'18');
+    await page.click('#plot-settings summary');
+    await page.click('#new-project');
+    await expect(page.locator('#draft-description')).toContainText('контур');
+    await page.click('#draft-apply');
+    await expect(page.locator('#new-project-confirmation')).toBeHidden();
+    expect(await page.evaluate(()=>project.plot.kind)).toBe('polygon');
+});
+
 test('YM-068 точные поля и состав вершин до применения',async({page})=>{
     const plan=await open(page);
     const badge=page.locator('#save-badge'),before=await state(page);

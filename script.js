@@ -1,4 +1,3 @@
-// UI/controller state is deliberately separate from serializable project data.
 let project = YardMap.createProject();
 let layouts = YardMap.createLayoutCollection(project);
 const emptyWorkspace = JSON.stringify(layouts);
@@ -248,13 +247,12 @@ function focusDraftField() {
 function deferProjectChange(action,stopAfterApply=false) {
     if (constraintDirty && !propertyDraft) {
         if (pendingDraftAction) return true;
-        const stopAfterAdd=stopAfterApply;
-        pendingDraftAction={action,constraint:true,stopAfterAdd};
+        pendingDraftAction={action,constraint:true,stopAfterApply};
         document.getElementById('variant-select').value=layouts.activeId;
         document.getElementById('draft-description').textContent=
             constraintLabel()+' ещё не добавлена в вариант «'+project.name+'».'+
-            (stopAfterAdd?' После добавления останетесь в текущем плане.':'');
-        document.getElementById('draft-apply').textContent=stopAfterAdd?'Добавить линию':'Добавить линию и продолжить';
+            (stopAfterApply?' После добавления останетесь в текущем плане.':'');
+        document.getElementById('draft-apply').textContent=stopAfterApply?'Добавить линию':'Добавить линию и продолжить';
         document.getElementById('draft-discard').textContent='Отбросить ввод линии и продолжить';
         draftChoice.showModal();
         return true;
@@ -300,14 +298,14 @@ function deferForDraft(action,{stopAfterApply=false,includeAssessment=false,shap
 }
 function resolveDraft(decision) {
     if (!pendingDraftAction) return;
-    const {action,stopAfterApply,assessment,size,quickClose,contour,shapeChange,background,imageAction,constraint,stopAfterAdd}=pendingDraftAction;
+    const {action,stopAfterApply,assessment,size,quickClose,contour,shapeChange,background,imageAction,constraint}=pendingDraftAction;
     draftChoice.close();
     document.getElementById('draft-discard').textContent='Отбросить правки';
     pendingDraftAction=null;
     if (constraint) {
         if (decision==='continue') return focusConstraintDraft();
         if (decision==='discard') resetConstraintDraft();
-        else if (!addAssessmentConstraint() || stopAfterAdd) return;
+        else if (!addAssessmentConstraint() || stopAfterApply) return;
         return action();
     }
     if (quickClose) {
@@ -361,7 +359,6 @@ function resolveDraft(decision) {
             if (!invalidProperty) focusDraftField();
             return;
         }
-        // Applying creates a new history entry and clears redo.
         if (stopAfterApply) return;
     }
     action();
@@ -436,7 +433,6 @@ document.getElementById('save-properties').addEventListener('click', () => {
     else if (applyObjectProperties()) closeProperties(false);
 });
 let pendingPlacement = null;
-// Ruler points belong to the view, never to the saved project or its history.
 const rulerButton = document.getElementById('ruler-mode');
 let ruler = null;
 function setRuler(enabled) {
@@ -682,7 +678,6 @@ document.getElementById('cancel-restore').addEventListener('click',cancelProject
 document.getElementById('confirm-restore').addEventListener('click',confirmRestore);
 document.getElementById('confirm-import').addEventListener('click', confirmProjectImport);
 document.getElementById('cancel-import').addEventListener('click', cancelProjectImport);
-// Catalog preferences stay outside project snapshots and undo history.
 const catalogSizes = new Map();
 document.getElementById('building-type').addEventListener('change', () => {
     document.getElementById('building-size-controls').style.display = 'block';
@@ -694,7 +689,7 @@ document.getElementById('cancel-new-project').addEventListener('click',()=>{
     cancelNewProject();
     document.getElementById('new-project').focus?.();
 });
-document.getElementById('confirm-new-project').addEventListener('click',()=>confirmNewProject());
+document.getElementById('confirm-new-project').addEventListener('click',confirmNewProject);
 function currentPlotSizes() {
     return [String(project.plot?.width ?? 20),String(project.plot?.length ?? 35)];
 }
@@ -1024,16 +1019,35 @@ function newProjectConflict() {
     cancelNewProject('Очистка остановлена из-за конфликта вкладок.');
     return true;
 }
+function resolveBeforeNewProject() {
+    if(pendingDraftAction || propertyDraft) return true;
+    if(nameDraft!==null){
+        cancelNewProject();
+        openPanel('file-panel','project-name');
+        return true;
+    }
+    if(!deferProjectChange(()=>openPanel('plot-settings','new-project'),true)) return false;
+    cancelNewProject();
+    document.getElementById('draft-description').textContent+=
+        ' План не будет очищен. Для очистки снова нажмите «Новый проект».';
+    if(pendingDraftAction.constraint)
+        document.getElementById('draft-discard').textContent='Отбросить ввод линии';
+    return true;
+}
 function requestNewProject() {
     cancelNewProject();
-    if(newProjectConflict()) return;
+    if(newProjectConflict() || resolveBeforeNewProject()) return;
     const active=layouts.variants.find(item=>item.id===layouts.activeId);
     if(!active || !project.plot) return;
     cancelDrag();
-    pendingNewProject=confirmationTarget();
+    const dimensions=readDimensions('plot');
+    if(!dimensions) return focusPlotSizeDraft();
+    pendingNewProject={...confirmationTarget(),dimensions};
+    const size=dimensions.map(value=>String(value).replace('.',',')).join(' × ');
     document.getElementById('new-project-summary').textContent=
-        `Очистить вариант «${variantLabel(active)}»? Объектов будет удалено: ${project.objects.length}.`;
+        `Очистить вариант «${variantLabel(active)}»? Объектов будет удалено: ${project.objects.length}. Новый участок — ${size} м.`;
     document.getElementById('new-project-confirmation').hidden=false;
+    document.getElementById('cancel-new-project').focus?.();
 }
 function validNewProjectRequest(request) {
     if(!request || request!==pendingNewProject || newProjectConflict()) return false;
@@ -1043,21 +1057,21 @@ function validNewProjectRequest(request) {
     }
     return true;
 }
-function confirmNewProject(request=pendingNewProject) {
-    if(!validNewProjectRequest(request) || deferProjectChange(()=>confirmNewProject(request),true)) return;
-    const dimensions=readDimensions('plot');
-    if(!dimensions) return;
+function confirmNewProject() {
+    const request=pendingNewProject;
+    if(!validNewProjectRequest(request) || resolveBeforeNewProject()) return;
+    const {dimensions}=request;
+    if(!readDimensions('plot')) return;
     withStorageLock(()=>{
         if(!validNewProjectRequest(request)) return;
         if(activeDrag || objectPanelDirty || plotSizeDirty || contourDirty || backgroundDirty ||
-            assessmentPanelDirty || constraintDirty || propertyDraft ||
+            assessmentPanelDirty || constraintDirty || propertyDraft || nameDraft!==null ||
             dimensions.some((value,i)=>value!==draftNumber(document.getElementById(plotSizeIds[i]).value))){
             cancelNewProject(staleProjectMessage);
             return;
         }
         const next=YardMap.createProject();
         YardMap.setPlot(next,...dimensions);
-        // Do not discard the current editor or its history if the write loses a race.
         if(!storageBlocked){
             const result=projectStore.save(currentLayouts(next));
             if(result.conflict){

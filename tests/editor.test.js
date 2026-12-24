@@ -988,6 +988,46 @@ test('YM-087 recheck storage after waiting for a lock and reject a new request d
     assert.equal(app.get('new-project-confirmation').hidden,true);
     assert.equal(app.get('save-badge').dataset.state,'conflict');
 });
+for(const field of ['objectPanelDirty','assessmentPanelDirty','constraintDirty','contourDirty','backgroundDirty','plotSizeDirty']){
+    test('YM-088 discard only resolves '+field,()=>{
+        const storage=memoryStorage(), app=editor({storage});
+        app.add();
+        if(field==='backgroundDirty') app.run("project.background={name:'plan.png',pixelWidth:20,pixelHeight:35,metresPerPixel:1,x:0,y:0,opacity:.5,locked:false,visible:true};renderBackgroundControls()");
+        const snapshot=()=>app.run('JSON.stringify([project,history.counts()])');
+        const before=snapshot(), writes=storage.writes;
+        app.run(field+'=true;requestNewProject()');
+        assert.equal(app.get('draft-choice').open,true);
+        assert.equal(app.get('new-project-confirmation').hidden,true);
+        app.run("resolveDraft('discard');confirmNewProject()");
+        assert.equal(app.run(field),false);
+        assert.equal(snapshot(),before);
+        assert.equal(storage.writes,writes);
+    });
+}
+test('YM-088 applying size retains object and requires separate confirmation with final size',()=>{
+    const app=editor();
+    app.add();
+    app.get('plot-width').value='24';
+    app.run("trackPlotSize('plot-width');requestNewProject();resolveDraft('apply');confirmNewProject()");
+    assert.equal(app.state().plot.width,24);
+    assert.equal(app.state().objects.length,1);
+    app.run('requestNewProject()');
+    assert.match(app.get('new-project-summary').textContent,/24 × 35 м/);
+    app.run('confirmNewProject()');
+    assert.equal(app.state().objects.length,0);
+    assert.equal(app.state().plot.width,24);
+});
+test('YM-088 a second draft cannot continue the previous clearing request',()=>{
+    const app=editor();
+    app.add();
+    app.run("requestNewProject();assessmentPanelDirty=true;objectPanelDirty=true;confirmNewProject();resolveDraft('discard')");
+    assert.equal(app.run('assessmentPanelDirty'),true);
+    assert.equal(app.get('draft-choice').open,false);
+    assert.equal(app.get('new-project-confirmation').hidden,true);
+    app.run("requestNewProject();resolveDraft('discard');confirmNewProject()");
+    assert.equal(app.state().objects.length,1);
+});
+
 test('YM-087 failed write retains plan and history',()=>{
     const storage=memoryStorage(),app=editor({storage});
     app.add();
@@ -1235,8 +1275,8 @@ test('new project has explicit confirmation and cancellation retains current obj
     app.get('cancel-new-project').listeners.click();
     assert.equal(app.get('new-project-confirmation').hidden, true);
     assert.equal(JSON.stringify(app.state()), before);
-    app.get('new-project').listeners.click();
     app.get('plot-width').value = '25.5'; app.get('plot-length').value = '40';
+    app.get('new-project').listeners.click();
     app.get('north-side').value = 'road';
     app.get('confirm-new-project').listeners.click();
     assert.equal(app.state().objects.length, 0);

@@ -50,6 +50,34 @@ test('YM-087 после отмены только новое подтвержд�
     expect(await page.evaluate(()=>layouts.variants.map(v=>v.project.objects.length))).toEqual([1,0]);
 });
 
+test('YM-088 Esc, ошибка размера и отдельное подтверждение после применения',async({page},info)=>{
+    await page.fill('#plot-width','24');
+    await page.click('#new-project');
+    await expect(page.locator('#draft-description')).toContainText('24 × 35 м');
+    if(process.env.SHOTS88 && info.project.name==='touch')
+        await page.locator('#draft-choice').screenshot({path:'../docs/reports/ym088/choice.png'});
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#plot-width')).toBeFocused();
+    await page.fill('#plot-width','0');
+    await page.click('#new-project');
+    await page.click('#draft-apply');
+    await expect(page.locator('#plot-width')).toHaveAttribute('aria-invalid','true');
+    await page.fill('#plot-width','24');
+    await page.click('#new-project');
+    await page.click('#draft-apply');
+    await expect(page.locator(panel)).toHaveJSProperty('hidden',true);
+    await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).variants[1].project.plot.width===24,key);
+    await page.reload();
+    expect(await page.evaluate(()=>project.objects.length)).toBe(1);
+    await page.click('#plot-settings summary');
+    await page.click('#new-project');
+    await expect(page.locator('#new-project-summary')).toContainText('24 × 35 м');
+    await expect(page.locator('#cancel-new-project')).toBeFocused();
+    await page.click('#confirm-new-project');
+    await page.waitForFunction(()=>project.objects.length===0);
+    expect(await page.evaluate(()=>project.plot.width)).toBe(24);
+});
+
 test('YM-087 запись во второй вкладке блокирует очистку',async({page,context})=>{
     const other=await context.newPage();
     await other.goto('/');
