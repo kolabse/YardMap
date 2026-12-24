@@ -320,8 +320,12 @@ test('background controls preserve object geometry, undo calibration and export 
 });
 test('print preview is invalidated when the plan changes',()=>{
     const app=editor();assert.equal(app.run('typeof planExportKey'),'function');
-    app.run('planPreviewState=planExportKey()');app.get('export-preview').hidden=false;
+    app.run('planPreviewState=planExportKey();planPreviewBlob=new Blob(["preview"])');app.get('export-preview').hidden=false;
+    assert.equal(app.run('outputRaster({sourceKey:planExportKey()})===planPreviewBlob'),true);
+    app.run('planRaster=()=>"render"');
+    assert.equal(app.run('outputRaster({sourceKey:"changed"})'),'render');
     app.add();assert.equal(app.get('export-preview').hidden,true);
+    assert.equal(app.run('planPreviewBlob'),null);
 });
 test('moving a polygon vertex updates area and checks; selecting a check highlights its edge',()=>{
     const app=editor();app.run('plotDraftRows[0].fields.minimum.value="4";applyPlotContour()');app.add();app.place(3,3);

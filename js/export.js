@@ -27,8 +27,8 @@
     }
     class PlanScaleError extends Error {}
     // Work in paper millimetres so that labels stay readable at every scale.
-    function placeLabels(items,obstacles,bounds){
-        const occupied=obstacles.slice();
+    function placeLabels(notes,items,bounds){
+        const occupied=[];
         function reserve(x,y,width){
             const box={left:x-width/2,right:x+width/2,top:y-2.2,bottom:y+2.2};
             if(box.left<bounds.left || box.right>bounds.right || box.top<bounds.top || box.bottom>bounds.bottom ||
@@ -36,7 +36,27 @@
             occupied.push(box);
             return true;
         }
-        return items.map(({x,y,name,id},index)=>{
+        function nearby(x,y,width,steps){
+            for(let step=1;step<=steps;step++){
+                for(const [dx,dy] of [[0,step],[0,-step],[-step,0],[step,0],[-step,-step],[step,-step],[-step,step],[step,step]]){
+                    const cx=x+dx*4,cy=y+dy*5;
+                    if(reserve(cx,cy,width))return {x:cx,y:cy,sourceX:x,sourceY:y};
+                }
+            }
+        }
+        // Dimensions take precedence over constraint names, then object labels.
+        // Reserve the same boxes for all three, including displaced markers.
+        const annotations=notes.map(({x,y,value,id})=>{
+            const width=2.7*[...value].length+1;
+            if(reserve(x,y,width))return {x,y,label:value};
+            const shifted=nearby(x,y,width,2);
+            if(shifted)return {...shifted,label:value};
+            const markerWidth=2.7*id.length+1;
+            const position=reserve(x,y,markerWidth)?{x,y}:nearby(x,y,markerWidth,39);
+            if(!position)throw new Error('Для подписей мало места. Выберите больший лист или измените ориентацию.');
+            return {...position,label:id,key:id+' '+value};
+        });
+        const objects=items.map(({x,y,name,id},index)=>{
             const full=id+' '+name;
             const fullWidth=2.7*[...full].length+1;
             const crowded=items.some((item,i)=>i!==index && Math.abs(item.y-y)<4.4 &&
@@ -44,14 +64,11 @@
             if(!crowded && reserve(x,y,fullWidth))return {x,y,label:full};
             const width=3+id.length*1.7;
             if(reserve(x,y,width))return {x,y,label:id,key:full};
-            for(let step=1;step<40;step++){
-                for(const [dx,dy] of [[0,-step],[0,step],[-step,0],[step,0],[-step,-step],[step,-step],[-step,step],[step,step]]){
-                    const cx=x+dx*4,cy=y+dy*5;
-                    if(reserve(cx,cy,width))return {x:cx,y:cy,label:id,key:full,sourceX:x,sourceY:y};
-                }
-            }
+            const position=nearby(x,y,width,39);
+            if(position)return {...position,label:id,key:full};
             throw new Error('Для подписей мало места. Выберите больший лист или измените ориентацию.');
         });
+        return [...annotations,...objects];
     }
     function buildPlanSvg(project,options={}) {
         const api=typeof module!=='undefined'&&module.exports?{...require('./catalog.js'),...require('./shapes.js'),...require('./geometry.js')}:globalThis.YardMap;
@@ -73,8 +90,8 @@
         const edges=api.plotEdges(project.plot);
         const ids=new Map(project.objects.map((object,index)=>[object,'№'+(index+1)]));
         const notes=[
-            ...edges.map(e=>({x:(e.a.x+e.b.x)/2,y:(e.a.y+e.b.y)/2,value:`${e.length.toFixed(2)} м${e.border?' · '+api.borderLabels[e.border]:''}`})),
-            ...constraints.map(c=>({x:(c.x1+c.x2)/2,y:(c.y1+c.y2)/2,value:c.name}))
+            ...edges.map((e,i)=>({id:'С'+(i+1),x:(e.a.x+e.b.x)/2,y:(e.a.y+e.b.y)/2,value:`${e.length.toFixed(2)} м${e.border?' · '+api.borderLabels[e.border]:''}`})),
+            ...constraints.map((c,i)=>({id:'Л'+(i+1),x:(c.x1+c.x2)/2,y:(c.y1+c.y2)/2,value:c.name}))
         ];
         const requested=options.scale??'fit';
         let legendHeight=baseLegend,scale,factor,tx,ty,labels,rows;
@@ -90,15 +107,12 @@
             factor=1000/scale;
             tx=15-left*factor+(availableWidth-(right-left)*factor)/2;
             ty=27+headerExtra-top*factor+(availableHeight-(bottom-top)*factor)/2;
-            const obstacles=notes.map(n=>{
-                const x=tx+n.x*factor,y=ty+n.y*factor-1.6,w=[...n.value].length*1.4;
-                return {left:x-w,right:x+w,top:y-3.5,bottom:y+1.5};
-            });
-            labels=placeLabels(placed.map((o,i)=>{
+            const annotations=notes.map(n=>({...n,x:tx+n.x*factor,y:ty+n.y*factor-2.5}));
+            labels=placeLabels(annotations,placed.map((o,i)=>{
                 const r=rects[i];
                 return {x:tx+(r.left+r.right)*factor/2,y:ty+(r.top+r.bottom)*factor/2,
                     name:(o.assessment?.ownership==='neighbor'?'Сосед: ':'')+o.name,id:ids.get(o)};
-            }),obstacles,{left:10,right:widthMm-10,top:23+headerExtra,bottom:heightMm-legendHeight-17});
+            }),{left:10,right:widthMm-10,top:22+headerExtra,bottom:heightMm-legendHeight-17});
             rows=[[],[]];
             for(const {key} of labels)if(key){
                 const chars=[...key];
@@ -138,8 +152,7 @@
         const halo='text-anchor="middle" paint-order="stroke" stroke="white" stroke-width=".65"';
         for(const l of labels)if(l.sourceX!==undefined)
             parts.push(`<path d="M${number(l.sourceX)} ${number(l.sourceY)} L${number(l.x)} ${number(l.y)}" stroke="#37474f" stroke-width=".25"/>`);
-        for(const n of notes)parts.push(text(tx+n.x*factor,ty+n.y*factor-1.6,n.value,2.7,halo));
-        for(const l of labels)parts.push(text(l.x,l.y+.9,l.label,2.6,halo));
+        labels.forEach((l,i)=>parts.push(text(l.x,l.y+.9,l.label,i<notes.length?2.7:2.6,halo)));
         const legendY=heightMm-legendHeight-12;
         parts.push(text(10,legendY,'Легенда',3.5));
         types.forEach((type,i)=>{const x=10+(i%2)*(widthMm/2),y=legendY+6+Math.floor(i/2)*5;parts.push(`<rect x="${x}" y="${y-3}" width="3" height="3" fill="${api.definitions[type].color}"/>`,text(x+5,y,`${api.definitions[type].name}: ${placed.filter(o=>o.type===type).length}`));});

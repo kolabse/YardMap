@@ -3,6 +3,20 @@ const m=require('../js/model'),files=require('../js/project-file'),g=require('..
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jk9sAAAAASUVORK5CYII=';
 const image={name:'Схема.png',dataUrl:png,pixelWidth:100,pixelHeight:80};
 function plan(){const p=m.createProject();m.setPlot(p,20,35);return p;}
+test('YM-085 coincident constraint labels retain their legend keys and original geometry',()=>{
+ const p=plan();
+ p.assessment.constraints=['Проезд','Длинная линия & '+'Ш'.repeat(175)].map((name,i)=>({
+  id:'line-'+(i+1),name,kind:'restriction',x1:0,y1:0,x2:20,y2:0,minimum:1
+ }));
+ const before=files.serializeProject(p);
+ const {svg,scale}=g.buildPlanSvg(p,{scale:300});
+ assert.equal(scale,300);
+ assert.equal(svg.match(/<line x1="0" y1="0" x2="20" y2="0"/g).length,2);
+ assert.match(svg,/>Л2<\/text>/);
+ assert.match(svg,/>Л2 Длинная линия &amp; /);
+ assert.equal((svg.match(/Ш/g)||[]).length,175);
+ assert.equal(files.serializeProject(p),before);
+});
 test('print key preserves editor numbers and escapes names for overlapping objects',()=>{
  const p=plan();
  m.addObject(p,'house',4,4);

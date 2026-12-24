@@ -1,4 +1,4 @@
-let planPreviewUrl=null,planPreviewState=null;
+let planPreviewUrl=null,planPreviewState=null,planPreviewBlob=null;
 const stalePreviewMessage='План или параметры печати изменены. Обновите предпросмотр.';
 function exportOptions() {
     const value=document.getElementById('export-scale').value;
@@ -9,7 +9,8 @@ function invalidatePlanPreview() {
     if(planPreviewState&&planPreviewState!==planExportKey()) {
         document.getElementById('export-preview').hidden=true;
         document.getElementById('export-preview').src='';
-        if(planPreviewUrl)URL.revokeObjectURL(planPreviewUrl);planPreviewUrl=null;planPreviewState=null;
+        if(planPreviewUrl)URL.revokeObjectURL(planPreviewUrl);
+        planPreviewUrl=planPreviewState=planPreviewBlob=null;
         document.getElementById('export-status').textContent=stalePreviewMessage;
     }
 }
@@ -62,7 +63,11 @@ async function planRaster(result) {
         return new Blob([YardMap.pngWithResolution(new Uint8Array(await blob.arrayBuffer()),150)],{type:'image/png'});
     } finally {URL.revokeObjectURL(url);}
 }
-function downloadPlanPng() {return exportAction(async()=>{const result=await preparePlanExport();downloadPlanBlob(await planRaster(result),'yardmap-plan.png');});}
+function outputRaster(result) {
+    // A second canvas render can change antialiasing on slanted edges.
+    return planPreviewBlob && result.sourceKey===planPreviewState ? planPreviewBlob : planRaster(result);
+}
+function downloadPlanPng() {return exportAction(async()=>{const result=await preparePlanExport();downloadPlanBlob(await outputRaster(result),'yardmap-plan.png');});}
 function previewPlan() {
     return exportAction(async()=>{
         const result=await preparePlanExport(),raster=await planRaster(result);
@@ -74,13 +79,13 @@ function previewPlan() {
             return null;
         }
         if(planPreviewUrl)URL.revokeObjectURL(planPreviewUrl);
-        planPreviewUrl=URL.createObjectURL(raster);planPreviewState=result.sourceKey;
+        planPreviewUrl=URL.createObjectURL(raster);planPreviewState=result.sourceKey;planPreviewBlob=raster;
         const preview=document.getElementById('export-preview');preview.src=planPreviewUrl;preview.hidden=false;return result;
     });
 }
 function printPlan() {
     return exportAction(async()=>{
-        const result=await preparePlanExport(),raster=await planRaster(result);
+        const result=await preparePlanExport(),raster=await outputRaster(result);
         if(result.sourceKey!==planExportKey())throw new Error('План изменился во время подготовки печати. Повторите действие.');
         const frame=document.createElement('iframe');frame.className='print-frame';frame.title='Печатный план';document.body.appendChild(frame);
         const url=URL.createObjectURL(raster);
