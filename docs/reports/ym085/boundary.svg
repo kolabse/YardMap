@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#263238">
+<text x="10" y="12" font-size="5" >Мой участок</text>
+<text x="10" y="19" font-size="3" >A4 · альбомная · 297 × 210 мм · Масштаб 1:260 · Участок 700.00 м²</text>
+<defs><clipPath id="plot-clip"><polygon points="0,0 20,0 20,35 0,35"/></clipPath></defs>
+<g transform="translate(110.038461538 27.1923076923) scale(3.84615384615)">
+<polygon points="0,0 20,0 20,35 0,35" fill="#f0f7ed"/>
+<polygon points="0,0 20,0 20,35 0,35" fill="none" stroke="#263238" stroke-width="0.104"/>
+<rect x="3" y="7" width="1" height="1" fill="rgba(255, 193, 7, 0.7)" stroke="#37474f" stroke-width="0.078"/>
+<rect x="5" y="7" width="1" height="1" fill="rgba(255, 193, 7, 0.7)" stroke="#37474f" stroke-width="0.078"/>
+<line x1="0" y1="0" x2="20" y2="0" stroke="#a1487d" stroke-dasharray="0.26 0.26" stroke-width="0.091"/>
+</g>
+<path d="M148.5 24.6923076923 L148.5 29.6923076923" stroke="#37474f" stroke-width=".25"/>
+<text x="148.5" y="25.5923076923" font-size="2.7" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width=".65">20.00 м</text>
+<text x="186.961538462" y="92.9" font-size="2.7" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width=".65">35.00 м</text>
+<text x="148.5" y="160.207692308" font-size="2.7" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width=".65">20.00 м</text>
+<text x="110.038461538" y="92.9" font-size="2.7" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width=".65">35.00 м</text>
+<text x="148.5" y="30.5923076923" font-size="2.7" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width=".65">Проезд</text>
+<text x="123.5" y="56.9384615385" font-size="2.6" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width=".65">№1</text>
+<text x="131.192307692" y="56.9384615385" font-size="2.6" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width=".65">№2</text>
+<text x="10" y="171" font-size="3.5" >Легенда</text>
+<rect x="10" y="174" width="3" height="3" fill="rgba(255, 193, 7, 0.7)"/>
+<text x="15" y="177" font-size="3" >Сарай: 2</text>
+<text x="10" y="182" font-size="3" >Ограничения: 1 (фиолетовый пунктир).</text>
+<text x="10" y="187" font-size="2.7" >№1 Сарай</text>
+<text x="148.5" y="187" font-size="2.7" >№2 Сарай</text>
+<line x1="10" y1="200" x2="48.4615384615" y2="200" stroke="black" stroke-width=".7"/>
+<text x="10" y="197" font-size="2.8" >Масштабная линейка: 10 м</text>
+<text x="148.5" y="200" font-size="2.8" >В ожидании: 0. Печать: 100%, без подгонки.</text>
+</g></svg>
