@@ -297,7 +297,9 @@
             <details class="input-section" id="file-panel">
                 <summary>Сохранение и открытие JSON</summary>
                 <label for="project-name">Название варианта</label>
-                <input id="project-name" type="text" maxlength="200" value="Мой участок">
+                <input id="project-name" type="text" maxlength="200" value="Мой участок" aria-describedby="project-name-error">
+                <p id="project-name-error" class="field-error" role="alert"></p>
+                <button id="reset-project-name" type="button" class="secondary-button" hidden>Вернуть название</button>
                 <button id="export-project">Скачать текущий вариант (JSON)</button>
                 <button id="export-layouts" type="button" class="secondary-button">Скачать все варианты (JSON)</button>
                 <label for="import-project">Открыть JSON одного варианта</label>

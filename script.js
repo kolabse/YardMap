@@ -611,14 +611,55 @@ document.getElementById('copy-variant').addEventListener('click', copyVariant);
 document.getElementById('delete-variant').addEventListener('click', requestVariantDeletion);
 document.getElementById('confirm-delete-variant').addEventListener('click', confirmVariantDeletion);
 document.getElementById('cancel-delete-variant').addEventListener('click', cancelVariantDeletion);
-document.getElementById('project-name').addEventListener('input', event => {
-    project.name = event.target.value;
-    invalidateStaleConfirmations();
+const projectNameField=document.getElementById('project-name');
+const resetNameButton=document.getElementById('reset-project-name');
+const nameSwitchWarning='Название варианта нужно исправить или вернуть.';
+let nameDraft=null;
+function invalidNameDraft(){
+    return nameDraft!==null && (!nameDraft.trim() || nameDraft.length>200);
+}
+function updateNameFeedback(){
+    const invalid=invalidNameDraft();
+    setFieldError('project-name',invalid ?
+        `Введите название до 200 символов. Одних пробелов недостаточно. Пока используется «${project.name}».` : '');
+    resetNameButton.hidden=!invalid;
+    const status=document.getElementById('variant-status');
+    if(!invalid && status.textContent===nameSwitchWarning) status.textContent='';
+    showSaveStatus(committedSaveStatus.state,committedSaveStatus.text);
+}
+function resetProjectName(){
+    projectNameField.value=project.name;
+    nameDraft=null;
+    updateNameFeedback();
+}
+function cancelProjectName(){
+    resetProjectName();
+    projectNameField.focus();
+}
+resetNameButton.addEventListener('click',cancelProjectName);
+projectNameField.addEventListener('keydown',event=>{
+    if(event.key!=='Escape' || event.isComposing || nameDraft===null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancelProjectName();
+});
+projectNameField.addEventListener('input', event => {
+    nameDraft=event.target.value===project.name ? null : event.target.value;
+    updateNameFeedback();
+    if(nameDraft!==null){
+        if(pendingVariantDeletion) cancelVariantDeletion();
+        if(fileTarget) cancelStaleFile();
+    }
+    YardMap.invalidatePlanPreview?.();
+});
+projectNameField.addEventListener('change',()=>{
+    if(nameDraft===null || invalidNameDraft()) return;
+    project.name=nameDraft;
+    nameDraft=null;
     YardMap.invalidatePlanPreview?.();
     renderVariants();
-    if (!storageBlocked && committedSaveStatus.state !== 'conflict') setSaveStatus('dirty','Название изменено. Сохранение — после завершения ввода.');
+    saveCommittedProject();
 });
-document.getElementById('project-name').addEventListener('change', saveCommittedProject);
 document.getElementById('retry-autosave').addEventListener('click', saveCommittedProject);
 document.getElementById('replace-stored-project').addEventListener('click', () => {
     document.getElementById('storage-replacement-confirmation').hidden = false;
@@ -1321,6 +1362,7 @@ async function readProjectFile(event, backup = false) {
     if (!file) return;
     const request = importRequest;
     const target = confirmationTarget();
+    const originalNameDraft=nameDraft;
     document.getElementById('project-file-status').textContent = 'Чтение файла…';
     try {
         if (backup) {
@@ -1328,7 +1370,7 @@ async function readProjectFile(event, backup = false) {
         } else if (file.size > YardMap.maxProjectFileBytes) throw new Error('Файл проекта слишком большой (максимум 2 МиБ).');
         const text = await file.text();
         if (request === importRequest) {
-            if (!sameTarget(target,confirmationTarget())) {
+            if (nameDraft!==originalNameDraft || !sameTarget(target,confirmationTarget())) {
                 event.target.value = '';
                 cancelStaleFile();
                 return;
@@ -1375,7 +1417,7 @@ function syncProjectFields({keepView = false} = {}) {
     stopPan();
     if (!keepView) resetViewTransform();
     objectPanelId = null; objectPanelDirty = false; cancelObjectDeletion();
-    document.getElementById('project-name').value = project.name;
+    resetProjectName();
     document.getElementById('new-project-confirmation').hidden = true;
     for (const side of ['north','east','south','west']) document.getElementById(`${side}-side`).value = project.plot?.borders[side] || '';
     resetPlotSize();
@@ -1388,6 +1430,7 @@ function requestJson(download) {
 }
 function requestExport(action,title,confirmLabel) {
     const drafts=[];
+    if(invalidNameDraft()) drafts.push(['Название варианта',()=>openPanel('file-panel','project-name')]);
     if(plotSizeDirty){
         const sizes=plotSizeIds.map(id=>document.getElementById(id).value.trim() || '…');
         drafts.push(['Размеры участка — '+sizes.join(' × ')+' м',focusPlotSizeDraft]);
@@ -1411,7 +1454,8 @@ function requestExport(action,title,confirmLabel) {
         exportDialog.close();
         focusField();
     }
-    document.getElementById('export-note').textContent='Будут использованы применённые данные из этой вкладки.'+dimensions;
+    const nameNote=invalidNameDraft() ? ` Название варианта — «${project.name}».` : '';
+    document.getElementById('export-note').textContent='Будут использованы применённые данные из этой вкладки.'+nameNote+dimensions;
     document.getElementById('export-excluded').textContent=drafts.length>1 ?
         'Эти правки не попадут в результат. Выберите раздел, чтобы продолжить редактирование.' :
         'Эти правки останутся в редакторе и не попадут в результат';
@@ -1472,6 +1516,11 @@ function exportProject() {
 }
 
 function showSaveStatus(state,text) {
+    if(nameDraft!==null && ['saved','empty'].includes(state)){
+        state='dirty';
+        text=invalidNameDraft() ? `Название не изменено. Используется «${project.name}».` :
+            'Название изменено. Сохранение — после завершения ввода.';
+    }
     const objectDraft=objectPanelDirty;
     if ((objectDraft || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty) && ['saved','empty'].includes(state)) {
         state='dirty';
@@ -1680,6 +1729,12 @@ function renderComparison() {
 
 function prepareVariantChange() {
     cancelDrag();
+    if(invalidNameDraft()){
+        document.getElementById('variant-status').textContent=nameSwitchWarning;
+        renderVariants();
+        openPanel('file-panel','project-name');
+        return false;
+    }
     try { YardMap.serializeProject(project); }
     catch (error) {
         document.getElementById('variant-status').textContent = error.message;
