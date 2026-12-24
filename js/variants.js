@@ -1,6 +1,17 @@
 (() => {
     const files = typeof module !== 'undefined' && module.exports ? require('./project-file.js') : globalThis.YardMap;
     const maxVariants = 50;
+    function copyVariantName(name,variants) {
+        const used = new Set(variants.map(item=>item.project.name.trim()));
+        const base = name.trim().replace(/ \(копия(?: \d+)?\)$/u,'');
+        for (let n=1; ;n++) {
+            const suffix = n===1 ? ' (копия)' : ` (копия ${n})`;
+            // maxlength counts UTF-16 units. Do not leave half a surrogate pair.
+            const prefix = base.slice(0,200-suffix.length).replace(/[\uD800-\uDBFF]$/,'').trimEnd();
+            const candidate = prefix+suffix;
+            if (!used.has(candidate)) return candidate;
+        }
+    }
     function cloneProject(project) { return files.parseProject(files.serializeProject(project)); }
     function createLayoutCollection(project) {
         return { workspaceVersion: 1, activeId: 'variant-1', nextVariantId: 2, variants: [{ id: 'variant-1', project }] };
@@ -57,7 +68,7 @@
         const sign = Number(magnitude)===0 ? '' : delta>0 ? '+' : '−';
         return sign + magnitude.replace('.',',') + ' ' + unit;
     }
-    const api = { normalizeLayouts, cloneProject, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants, compareSummary, appendLayouts, formatDifference };
+    const api = { normalizeLayouts, cloneProject, copyVariantName, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants, compareSummary, appendLayouts, formatDifference };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else Object.assign(globalThis.YardMap ||= {},api);
 })();

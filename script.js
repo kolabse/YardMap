@@ -1631,6 +1631,10 @@ function confirmStorageReplacement() {
     saveCommittedProject();
 }
 
+function variantLabel(variant) {
+    const plan=variant.id===layouts.activeId ? project : variant.project;
+    return `${layouts.variants.indexOf(variant)+1} · ${plan.name}`;
+}
 function renderVariants() {
     const title = project.name || 'Без названия';
     if (planNameText.textContent !== title) {
@@ -1647,7 +1651,7 @@ function renderVariants() {
         const plan = variant.id === layouts.activeId ? project : variant.project;
         const option = document.createElement('option'); option.value = variant.id;
         const area = plan.plot ? `${Number(YardMap.plotArea(plan.plot).toFixed(2))} м²` : 'без участка';
-        option.textContent = `${plan.name} — объектов: ${plan.objects.length}, ${area}`;
+        option.textContent = `${variantLabel(variant)} — объектов: ${plan.objects.length}, ${area}`;
         select.appendChild(option);
         if (variant.id === layouts.activeId) document.getElementById('active-variant-summary').textContent = `Активный вариант: ${option.textContent}`;
     }
@@ -1659,10 +1663,10 @@ function openComparison() {
     if (layouts.variants.length < 2 || activeDrag) return;
     for (const select of [compareA,compareB]) {
         select.replaceChildren();
-        layouts.variants.forEach(({id,project:plan},index)=>{
+        layouts.variants.forEach(variant=>{
             const option = document.createElement('option');
-            option.value = id;
-            option.textContent = (index+1)+' · '+(id===layouts.activeId ? project : plan).name;
+            option.value = variant.id;
+            option.textContent = variantLabel(variant);
             select.appendChild(option);
         });
     }
@@ -1679,7 +1683,7 @@ function renderComparison() {
         select.dataset.previous = select.value;
         const variant = layouts.variants.find(item=>item.id===select.value);
         const plan = variant.id===layouts.activeId ? project : variant.project;
-        names.push(plan.name);
+        names.push(variantLabel(variant));
         summaries.push(YardMap.compareSummary(plan));
     }
     document.getElementById('comparison-name-a').textContent = 'А — '+names[0];
@@ -1780,14 +1784,15 @@ function copyVariant() {
     if (deferProjectChange(copyVariant)) return;
     if (layouts.variants.length >= YardMap.maxVariants || !prepareVariantChange()) return;
     const plan = YardMap.cloneProject(project);
-    plan.name = project.name.slice(0,190) + ' (копия)';
+    plan.name = YardMap.copyVariantName(project.name,layouts.variants);
     addVariant(plan);
 }
 function requestVariantDeletion() {
     if (layouts.variants.length <= 1) return;
     cancelDrag();
     pendingVariantDeletion = confirmationTarget();
-    document.getElementById('variant-delete-summary').textContent = `Удалить вариант «${project.name}» (${project.objects.length} объектов)?`;
+    const active=layouts.variants.find(item=>item.id===layouts.activeId);
+    document.getElementById('variant-delete-summary').textContent = `Удалить вариант «${variantLabel(active)}» (${project.objects.length} объектов)?`;
     document.getElementById('variant-delete-confirmation').hidden = false;
 }
 function cancelVariantDeletion() {

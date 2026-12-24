@@ -8,6 +8,26 @@ function fixture() {
     const project=model.createProject(); model.setPlot(project,20,35);
     return variants.createLayoutCollection(project);
 }
+test('YM-084 copies of copies reuse the first available suffix without changing the source',()=>{
+    const data=fixture();
+    const original=data.variants[0].project;
+    original.name='Сад (копия)';
+    data.variants.push({id:'variant-3',project:{...original,name:'Сад (копия 3)'}});
+    assert.equal(variants.copyVariantName(original.name,data.variants),'Сад (копия 2)');
+    assert.equal(original.name,'Сад (копия)');
+});
+test('YM-084 conflict copies skip names already in the latest workspace',()=>{
+    const data=fixture();
+    const original=data.variants[0].project.name;
+    let text=variants.serializeLayouts(data);
+    const store=createProjectStore(()=>({getItem:()=>text,setItem:(_,value)=>{text=value;}}));
+    const local=store.load().layouts;
+    data.variants.push({id:'variant-2',project:{...data.variants[0].project,name:original+' (копия)'}});
+    data.nextVariantId=3;
+    text=variants.serializeLayouts(data);
+    const saved=store.saveCopies(local);
+    assert.equal(saved.variants[2].project.name,original+' (копия 2)');
+});
 test('YM-029 backup round-trip retains 1 and 50 variants, contours and images',()=>{
     const data=fixture();
     const image={name:'Фон.png',dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jk9sAAAAASUVORK5CYII=',

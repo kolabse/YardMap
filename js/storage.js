@@ -58,7 +58,7 @@
                     if (item.id !== local.activeId && original.get(item.id) === JSON.stringify(item.project)) continue;
                     if (latest.variants.length >= variants.maxVariants) throw new Error('Достигнут лимит вариантов. Скачайте JSON.');
                     const project = variants.cloneProject(item.project);
-                    project.name = project.name.slice(0,185) + ' (копия)';
+                    project.name = variants.copyVariantName(project.name,latest.variants);
                     const id = 'variant-' + latest.nextVariantId++;
                     latest.variants.push({id,project});
                     if (item.id === local.activeId) latest.activeId = id;
