@@ -352,8 +352,10 @@
                             </div>
                             <p id="plot-summary" role="status"></p>
                             <button id="new-project" class="secondary-button" hidden>Новый проект</button>
+                            <p id="new-project-status" role="status" class="field-error"></p>
                             <div id="new-project-confirmation" class="confirmation-panel" hidden>
-                                <p>Новый проект очистит активный вариант; остальные варианты сохранятся. Перед заменой можно скачать его JSON. Размеры нового участка задайте в полях выше.</p>
+                                <p id="new-project-summary"></p>
+                                <p>История правок этого варианта будет удалена. Отменить очистку нельзя. Остальные варианты сохранятся. Перед очисткой можно скачать JSON.</p>
                                 <button id="confirm-new-project">Создать новый проект</button>
                                 <button id="cancel-new-project" class="secondary-button">Продолжить текущий</button>
                             </div>
