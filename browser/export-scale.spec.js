@@ -1,5 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const {readFile}=require('node:fs/promises');
+const checkPrintedPlan=require('./check-printed-plan');
 const model=require('../js/model');
 const {createLayoutCollection,serializeLayouts}=require('../js/variants');
 
@@ -11,6 +12,52 @@ test.beforeEach(async({page})=>{
     },serializeLayouts(createLayoutCollection(plan)));
     await page.goto('/');
     await page.click('#export-panel summary');
+});
+
+test('YM-086 масштаб, линейка и одинаковый вывод в SVG, PNG и печати',async({page})=>{
+    for(const scale of [300,300.123456789]){
+        await page.fill('#export-scale',String(scale));
+        const download=page.waitForEvent('download');
+        await page.click('#export-svg');
+        const svg=await readFile(await (await download).path(),'utf8');
+        const status=await page.locator('#export-status').innerText();
+        expect(status.match(/масштаб 1:(\d+(?:\.\d+)?)/)[1]).toBe(String(scale));
+        expect(svg).toContain('Масштаб 1:'+scale+' ·');
+        expect(svg).toContain('Масштабная линейка: 10 м');
+        const end=Number(svg.match(/<line x1="10" y1="200" x2="([^"]+)"/)[1]);
+        expect(end-10).toBeCloseTo(10000/scale,7);
+        await checkPrintedPlan(page,{paper:'A4',orientation:'landscape',scale});
+        await expect(page.locator('#export-status')).toContainText('1:'+scale+'. PNG');
+    }
+});
+
+test('YM-086 неразличимый участок не скачивается и не печатается',async({page},info)=>{
+    const field=page.locator('#export-scale');
+    const preview=page.locator('#export-preview');
+    const files=[];
+    page.on('download',file=>files.push(file));
+    await page.fill('#export-scale','300');
+    await page.click('#preview-plan');
+    await expect(preview).toBeVisible();
+    await field.fill('1e308');
+    await expect(preview).toBeHidden();
+    for(const action of ['preview-plan','export-svg','export-png','print-plan']){
+        await page.click('#'+action);
+        await expect(field).toHaveAttribute('aria-invalid','true',{timeout:2000});
+        await expect(field).toHaveValue('1e308');
+        await expect(field).toBeFocused();
+        await expect(field).toHaveAccessibleDescription(/неразличим.*20000/);
+        await expect(page.locator('#export-status')).toBeEmpty();
+        await expect(preview).toBeHidden();
+        await expect(page.locator('.print-frame')).toHaveCount(0);
+    }
+    if(process.env.SHOTS86 && info.project.name==='touch')
+        await page.locator('#export-panel').screenshot({path:'../docs/reports/ym086/scale.png'});
+    await field.fill('');
+    await page.click('#preview-plan');
+    await expect(preview).toBeVisible();
+    await expect(page.locator('#export-status')).toContainText('1:240. PNG');
+    expect(files).toHaveLength(0);
 });
 
 test('YM-077 минус и очистка',async({page},info)=>{

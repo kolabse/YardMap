@@ -3,6 +3,24 @@ const m=require('../js/model'),files=require('../js/project-file'),g=require('..
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jk9sAAAAASUVORK5CYII=';
 const image={name:'Схема.png',dataUrl:png,pixelWidth:100,pixelHeight:80};
 function plan(){const p=m.createProject();m.setPlot(p,20,35);return p;}
+test('YM-086 use the plot footprint, not distant constraints, to check the 1 mm limit',()=>{
+ const p=plan();
+ p.assessment.constraints=[{id:'line-1',kind:'restriction',name:'Проезд',x1:-50,y1:-50,x2:50,y2:100,minimum:1}];
+ const before=files.serializeProject(p);
+ assert.equal(g.buildPlanSvg(p,{scale:20000}).scale,20000);
+ for(const scale of [20001,1e308])assert.throws(()=>g.buildPlanSvg(p,{scale}),/неразличим.*20000/);
+ assert.equal(files.serializeProject(p),before);
+});
+test('YM-086 automatic fitting reports when distant lines make the plot unreadable',()=>{
+ const p=plan();
+ p.assessment.constraints=[{id:'far',kind:'restriction',name:'Проезд',x1:0,y1:0,x2:10000,y2:0,minimum:1}];
+ for(const scale of ['fit',300,1e308]){
+  assert.throws(()=>g.buildPlanSvg(p,{scale}),/неразличим.*удалённые/);
+ }
+ m.setPlot(p,40,35);
+ const result=g.buildPlanSvg(p,{paper:'A3',orientation:'landscape',scale:30000});
+ assert.equal(result.scale,30000);
+});
 test('YM-085 coincident constraint labels retain their legend keys and original geometry',()=>{
  const p=plan();
  p.assessment.constraints=['Проезд','Длинная линия & '+'Ш'.repeat(175)].map((name,i)=>({

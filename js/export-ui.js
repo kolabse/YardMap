@@ -23,7 +23,7 @@ async function preparePlanExport() {
     }
     if(sourceKey!==planExportKey())throw new Error('План изменился во время подготовки экспорта. Повторите действие.');
     result.sourceKey=sourceKey;
-    document.getElementById('export-status').textContent=`${result.paper}: ${result.widthMm} × ${result.heightMm} мм; масштаб 1:${Number(result.scale.toPrecision(8))}. PNG: 150 dpi. Экспорт снимка текущего варианта.`;
+    document.getElementById('export-status').textContent=`${result.paper}: ${result.widthMm} × ${result.heightMm} мм; масштаб ${result.scaleLabel}. PNG: 150 dpi. Экспорт снимка текущего варианта.`;
     document.getElementById('export-error').textContent='';return result;
 }
 function downloadPlanBlob(blob,filename) {
