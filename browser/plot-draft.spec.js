@@ -140,6 +140,7 @@ test('YM-063 JSON, импорт и создание нового проекта'
     expect(await page.evaluate(()=>project.objects.length)).toBe(1);
     await page.click('#confirm-new-project');
     await page.click('#draft-discard');
+    await expect(page.locator('#new-project-confirmation')).toHaveJSProperty('hidden',true);
     expect(await page.evaluate(()=>[project.objects.length,project.plot.width])).toEqual([0,26]);
 });
 

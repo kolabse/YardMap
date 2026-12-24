@@ -118,6 +118,7 @@ test('YM-074 импорт и новый план требуют явного о�
     await expect(page.locator('#constraint-minimum')).toBeFocused();
     await page.click('#confirm-new-project');
     await page.click('#draft-discard');
+    await expect(page.locator('#new-project-confirmation')).toHaveJSProperty('hidden',true);
     await expect(page.locator('#constraint-name')).toHaveValue('');
     expect(await lines(page)).toEqual([]);
 });

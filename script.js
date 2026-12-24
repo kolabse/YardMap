@@ -4,6 +4,7 @@ let layouts = YardMap.createLayoutCollection(project);
 const emptyWorkspace = JSON.stringify(layouts);
 let pendingRestore = null;
 let pendingVariantDeletion = null;
+let pendingNewProject = null;
 let pendingObjectDeletion = null;
 let objectPanelId = null;
 let objectPanelDirty = false;
@@ -247,7 +248,7 @@ function focusDraftField() {
 function deferProjectChange(action,stopAfterApply=false) {
     if (constraintDirty && !propertyDraft) {
         if (pendingDraftAction) return true;
-        const stopAfterAdd=stopAfterApply || action===confirmNewProject;
+        const stopAfterAdd=stopAfterApply;
         pendingDraftAction={action,constraint:true,stopAfterAdd};
         document.getElementById('variant-select').value=layouts.activeId;
         document.getElementById('draft-description').textContent=
@@ -647,6 +648,7 @@ projectNameField.addEventListener('input', event => {
     nameDraft=event.target.value===project.name ? null : event.target.value;
     updateNameFeedback();
     if(nameDraft!==null){
+        if(pendingNewProject) cancelNewProject(staleProjectMessage);
         if(pendingVariantDeletion) cancelVariantDeletion();
         if(fileTarget) cancelStaleFile();
     }
@@ -686,13 +688,13 @@ document.getElementById('building-type').addEventListener('change', () => {
     document.getElementById('building-size-controls').style.display = 'block';
     configureCatalogDimensions();
 });
-document.getElementById('new-project').addEventListener('click', () => {
-    document.getElementById('new-project-confirmation').hidden = false;
+const staleProjectMessage='План изменён. Нажмите «Новый проект» заново.';
+document.getElementById('new-project').addEventListener('click',requestNewProject);
+document.getElementById('cancel-new-project').addEventListener('click',()=>{
+    cancelNewProject();
+    document.getElementById('new-project').focus?.();
 });
-document.getElementById('cancel-new-project').addEventListener('click', () => {
-    document.getElementById('new-project-confirmation').hidden = true;
-});
-document.getElementById('confirm-new-project').addEventListener('click', confirmNewProject);
+document.getElementById('confirm-new-project').addEventListener('click',()=>confirmNewProject());
 function currentPlotSizes() {
     return [String(project.plot?.width ?? 20),String(project.plot?.length ?? 35)];
 }
@@ -706,6 +708,7 @@ function setPlotSizePending(pending) {
     }
 }
 function trackPlotSize(field) {
+    if(pendingNewProject) cancelNewProject(staleProjectMessage);
     const original=currentPlotSizes();
     const changed=plotSizeIds.filter((id,i)=>document.getElementById(id).value!==original[i]);
     lastPlotSizeField=changed.includes(field) ? field : changed[0];
@@ -1010,16 +1013,71 @@ function placementAnchor(kind) {
     return kind === 'circle' ? 'центр ствола' : kind === 'line' ? 'начало линии' : 'северо-западный угол';
 }
 
-function confirmNewProject() {
-    if (deferProjectChange(confirmNewProject)) return;
-    const dimensions = readDimensions('plot');
-    if (!dimensions) return;
+function cancelNewProject(message='') {
+    pendingNewProject=null;
+    document.getElementById('new-project-confirmation').hidden=true;
+    document.getElementById('new-project-status').textContent=message;
+}
+function newProjectConflict() {
+    if(committedSaveStatus.state!=='conflict' && !projectStore.hasExternalChange()) return false;
+    setSaveStatus('conflict','Планы изменены в другой вкладке. Сохраните свои правки и обновите страницу.');
+    cancelNewProject('Очистка остановлена из-за конфликта вкладок.');
+    return true;
+}
+function requestNewProject() {
+    cancelNewProject();
+    if(newProjectConflict()) return;
+    const active=layouts.variants.find(item=>item.id===layouts.activeId);
+    if(!active || !project.plot) return;
     cancelDrag();
+    pendingNewProject=confirmationTarget();
+    document.getElementById('new-project-summary').textContent=
+        `Очистить вариант «${variantLabel(active)}»? Объектов будет удалено: ${project.objects.length}.`;
+    document.getElementById('new-project-confirmation').hidden=false;
+}
+function validNewProjectRequest(request) {
+    if(!request || request!==pendingNewProject || newProjectConflict()) return false;
+    if(!sameTarget(request,confirmationTarget()) || !layouts.variants.some(item=>item.id===request.id)){
+        cancelNewProject(staleProjectMessage);
+        return false;
+    }
+    return true;
+}
+function confirmNewProject(request=pendingNewProject) {
+    if(!validNewProjectRequest(request) || deferProjectChange(()=>confirmNewProject(request),true)) return;
+    const dimensions=readDimensions('plot');
+    if(!dimensions) return;
+    withStorageLock(()=>{
+        if(!validNewProjectRequest(request)) return;
+        if(activeDrag || objectPanelDirty || plotSizeDirty || contourDirty || backgroundDirty ||
+            assessmentPanelDirty || constraintDirty || propertyDraft ||
+            dimensions.some((value,i)=>value!==draftNumber(document.getElementById(plotSizeIds[i]).value))){
+            cancelNewProject(staleProjectMessage);
+            return;
+        }
+        const next=YardMap.createProject();
+        YardMap.setPlot(next,...dimensions);
+        // Do not discard the current editor or its history if the write loses a race.
+        if(!storageBlocked){
+            const result=projectStore.save(currentLayouts(next));
+            if(result.conflict){
+                setSaveStatus('conflict','Планы изменены в другой вкладке. Очистка отменена.');
+                return;
+            }
+            if(!result.ok){
+                cancelNewProject('Очистка отменена. '+result.error);
+                return;
+            }
+            setSaveStatus('saved','Сохранено в этом браузере.');
+        }
+        startNewProject(next);
+    });
+}
+function startNewProject(next) {
     cancelProjectImport();
-    project = YardMap.createProject();
+    project = next;
     layouts.variants.find(item => item.id === layouts.activeId).project = project;
     cancelVariantDeletion();
-    YardMap.setPlot(project, ...dimensions);
     selectedId = null;
     highlightedType = null;
     syncProjectFields();
@@ -1031,7 +1089,7 @@ function confirmNewProject() {
     render();
     document.getElementById('storage-replacement-confirmation').hidden = true;
     history.reset(project);
-    saveCommittedProject();
+    renderHistory();
     returnToPlan();
 }
 
@@ -1252,8 +1310,9 @@ function cancelStaleFile() {
     document.getElementById('project-file-status').textContent = 'План изменён. Выберите файл заново.';
 }
 function invalidateStaleConfirmations(plan=project) {
-    if (!pendingVariantDeletion && !fileTarget) return;
+    if (!pendingVariantDeletion && !fileTarget && !pendingNewProject) return;
     const current = confirmationTarget(plan);
+    if(pendingNewProject && !sameTarget(pendingNewProject,current)) cancelNewProject(staleProjectMessage);
     if (pendingVariantDeletion && !sameTarget(pendingVariantDeletion,current)) {
         cancelVariantDeletion();
         document.getElementById('variant-status').textContent = 'План изменён. Запросите удаление заново.';
@@ -1418,7 +1477,7 @@ function syncProjectFields({keepView = false} = {}) {
     if (!keepView) resetViewTransform();
     objectPanelId = null; objectPanelDirty = false; cancelObjectDeletion();
     resetProjectName();
-    document.getElementById('new-project-confirmation').hidden = true;
+    cancelNewProject();
     for (const side of ['north','east','south','west']) document.getElementById(`${side}-side`).value = project.plot?.borders[side] || '';
     resetPlotSize();
     for (const id of [...sizeFields,'building-type']) setFieldError(id,'');
@@ -1540,6 +1599,7 @@ function showSaveStatus(state,text) {
     document.getElementById('replace-stored-project').hidden = !storageBlocked;
 }
 function setSaveStatus(state,text) {
+    if(state==='conflict' && pendingNewProject) cancelNewProject('Очистка остановлена из-за конфликта вкладок.');
     document.getElementById('save-conflict-copy').hidden = state !== 'conflict';
     const conflict = document.getElementById('conflict-panel');
     const hasConflict = state === 'conflict';
@@ -1746,7 +1806,7 @@ function prepareVariantChange() {
     }
     cancelProjectImport(); cancelVariantDeletion();
     document.getElementById('variant-status').textContent = '';
-    document.getElementById('new-project-confirmation').hidden = true;
+    cancelNewProject();
     return true;
 }
 function switchVariant(id) {

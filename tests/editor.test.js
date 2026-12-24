@@ -168,7 +168,7 @@ test('YM-038 catalog keeps valid pairs per type and resets preferences for a new
     assert.deepEqual(choose('communication'),['4','0']);
     assert.deepEqual(choose('gate'),['-2','0']);
     assert.equal(app.state().objects.length,0);
-    app.run('confirmNewProject()');
+    app.run('requestNewProject();confirmNewProject()');
     assert.deepEqual(choose('house'),['5','6']);
 });
 
@@ -673,7 +673,7 @@ test('history resets at variant, import, new-project and reload boundaries', () 
     assert.equal(app.get('undo-action').disabled,false);
     app.run(`stageProjectImport(${JSON.stringify(old)});confirmProjectImport()`);
     assert.equal(app.get('undo-action').disabled,true);
-    app.add();app.run('confirmNewProject()');assert.equal(app.get('undo-action').disabled,true);
+    app.add();app.run('requestNewProject();confirmNewProject()');assert.equal(app.get('undo-action').disabled,true);
     const storage=memoryStorage();const first=editor({storage});first.add();
     const reloaded=editor({storage,bootOnly:true});assert.equal(reloaded.get('undo-action').disabled,true);
 });
@@ -857,7 +857,7 @@ test('autosave restores completed geometry, borders, names and waiting objects o
 test('active-layout import and new project preserve other variants and failed writes retain all layouts in memory', () => {
     const storage=memoryStorage(),app=editor({storage}); app.add();
     const originalId=app.run('layouts.activeId'),original=JSON.stringify(app.state());
-    app.run('copyVariant(); confirmNewProject()');
+    app.run('copyVariant(); requestNewProject();confirmNewProject()');
     assert.equal(app.state().objects.length,0);
     app.run(`stageProjectImport(${JSON.stringify(original)}); confirmProjectImport()`);
     app.run(`switchVariant(${JSON.stringify(originalId)})`);
@@ -943,13 +943,69 @@ test('autosave failure leaves editor and JSON export usable and retry can succee
     assert.notEqual(denied.get('autosave-status').dataset.state,'saved');
 });
 
+for(const change of ['rename','add','move','size','undo','switch','cancel','external','silent','id']){
+    test('YM-087 stale new project cannot clear '+change,()=>{
+        const storage=memoryStorage(), app=editor({storage});
+        app.add(); app.place(4,5);
+        const original=app.run('layouts.activeId');
+        app.run('copyVariant()');
+        app.add();
+        app.get('new-project').listeners.click();
+        assert.equal(app.get('new-project-confirmation').hidden,false);
+        switch(change){
+            case 'rename':
+                app.get('project-name').listeners.input({target:{value:'Важная версия'}});
+                app.get('project-name').listeners.change();
+                break;
+            case 'add': app.add();break;
+            case 'move': app.place(8,9);break;
+            case 'size': app.get('plot-width').value='24';app.run('createPlot()');break;
+            case 'undo': app.run('undoAction()');break;
+            case 'switch': app.run('switchVariant('+JSON.stringify(original)+')');break;
+            case 'cancel': app.get('cancel-new-project').listeners.click();break;
+            case 'external': storage.setItem('yardmap.project.v1',storage.getItem('yardmap.project.v1')+' ');break;
+            case 'silent': app.state().objects[0].name='Мастерская';break;
+            case 'id': app.run('layouts.activeId=layouts.variants[0].id');break;
+        }
+        const state=()=>[app.run('JSON.stringify([layouts,project,history.counts()])'),storage.writes,storage.getItem('yardmap.project.v1')];
+        const before=state();
+        if(!['external','silent','id'].includes(change))assert.equal(app.get('new-project-confirmation').hidden,true);
+        app.run('confirmNewProject();confirmNewProject()');
+        assert.deepEqual(state(),before);
+        assert.equal(app.get('new-project-confirmation').hidden,true);
+    });
+}
+test('YM-087 recheck storage after waiting for a lock and reject a new request during conflict',()=>{
+    const storage=memoryStorage(),app=editor({storage});
+    app.add();
+    app.get('new-project').listeners.click();
+    app.run('window.navigator={locks:{request:(_,run)=>{window.resume=run;return Promise.resolve()}}};confirmNewProject()');
+    const before=JSON.stringify(app.state());
+    storage.setItem('yardmap.project.v1',storage.getItem('yardmap.project.v1')+' ');
+    app.run('window.resume()');
+    assert.equal(JSON.stringify(app.state()),before);
+    app.get('new-project').listeners.click();
+    assert.equal(app.get('new-project-confirmation').hidden,true);
+    assert.equal(app.get('save-badge').dataset.state,'conflict');
+});
+test('YM-087 failed write retains plan and history',()=>{
+    const storage=memoryStorage(),app=editor({storage});
+    app.add();
+    const snapshot=()=>app.run('JSON.stringify([project,layouts,history.counts()])');
+    const before=snapshot();
+    storage.failWrites=true;
+    app.run('requestNewProject();confirmNewProject()');
+    assert.equal(snapshot(),before);
+    assert.ok(app.get('new-project-status').textContent);
+});
+
 test('autosave changes stored project only after new-project or import confirmation', () => {
     const storage=memoryStorage(),app=editor({storage}); app.add();
     const before=storage.getItem('yardmap.project.v1');
     assert.ok(before,'current project is saved');
     app.get('new-project').listeners.click(); app.get('cancel-new-project').listeners.click();
     assert.equal(storage.getItem('yardmap.project.v1'),before);
-    app.run('confirmNewProject()');
+    app.run('requestNewProject();confirmNewProject()');
     assert.equal(savedProject(storage.getItem('yardmap.project.v1')).objects.length,0);
     app.run(`stageProjectImport(${JSON.stringify(JSON.stringify(savedProject(before)))}); cancelProjectImport()`);
     assert.equal(savedProject(storage.getItem('yardmap.project.v1')).objects.length,0);
@@ -1381,7 +1437,7 @@ test('protected storage survives import and new project until separate replaceme
     const storage=memoryStorage('{'), app=editor({storage});
     app.run('stageProjectImport(YardMap.serializeProject(project)); confirmProjectImport()');
     assert.equal(storage.writes,0);
-    app.run('confirmNewProject()');
+    app.run('requestNewProject();confirmNewProject()');
     assert.equal(storage.writes,0);
     app.run('confirmStorageReplacement()');
     assert.equal(storage.writes,1);
@@ -1389,7 +1445,7 @@ test('protected storage survives import and new project until separate replaceme
 
 test('new project starts in full view and stops a previous pan', () => {
     const app=editor();
-    app.run('changeZoom(4); panView(500,500); viewState.panMode=true; startPan({button:0,clientX:1,clientY:2,preventDefault(){}}); confirmNewProject()');
+    app.run('changeZoom(4); panView(500,500); viewState.panMode=true; startPan({button:0,clientX:1,clientY:2,preventDefault(){}}); requestNewProject();confirmNewProject()');
     assert.equal(app.run('activePan'),null);
     assert.equal(app.run('viewState.zoom'),1);
     assert.equal(app.run('viewState.panX'),0);
