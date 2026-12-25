@@ -78,6 +78,9 @@ function editor(options = {}) {
         if (!ids.has(id)) ids.set(id, new Element());
         return ids.get(id);
     };
+    for (const id of ['object-purpose','object-attached-to']) {
+        Object.defineProperty(get(id),'options',{get(){return this.children;}});
+    }
     const container = get('container');
     container.appendChild(get('plot'));
     const all = () => {
