@@ -101,7 +101,10 @@
         return lines.join('\n');
     }
     const picker=byId('separate-select'), confirm=byId('separate-confirm'), error=byId('separate-error');
-    picker.onchange=()=>byId('separate-values').value=describe(entries[picker.selectedIndex]);
+    picker.onchange=()=>{
+        byId('entry-result').textContent='';
+        byId('separate-values').value=describe(entries[picker.selectedIndex]);
+    };
     function showEntries(index=0){
         byId('separate-draft').hidden=!entries.length;
         byId('separate-count').textContent=entries.length;
@@ -114,6 +117,21 @@
         }
     }
     byId('download-separate').onclick=()=>downloadJson(JSON.stringify(entries,null,2),'yardmap-input.json');
+    const review=byId('review-entry'), result=byId('entry-result');
+    review.onclick=()=>{
+        result.textContent='';
+        const open=()=>YardMap.reviewEntry(entries[picker.selectedIndex],{
+            byId,display,workspace,capture,imageStamp,objectIds,siteIds,
+            current:()=>entries[picker.selectedIndex]
+        });
+        if(YardMap.reviewEntry) return open();
+        review.disabled=true;
+        const script=document.createElement('script');
+        script.src=byId('entry-script').content.firstElementChild.src;
+        script.onload=()=>{review.disabled=false;open();};
+        script.onerror=()=>{review.disabled=false;result.textContent='Не удалось загрузить сравнение. Повторите попытку.';};
+        document.head.append(script);
+    };
     function ask(all){
         const index=picker.selectedIndex;
         if(index<0 || confirm.open) return;
@@ -147,9 +165,10 @@
     }
     function capture(){
         if(!(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty)) return null;
-        const source={time:Date.now(),variant:'Вариант №'+variantLabel()};
+        const source={time:Date.now(),variant:'Вариант №'+variantLabel(),hasPlot:!!project.plot};
         if(objectPanelDirty){
             source.object='Объект '+draftObjectLabel(selectedObject());
+            source.type=selectedObject().type;
             source.before=fields(objectIds,JSON.parse(originalFields));
             source.skip=objectIds.filter(id=>byId(id).hidden || byId(id).disabled);
             source.labels=Object.fromEntries(objectIds.map(id=>[id,byId(id).labels?.[0]?.textContent.trim()]));
@@ -162,7 +181,10 @@
         if(assessmentPanelDirty) source.site=Object.fromEntries([...assessmentValues()].map(([id,v])=>[id,String(v??'')]));
         if(plotSizeDirty) source.size=fields(plotSizeIds,currentPlotSizes());
         if(constraintDirty) source.line=Object.fromEntries(constraintIds.map(id=>[id,id==='constraint-kind'?'redline':'']));
-        if(backgroundDirty) source.background=backgroundBaseline;
+        if(backgroundDirty){
+            source.background=backgroundBaseline;
+            source.image=imageStamp(project.background.dataUrl||'');
+        }
         if(contourDirty) source.vertices=JSON.parse(contourBaseline);
         return {
                 name:project.name,variant:layouts.activeId,exactNumbers:true,source,

@@ -8,6 +8,13 @@ import check_gzip
 
 
 class Negotiation(unittest.TestCase):
+    def test_separate_budgets(self):
+        sizes = {'script.js':110000, 'js/apply-entry.js':5000}
+        self.assertEqual(check_gzip.check_sizes(sizes), (110000, 5000))
+        for path in sizes:
+            with self.assertRaises(ValueError):
+                check_gzip.check_sizes({**sizes, path:sizes[path]+1})
+
     def setUp(self):
         self.data = b'const yardmap = true;\n' * 40
         self.oid = hashlib.sha1(f'blob {len(self.data)}\0'.encode() + self.data).hexdigest()

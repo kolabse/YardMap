@@ -118,7 +118,8 @@ function editor(options = {}) {
     for (const id of ['building-width', 'building-length']) {
         get(id).value = html.match(new RegExp(`<input[^>]+id="${id}"[^>]+value="([^"]+)"`))[1];
     }
-    for (const [, src] of html.matchAll(/<script\s+src="([^"]+)"/g)) {
+    const initialHtml=html.replace(/<template\b[^>]*>[\s\S]*?<\/template>/g,'');
+    for (const [, src] of initialHtml.matchAll(/<script\s+src="([^"]+)"/g)) {
         vm.runInContext(fs.readFileSync(path.join(root, src), 'utf8'), context, { filename: src });
     }
     if (!options.bootOnly) run('createPlot()');

@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from check_gzip import check_sizes
 
 
 @unittest.skipUnless(os.environ.get('YARDMAP_NGINX_TEST') == '1', 'requires local Docker')
@@ -41,7 +42,7 @@ class Compression(unittest.TestCase):
                         if attempt==49:
                             raise
                         time.sleep(.1)
-                total = 0
+                sizes = {}
                 for file in [*root.glob('*.css'), *root.glob('*.js'), *root.glob('js/*.js')]:
                     name = file.relative_to(root).as_posix()
                     headers, data = self.fetch(name)
@@ -49,9 +50,8 @@ class Compression(unittest.TestCase):
                     self.assertIn('Accept-Encoding', headers.get('Vary', ''))
                     self.assertEqual(gzip.decompress(data), file.read_bytes())
                     self.assertEqual(self.fetch(name, 'identity')[1], file.read_bytes())
-                    total += len(data)
-                self.assertLessEqual(total, 110000)
-                print('Compressed JS+CSS:', total, flush=True)
+                    sizes[name] = len(data)
+                print('Initial and review:', check_sizes(sizes), flush=True)
                 if os.environ.get('YARDMAP_BENCH') == '1':
                     for target in ['plain','gzip']:
                         subprocess.run(['node','startup.js',target],cwd='browser',check=True)

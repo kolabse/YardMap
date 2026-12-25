@@ -1,3 +1,4 @@
+const getEl = id => document.getElementById(id);
 let project = YardMap.createProject();
 let layouts = YardMap.createLayoutCollection(project);
 const emptyWorkspace = JSON.stringify(layouts);
@@ -15,7 +16,7 @@ let constraintDirty = false;
 let lastPlotSizeField = null;
 const plotSizeIds = ['plot-width','plot-length'];
 const plotContainer = document.querySelector('.plot-container');
-const waitingArea = document.getElementById('waiting-area');
+const waitingArea = getEl('waiting-area');
 let view = null;
 const viewState = YardMap.createViewportState();
 let activePan = null;
@@ -30,36 +31,36 @@ const history = YardMap.createHistory();
 let storageBlocked = false;
 let committedSaveStatus = { state: 'empty', text: 'Сохранённого проекта пока нет.' };
 const renderer = new YardMap.Renderer(plotContainer, waitingArea, startDrag, highlightBuildings, chooseObject);
-const legendDialog = document.getElementById('legend-dialog');
-document.getElementById('open-legend').addEventListener('click',()=>{
-    legendDialog.appendChild(document.getElementById('buildings-legend'));
+const legendDialog = getEl('legend-dialog');
+getEl('open-legend').addEventListener('click',()=>{
+    legendDialog.appendChild(getEl('buildings-legend'));
     legendDialog.showModal();
 });
-document.getElementById('close-legend').addEventListener('click',()=>legendDialog.close());
+getEl('close-legend').addEventListener('click',()=>legendDialog.close());
 legendDialog.addEventListener('close',()=>{
-    document.getElementById('legend-slot').appendChild(document.getElementById('buildings-legend'));
+    getEl('legend-slot').appendChild(getEl('buildings-legend'));
 });
 for (const id of ['legend-all','legend-placed']) {
-    document.getElementById(id).addEventListener('click',()=>{
+    getEl(id).addEventListener('click',()=>{
         renderer.placedOnly = id==='legend-placed';
         highlightedType = null;
-        document.getElementById('legend-content').scrollTop = 0;
+        getEl('legend-content').scrollTop = 0;
         renderer.renderLegend(project,highlightedType);
         renderViewport();
     });
 }
-const overlapPicker = document.getElementById('overlap-picker');
-const searchDialog = document.getElementById('search-dialog');
-const searchField = document.getElementById('object-search');
-const searchResults = document.getElementById('search-results');
-document.getElementById('open-search').addEventListener('click',()=>{
+const overlapPicker = getEl('overlap-picker');
+const searchDialog = getEl('search-dialog');
+const searchField = getEl('object-search');
+const searchResults = getEl('search-results');
+getEl('open-search').addEventListener('click',()=>{
     if (activeDrag || pendingPlacement) return;
     searchField.value = '';
     renderSearchResults();
     searchDialog.showModal();
     searchField.focus();
 });
-document.getElementById('close-search').addEventListener('click',()=>searchDialog.close());
+getEl('close-search').addEventListener('click',()=>searchDialog.close());
 searchField.addEventListener('input',renderSearchResults);
 searchField.addEventListener('keydown',event=>{
     if (event.isComposing) return;
@@ -69,31 +70,31 @@ searchField.addEventListener('keydown',event=>{
         else searchResults.firstElementChild?.focus();
     }
 });
-document.getElementById('close-overlap').addEventListener('click',()=>overlapPicker.close());
+getEl('close-overlap').addEventListener('click',()=>overlapPicker.close());
 
 function openPanel(panelId, fieldId) {
-    document.getElementById(panelId).open = true;
-    const field = document.getElementById(fieldId);
+    getEl(panelId).open = true;
+    const field = getEl(fieldId);
     field.focus?.({preventScroll:true});
     field.scrollIntoView?.({block:'center'});
 }
-document.getElementById('open-size').addEventListener('click',()=>openPanel('plot-settings','plot-width'));
-document.getElementById('open-json').addEventListener('click',()=>openPanel('file-panel','import-project'));
-const projectMenu = document.getElementById('project-menu');
+getEl('open-size').addEventListener('click',()=>openPanel('plot-settings','plot-width'));
+getEl('open-json').addEventListener('click',()=>openPanel('file-panel','import-project'));
+const projectMenu = getEl('project-menu');
 const compactView=window.matchMedia?.('screen and (min-width: 480px) and (max-width: 1100px) and (max-height: 520px)');
-const zoomMenu=document.getElementById('zoom-menu');
-const zoomButton=document.getElementById('open-zoom');
+const zoomMenu=getEl('zoom-menu');
+const zoomButton=getEl('open-zoom');
 function syncViewTools(){
-    const buttons=document.getElementById('view-buttons');
+    const buttons=getEl('view-buttons');
     const focus=document.activeElement;
     const compact=compactView.matches;
     if (zoomMenu.matches(':popover-open')) zoomMenu.hidePopover();
     zoomMenu.toggleAttribute('popover',compact);
-    if(compact) document.getElementById('compact-tools').append(buttons);
-    else document.getElementById('plan-tools').prepend(buttons);
+    if(compact) getEl('compact-tools').append(buttons);
+    else getEl('plan-tools').prepend(buttons);
     if(buttons.contains(focus)){
         const target=compact && zoomMenu.contains(focus) ? zoomButton :
-            focus===zoomButton ? document.getElementById('fit-view') : focus;
+            focus===zoomButton ? getEl('fit-view') : focus;
         target.focus({preventScroll:true});
     }
 }
@@ -102,7 +103,7 @@ if(compactView){
     syncViewTools();
 }
 function viewAnchor(){
-    return compactView?.matches ? zoomButton : document.getElementById('fit-view');
+    return compactView?.matches ? zoomButton : getEl('fit-view');
 }
 for(const node of [zoomMenu,zoomButton]){
     node.addEventListener('keydown',event=>{
@@ -117,79 +118,79 @@ zoomMenu.addEventListener('beforetoggle',event=>{
     }
 });
 for (const id of ['project-menu','open-project-menu']) {
-    document.getElementById(id).addEventListener('keydown',event=>{
+    getEl(id).addEventListener('keydown',event=>{
         if (projectMenu.matches(':popover-open')) event.stopPropagation();
     });
 }
 for (const id of ['variants-panel','file-panel','export-panel']) {
-    document.getElementById('go-'+id).addEventListener('click',()=>{
+    getEl('go-'+id).addEventListener('click',()=>{
         projectMenu.hidePopover();
-        const panel = document.getElementById(id);
+        const panel = getEl(id);
         panel.open = true;
         panel.querySelector('summary').focus({preventScroll:true});
         panel.scrollIntoView({block:'start'});
     });
 }
-document.getElementById('go-report').addEventListener('click',()=>{
+getEl('go-report').addEventListener('click',()=>{
     projectMenu.hidePopover();
-    const filter = document.getElementById('rule-filter');
+    const filter = getEl('rule-filter');
     filter.focus({preventScroll:true});
-    const report = document.getElementById('placement-report');
-    const bottom = document.getElementById('report-to-plan').getBoundingClientRect().bottom;
+    const report = getEl('placement-report');
+    const bottom = getEl('report-to-plan').getBoundingClientRect().bottom;
     const room = window.innerHeight - document.querySelector('.workspace-header').offsetHeight;
     const target = bottom - report.getBoundingClientRect().top + 80 <= room ? report : filter;
     target.scrollIntoView({block:'start'});
 });
 function focusPlanControls() {
-    const control = pendingPlacement ? document.getElementById('cancel-placement') : viewAnchor();
+    const control = pendingPlacement ? getEl('cancel-placement') : viewAnchor();
     control.focus({preventScroll:true});
     revealPlanControls();
 }
-document.getElementById('go-plan').addEventListener('click',()=>{
+getEl('go-plan').addEventListener('click',()=>{
     projectMenu.hidePopover();
     focusPlanControls();
 });
-document.getElementById('report-to-plan').addEventListener('click',focusPlanControls);
-document.getElementById('go-conflict').addEventListener('click',()=>{
+getEl('report-to-plan').addEventListener('click',focusPlanControls);
+getEl('go-conflict').addEventListener('click',()=>{
     projectMenu.hidePopover();
-    document.getElementById('save-conflict-copy').focus({preventScroll:true});
-    document.getElementById('conflict-panel').scrollIntoView({block:'start'});
+    getEl('save-conflict-copy').focus({preventScroll:true});
+    getEl('conflict-panel').scrollIntoView({block:'start'});
 });
-const catalog = document.getElementById('catalog-panel');
-const quick = document.getElementById('quick-properties');
-const propertiesButton = document.getElementById('open-properties');
-const checksButton = document.getElementById('open-object-checks');
-const checksDialog = document.getElementById('object-checks');
+const catalog = getEl('catalog-panel');
+const quick = getEl('quick-properties');
+const propertiesButton = getEl('open-properties');
+const checksButton = getEl('open-object-checks');
+const checksDialog = getEl('object-checks');
 checksButton.addEventListener('click',()=>{
-    document.getElementById('check-result').textContent='';
-    document.getElementById('check-side').textContent='';
+    getEl('check-result').textContent='';
+    getEl('check-side').textContent='';
     renderer.renderObjectChecks(project,selectedId);
     checksDialog.showModal();
     checksDialog.scrollTop=0;
 });
 for (const id of ['close-object-checks','return-to-object']) {
-    document.getElementById(id).addEventListener('click',()=>checksDialog.close());
+    getEl(id).addEventListener('click',()=>checksDialog.close());
 }
 checksDialog.addEventListener('close',()=>(checksButton.hidden ? propertiesButton : checksButton).focus({preventScroll:true}));
 checksDialog.addEventListener('keydown',event=>event.stopPropagation());
 const basicFields = ['name','width','length','x','y','rotation','status'];
 let invalidProperty = null;
 function showPropertyError(key, message = '') {
-    const error = document.getElementById('object-properties-error');
-    if (invalidProperty) document.getElementById('object-'+invalidProperty).setAttribute('aria-invalid','false');
+    const error = getEl('object-properties-error');
+    if (invalidProperty) getEl('object-'+invalidProperty).setAttribute('aria-invalid','false');
     invalidProperty = key;
     if (key) {
-        const field = document.getElementById('object-'+key);
+        const field = getEl('object-'+key);
         field.setAttribute('aria-invalid','true');
         field.insertAdjacentElement?.('afterend',error);
     } else {
-        document.getElementById(propertyDraft ? 'quick-fields' : 'property-error-slot').appendChild(error);
+        getEl(propertyDraft ? 'quick-fields' : 'property-error-slot').appendChild(error);
     }
     error.textContent = message;
 }
 let propertyDraft = null;
-const draftChoice = document.getElementById('draft-choice');
-const draftActions = document.getElementById('draft-actions');
+const draftChoice = getEl('draft-choice');
+const draftActions = getEl('draft-actions');
 let pendingDraftAction = null;
 let draftField = null;
 let originalFields = '';
@@ -206,7 +207,7 @@ function setDraftValue(field,value) {
     else field.value=value;
 }
 function objectFieldValues() {
-    return JSON.stringify([...basicFields,...assessmentObjectFields].map(key=>draftValue(document.getElementById('object-'+key))));
+    return JSON.stringify([...basicFields,...assessmentObjectFields].map(key=>draftValue(getEl('object-'+key))));
 }
 function refreshDraftStatus() {
     YardMap.checkDraftSpace?.();
@@ -236,7 +237,7 @@ function discardObjectDraft() {
     refreshDraftStatus();
 }
 function focusDraftField() {
-    const field = draftField || document.getElementById('object-name');
+    const field = draftField || getEl('object-name');
     const section = field.closest('details');
     if(section) section.open=true;
     openPanel('object-panel',field.id);
@@ -246,12 +247,12 @@ function deferProjectChange(action,stopAfterApply=false) {
     if (constraintDirty && !propertyDraft) {
         if (pendingDraftAction) return true;
         pendingDraftAction={action,constraint:true,stopAfterApply};
-        document.getElementById('variant-select').value=layouts.activeId;
-        document.getElementById('draft-description').textContent=
+        getEl('variant-select').value=layouts.activeId;
+        getEl('draft-description').textContent=
             constraintLabel()+' ещё не добавлена в вариант «'+project.name+'».'+
             (stopAfterApply?' После добавления останетесь в текущем плане.':'');
-        document.getElementById('draft-apply').textContent=stopAfterApply?'Добавить линию':'Добавить линию и продолжить';
-        document.getElementById('draft-discard').textContent='Отбросить ввод линии и продолжить';
+        getEl('draft-apply').textContent=stopAfterApply?'Добавить линию':'Добавить линию и продолжить';
+        getEl('draft-discard').textContent='Отбросить ввод линии и продолжить';
         draftChoice.showModal();
         return true;
     }
@@ -265,10 +266,10 @@ function deferForDraft(action,{stopAfterApply=false,includeAssessment=false,shap
     if (imageAction ? !background : ((!objectPanelDirty && !assessment && !size && !contour && !background) || propertyDraft)) return false;
     if (pendingDraftAction) return true;
     pendingDraftAction={action,stopAfterApply,assessment,size,contour,shapeChange,background,imageAction};
-    document.getElementById('draft-apply').textContent=stopAfterApply?'Применить правки':'Применить и продолжить';
-    document.getElementById('object-select').value=selectedId;
-    document.getElementById('variant-select').value=layouts.activeId;
-    const description=document.getElementById('draft-description');
+    getEl('draft-apply').textContent=stopAfterApply?'Применить правки':'Применить и продолжить';
+    getEl('object-select').value=selectedId;
+    getEl('variant-select').value=layouts.activeId;
+    const description=getEl('draft-description');
     if (background) {
         description.textContent='У подложки «'+project.background.name+'» есть неприменённые настройки.'+
             (imageAction==='replace'?' Изменения относятся только к текущей картинке. Вернуть её можно через отмену.':'');
@@ -276,16 +277,16 @@ function deferForDraft(action,{stopAfterApply=false,includeAssessment=false,shap
         description.textContent='Вы изменили контур участка. Применение сохранит многоугольник.'+
             (plotSizeDirty?' Новые размеры прямоугольника при этом будут сброшены.':'')+
             (shapeChange?' Если отбросить правки контура, будут применены размеры прямоугольника.':'');
-        document.getElementById('draft-apply').textContent=shapeChange || stopAfterApply ?
+        getEl('draft-apply').textContent=shapeChange || stopAfterApply ?
             'Применить контур' : 'Применить контур и продолжить';
-        document.getElementById('draft-discard').textContent=shapeChange ?
+        getEl('draft-discard').textContent=shapeChange ?
             'Отбросить правки контура и применить размеры' : 'Отбросить правки контура';
     } else if (size) {
-        const values=plotSizeIds.map(id=>document.getElementById(id).value.trim() || '…');
+        const values=plotSizeIds.map(id=>getEl(id).value.trim() || '…');
         description.textContent='Новые размеры участка — '+values.join(' × ')+' м.';
         if (project.plot?.kind==='polygon') {
             description.textContent+=' Применение заменит контур прямоугольником.';
-            document.getElementById('draft-apply').textContent=stopAfterApply ?
+            getEl('draft-apply').textContent=stopAfterApply ?
                 'Сделать прямоугольным' : 'Сделать прямоугольным и продолжить';
         }
     } else description.textContent=assessment ?
@@ -298,7 +299,7 @@ function resolveDraft(decision) {
     if (!pendingDraftAction) return;
     const {action,stopAfterApply,assessment,size,quickClose,contour,shapeChange,background,imageAction,constraint}=pendingDraftAction;
     draftChoice.close();
-    document.getElementById('draft-discard').textContent='Отбросить правки';
+    getEl('draft-discard').textContent='Отбросить правки';
     pendingDraftAction=null;
     if (constraint) {
         if (decision==='continue') return focusConstraintDraft();
@@ -308,7 +309,7 @@ function resolveDraft(decision) {
     }
     if (quickClose) {
         if (decision==='continue') {
-            const field=propertyDraft.lastField || document.getElementById('object-name');
+            const field=propertyDraft.lastField || getEl('object-name');
             field.focus();
             field.scrollIntoView({block:'nearest'});
             return;
@@ -352,7 +353,7 @@ function resolveDraft(decision) {
     if (decision==='continue') return focusDraftField();
     if (decision==='discard') discardObjectDraft();
     else {
-        document.getElementById('object-panel').open=true;
+        getEl('object-panel').open=true;
         if (!applyObjectProperties()) {
             if (!invalidProperty) focusDraftField();
             return;
@@ -362,37 +363,37 @@ function resolveDraft(decision) {
     action();
 }
 for(const decision of ['apply','discard','continue']) {
-    document.getElementById('draft-'+decision).addEventListener('click',()=>resolveDraft(decision));
+    getEl('draft-'+decision).addEventListener('click',()=>resolveDraft(decision));
 }
 draftChoice.addEventListener('cancel',event=>{event.preventDefault();resolveDraft('continue');});
 draftChoice.addEventListener('keydown',event=>event.stopPropagation());
-document.getElementById('draft-save').addEventListener('click',applyObjectProperties);
-document.getElementById('draft-reset').addEventListener('click',discardObjectDraft);
+getEl('draft-save').addEventListener('click',applyObjectProperties);
+getEl('draft-reset').addEventListener('click',discardObjectDraft);
 propertiesButton.addEventListener('pointerdown', event => event.stopPropagation());
 propertiesButton.addEventListener('click', () => {
     if (!selectedObject() || pendingPlacement) return;
     propertyDraft = {
         id: selectedId, dirty: objectPanelDirty,
-        values: basicFields.map(key => draftValue(document.getElementById('object-' + key))),
-        invalidProperty, error: document.getElementById('object-properties-error').textContent
+        values: basicFields.map(key => draftValue(getEl('object-' + key))),
+        invalidProperty, error: getEl('object-properties-error').textContent
     };
-    document.getElementById('quick-fields').append(document.getElementById('basic-properties'));
+    getEl('quick-fields').append(getEl('basic-properties'));
     draftActions.hidden=true;
     showPropertyError(propertyDraft.invalidProperty,propertyDraft.error);
     updatePositionInputs();
     refreshQuickDraft();
     quick.showModal();
-    document.getElementById('object-name').focus?.();
+    getEl('object-name').focus?.();
 });
 function closeProperties(discard) {
     if (!propertyDraft) return;
     const snapshot = propertyDraft;
     propertyDraft = null;
     quick.close();
-    document.getElementById('property-slot').appendChild(document.getElementById('basic-properties'));
+    getEl('property-slot').appendChild(getEl('basic-properties'));
     showPropertyError(null);
     if (discard && snapshot.id === selectedId) {
-        basicFields.forEach((key,i) => setDraftValue(document.getElementById('object-' + key),snapshot.values[i]));
+        basicFields.forEach((key,i) => setDraftValue(getEl('object-' + key),snapshot.values[i]));
         objectPanelDirty = snapshot.dirty;
         showPropertyError(snapshot.invalidProperty,snapshot.error);
         updatePositionInputs();
@@ -402,14 +403,14 @@ function closeProperties(discard) {
     propertiesButton.focus?.({preventScroll:true});
 }
 function refreshQuickDraft() {
-    const waiting=document.getElementById('object-status').value==='waiting';
+    const waiting=getEl('object-status').value==='waiting';
     propertyDraft.changed=basicFields.some((key,i)=>{
         if (waiting && (key==='x' || key==='y')) return false;
-        const field=document.getElementById('object-'+key);
+        const field=getEl('object-'+key);
         return draftValue(field)!==propertyDraft.values[i];
     });
     objectPanelDirty=propertyDraft.changed || propertyDraft.dirty;
-    document.getElementById('quick-pending').hidden=!objectPanelDirty;
+    getEl('quick-pending').hidden=!objectPanelDirty;
     refreshDraftStatus();
 }
 function requestQuickClose() {
@@ -417,20 +418,20 @@ function requestQuickClose() {
     refreshQuickDraft();
     if (!propertyDraft.changed) return closeProperties(true);
     pendingDraftAction={quickClose:true};
-    document.getElementById('draft-apply').textContent='Применить';
-    document.getElementById('draft-description').textContent=
+    getEl('draft-apply').textContent='Применить';
+    getEl('draft-description').textContent=
         'Вы изменили свойства объекта '+draftObjectLabel(selectedObject())+'.'+
         (propertyDraft.dirty?' Применятся и правки из боковой панели. При отказе останется прежний черновик.':'');
     draftChoice.showModal();
 }
-document.getElementById('cancel-properties').addEventListener('click',requestQuickClose);
+getEl('cancel-properties').addEventListener('click',requestQuickClose);
 quick.addEventListener('cancel', event => { event.preventDefault(); requestQuickClose(); });
-document.getElementById('save-properties').addEventListener('click', () => {
-    if (document.getElementById('object-status').value === 'placed') applyAndShow();
+getEl('save-properties').addEventListener('click', () => {
+    if (getEl('object-status').value === 'placed') applyAndShow();
     else if (applyObjectProperties()) closeProperties(false);
 });
 let pendingPlacement = null;
-const rulerButton = document.getElementById('ruler-mode');
+const rulerButton = getEl('ruler-mode');
 let ruler = null;
 function setRuler(enabled) {
     if (enabled) {
@@ -445,14 +446,14 @@ function setRuler(enabled) {
     renderViewControls();
 }
 function drawRuler() {
-    const start = document.getElementById('ruler-start');
-    const end = document.getElementById('ruler-end');
-    const line = document.getElementById('ruler-line');
-    const status = document.getElementById('ruler-status');
+    const start = getEl('ruler-start');
+    const end = getEl('ruler-end');
+    const line = getEl('ruler-line');
+    const status = getEl('ruler-status');
     rulerButton.hidden = !view;
     rulerButton.setAttribute('aria-pressed',String(!!ruler));
     plotContainer.classList.toggle('measuring',!!ruler);
-    document.getElementById('ruler-bar').hidden = !ruler;
+    getEl('ruler-bar').hidden = !ruler;
     start.hidden = !ruler?.length;
     end.hidden = line.hidden = ruler?.length !== 2;
     if (!ruler) return;
@@ -471,26 +472,26 @@ function drawRuler() {
     if (status.textContent !== message) status.textContent = message;
 }
 rulerButton.addEventListener('click',()=>setRuler(!ruler));
-document.getElementById('ruler-exit').addEventListener('click',()=>{
+getEl('ruler-exit').addEventListener('click',()=>{
     setRuler(false);
     rulerButton.focus?.({preventScroll:true});
 });
-document.getElementById('open-catalog').addEventListener('click', function openCatalog() {
+getEl('open-catalog').addEventListener('click', function openCatalog() {
     if (deferForDraft(openCatalog)) return;
     if (ruler) setRuler(false);
     cancelPlacement();
     for (const id of ['catalog-x','catalog-y']) {
-        document.getElementById(id).value = '';
+        getEl(id).value = '';
         setFieldError(id, '');
     }
-    document.getElementById('catalog-coordinates').open = false;
+    getEl('catalog-coordinates').open = false;
     catalog.showModal();
-    document.getElementById('building-type').focus?.();
+    getEl('building-type').focus?.();
 });
-document.getElementById('close-catalog').addEventListener('click', () => catalog.close());
-document.getElementById('place-on-plan').addEventListener('click', () => createBuilding('point'));
-document.getElementById('place-exact').addEventListener('click', () => createBuilding('exact'));
-document.getElementById('cancel-placement').addEventListener('click', cancelPlacement);
+getEl('close-catalog').addEventListener('click', () => catalog.close());
+getEl('place-on-plan').addEventListener('click', () => createBuilding('point'));
+getEl('place-exact').addEventListener('click', () => createBuilding('exact'));
+getEl('cancel-placement').addEventListener('click', cancelPlacement);
 document.addEventListener('keydown', event => {
     if (pendingPlacement && event.key === 'Escape') cancelPlacement();
 });
@@ -510,61 +511,61 @@ plotContainer.addEventListener('click', event => {
     const point = pointerMetres(event);
     finishBuilding(pendingPlacement, viewState.snapEnabled ? YardMap.snapPoint(point, viewState.step) : point);
 });
-document.getElementById('create-plot').addEventListener('click', createPlot);
-document.getElementById('create-building').addEventListener('click', () => createBuilding());
-document.getElementById('zoom-in').addEventListener('click',()=>changeZoom(1.25));
-document.getElementById('zoom-out').addEventListener('click',()=>changeZoom(0.8));
-document.getElementById('fit-view').addEventListener('click',()=>{
+getEl('create-plot').addEventListener('click', createPlot);
+getEl('create-building').addEventListener('click', () => createBuilding());
+getEl('zoom-in').addEventListener('click',()=>changeZoom(1.25));
+getEl('zoom-out').addEventListener('click',()=>changeZoom(0.8));
+getEl('fit-view').addEventListener('click',()=>{
     if(compactView?.matches) zoomMenu.hidePopover();
     fitView();
 });
-document.getElementById('zoom-selected').addEventListener('click',()=>{
+getEl('zoom-selected').addEventListener('click',()=>{
     if (!view || selectedObject()?.status!=='placed') return;
     cancelDrag();
     centerSelectedObject(true);
 });
-document.getElementById('pan-mode').addEventListener('click',()=>{
+getEl('pan-mode').addEventListener('click',()=>{
     cancelDrag();stopPan();viewState.panMode=!viewState.panMode;renderViewport();
 });
 for (const [id,dx,dy] of [['pan-left',-50,0],['pan-right',50,0],['pan-up',0,-50],['pan-down',0,50]]) {
-    document.getElementById(id).addEventListener('click',()=>panView(dx,dy));
+    getEl(id).addEventListener('click',()=>panView(dx,dy));
 }
-document.getElementById('apply-view-settings').addEventListener('click',applyViewSettings);
+getEl('apply-view-settings').addEventListener('click',applyViewSettings);
 plotContainer.addEventListener('pointerdown',event=>{
     touchPick=event.pointerType==='touch' && (event.target.closest('.building') ? 'object' : 'gap');
     startPan(event);
 });
 plotContainer.addEventListener('lostpointercapture',cancelPointerGesture);
-document.getElementById('grid-step').value=String(viewState.step);
-document.getElementById('grid-visible').checked=viewState.gridVisible;
-document.getElementById('snap-enabled').checked=viewState.snapEnabled;
-document.getElementById('object-select').addEventListener('change',event=>selectObject(event.target.value));
-document.getElementById('apply-object-properties').addEventListener('click',applyObjectProperties);
-document.getElementById('apply-and-show').addEventListener('click',applyAndShow);
-document.getElementById('rotate-object').addEventListener('click',rotateSelectedObject);
-document.getElementById('copy-object').addEventListener('click',copySelectedObject);
-document.getElementById('lock-object').addEventListener('click',toggleObjectLock);
-document.getElementById('delete-object').addEventListener('click',requestObjectDeletion);
-document.getElementById('confirm-delete-object').addEventListener('click',confirmObjectDeletion);
-document.getElementById('cancel-delete-object').addEventListener('click',cancelObjectDeletion);
+getEl('grid-step').value=String(viewState.step);
+getEl('grid-visible').checked=viewState.gridVisible;
+getEl('snap-enabled').checked=viewState.snapEnabled;
+getEl('object-select').addEventListener('change',event=>selectObject(event.target.value));
+getEl('apply-object-properties').addEventListener('click',applyObjectProperties);
+getEl('apply-and-show').addEventListener('click',applyAndShow);
+getEl('rotate-object').addEventListener('click',rotateSelectedObject);
+getEl('copy-object').addEventListener('click',copySelectedObject);
+getEl('lock-object').addEventListener('click',toggleObjectLock);
+getEl('delete-object').addEventListener('click',requestObjectDeletion);
+getEl('confirm-delete-object').addEventListener('click',confirmObjectDeletion);
+getEl('cancel-delete-object').addEventListener('click',cancelObjectDeletion);
 for (const id of ['object-name','object-width','object-length','object-x','object-y','object-rotation','object-status']) {
-    for (const type of ['input','change']) document.getElementById(id).addEventListener(type,()=>{
+    for (const type of ['input','change']) getEl(id).addEventListener(type,()=>{
         if (['width','length'].includes(invalidProperty) && ['object-width','object-length'].includes(id)
             && selectedObject()?.geometry?.kind==='line') {
             const error = offsetError(...dimensionValues('object'));
             showPropertyError(error?.key ?? null,error?.message);
         } else if (invalidProperty && (id==='object-'+invalidProperty || id==='object-status')) showPropertyError(null);
-        if(id==='object-status' && document.getElementById(id).value==='placed' && selectedObject()?.status==='waiting') {
-            for(const field of ['x','y']) if(!document.getElementById(`object-${field}`).value) document.getElementById(`object-${field}`).value='0';
+        if(id==='object-status' && getEl(id).value==='placed' && selectedObject()?.status==='waiting') {
+            for(const field of ['x','y']) if(!getEl(`object-${field}`).value) getEl(`object-${field}`).value='0';
         }
-        trackObjectDraft(document.getElementById(id));
+        trackObjectDraft(getEl(id));
         updatePositionInputs();
     });
 }
 document.addEventListener('keydown',handleObjectKeyDown);
 document.addEventListener('keydown',handleHistoryKeyDown);
 function bindHistoryButton(id, action) {
-    const button = document.getElementById(id);
+    const button = getEl(id);
     button.addEventListener('click', action);
     // Fast drags can suppress Chromium clicks.
     let start;
@@ -592,13 +593,13 @@ function bindHistoryButton(id, action) {
 }
 bindHistoryButton('undo-action', undoAction);
 bindHistoryButton('redo-action', redoAction);
-document.getElementById('variant-select').addEventListener('change', event => switchVariant(event.target.value));
-const comparison = document.getElementById('comparison');
-const compareA = document.getElementById('compare-a');
-const compareB = document.getElementById('compare-b');
-document.getElementById('compare-variants').addEventListener('click', openComparison);
-document.getElementById('close-comparison').addEventListener('click',()=>comparison.close());
-document.getElementById('print-comparison').addEventListener('click',()=>window.print());
+getEl('variant-select').addEventListener('change', event => switchVariant(event.target.value));
+const comparison = getEl('comparison');
+const compareA = getEl('compare-a');
+const compareB = getEl('compare-b');
+getEl('compare-variants').addEventListener('click', openComparison);
+getEl('close-comparison').addEventListener('click',()=>comparison.close());
+getEl('print-comparison').addEventListener('click',()=>window.print());
 comparison.addEventListener('keydown',event=>event.stopPropagation());
 for (const [select,other] of [[compareA,compareB],[compareB,compareA]]) {
     select.addEventListener('change',()=>{
@@ -606,13 +607,13 @@ for (const [select,other] of [[compareA,compareB],[compareB,compareA]]) {
         renderComparison();
     });
 }
-document.getElementById('create-variant').addEventListener('click', createVariant);
-document.getElementById('copy-variant').addEventListener('click', copyVariant);
-document.getElementById('delete-variant').addEventListener('click', requestVariantDeletion);
-document.getElementById('confirm-delete-variant').addEventListener('click', confirmVariantDeletion);
-document.getElementById('cancel-delete-variant').addEventListener('click', cancelVariantDeletion);
-const projectNameField=document.getElementById('project-name');
-const resetNameButton=document.getElementById('reset-project-name');
+getEl('create-variant').addEventListener('click', createVariant);
+getEl('copy-variant').addEventListener('click', copyVariant);
+getEl('delete-variant').addEventListener('click', requestVariantDeletion);
+getEl('confirm-delete-variant').addEventListener('click', confirmVariantDeletion);
+getEl('cancel-delete-variant').addEventListener('click', cancelVariantDeletion);
+const projectNameField=getEl('project-name');
+const resetNameButton=getEl('reset-project-name');
 const nameSwitchWarning='Название варианта нужно исправить или вернуть.';
 let nameDraft=null;
 function invalidNameDraft(){
@@ -623,7 +624,7 @@ function updateNameFeedback(){
     setFieldError('project-name',invalid ?
         `Введите название до 200 символов. Одних пробелов недостаточно. Пока используется «${project.name}».` : '');
     resetNameButton.hidden=!invalid;
-    const status=document.getElementById('variant-status');
+    const status=getEl('variant-status');
     if(!invalid && status.textContent===nameSwitchWarning) status.textContent='';
     showSaveStatus(committedSaveStatus.state,committedSaveStatus.text);
 }
@@ -661,45 +662,45 @@ projectNameField.addEventListener('change',()=>{
     renderVariants();
     saveCommittedProject();
 });
-document.getElementById('retry-autosave').addEventListener('click', saveCommittedProject);
-document.getElementById('replace-stored-project').addEventListener('click', () => {
-    document.getElementById('storage-replacement-confirmation').hidden = false;
+getEl('retry-autosave').addEventListener('click', saveCommittedProject);
+getEl('replace-stored-project').addEventListener('click', () => {
+    getEl('storage-replacement-confirmation').hidden = false;
 });
-document.getElementById('confirm-storage-replacement').addEventListener('click', confirmStorageReplacement);
-document.getElementById('cancel-storage-replacement').addEventListener('click', () => {
-    document.getElementById('storage-replacement-confirmation').hidden = true;
+getEl('confirm-storage-replacement').addEventListener('click', confirmStorageReplacement);
+getEl('cancel-storage-replacement').addEventListener('click', () => {
+    getEl('storage-replacement-confirmation').hidden = true;
 });
-const exportDialog=document.getElementById('export-drafts');
+const exportDialog=getEl('export-drafts');
 exportDialog.addEventListener('keydown',event=>event.stopPropagation());
-document.getElementById('download-conflict').addEventListener('click',()=>requestJson(exportProject));
-document.getElementById('export-project').addEventListener('click',()=>requestJson(exportProject));
-document.getElementById('export-layouts').addEventListener('click',()=>requestJson(exportLayouts));
-document.getElementById('import-project').addEventListener('change', readProjectFile);
-document.getElementById('import-layouts').addEventListener('change', event=>readProjectFile(event,true));
-document.getElementById('restore-options').addEventListener('change', updateRestoreSelection);
-document.getElementById('cancel-restore').addEventListener('click',()=>cancelFile('import-layouts'));
-document.getElementById('confirm-restore').addEventListener('click',confirmRestore);
-document.getElementById('confirm-import').addEventListener('click', confirmProjectImport);
-document.getElementById('cancel-import').addEventListener('click',()=>cancelFile('import-project'));
+getEl('download-conflict').addEventListener('click',()=>requestJson(exportProject));
+getEl('export-project').addEventListener('click',()=>requestJson(exportProject));
+getEl('export-layouts').addEventListener('click',()=>requestJson(exportLayouts));
+getEl('import-project').addEventListener('change', readProjectFile);
+getEl('import-layouts').addEventListener('change', event=>readProjectFile(event,true));
+getEl('restore-options').addEventListener('change', updateRestoreSelection);
+getEl('cancel-restore').addEventListener('click',()=>cancelFile('import-layouts'));
+getEl('confirm-restore').addEventListener('click',confirmRestore);
+getEl('confirm-import').addEventListener('click', confirmProjectImport);
+getEl('cancel-import').addEventListener('click',()=>cancelFile('import-project'));
 const catalogSizes = new Map();
-document.getElementById('building-type').addEventListener('change', () => {
-    document.getElementById('building-size-controls').style.display = 'block';
+getEl('building-type').addEventListener('change', () => {
+    getEl('building-size-controls').style.display = 'block';
     configureCatalogDimensions();
 });
 const staleProjectMessage='План изменён. Нажмите «Новый проект» заново.';
-document.getElementById('new-project').addEventListener('click',requestNewProject);
-document.getElementById('cancel-new-project').addEventListener('click',()=>{
+getEl('new-project').addEventListener('click',requestNewProject);
+getEl('cancel-new-project').addEventListener('click',()=>{
     cancelNewProject();
-    document.getElementById('new-project').focus?.();
+    getEl('new-project').focus?.();
 });
-document.getElementById('confirm-new-project').addEventListener('click',confirmNewProject);
+getEl('confirm-new-project').addEventListener('click',confirmNewProject);
 function currentPlotSizes() {
     return [String(project.plot?.width ?? 20),String(project.plot?.length ?? 35)];
 }
 function setPlotSizePending(pending) {
     plotSizeDirty=pending;
-    document.getElementById('plot-size-pending').hidden=!pending;
-    const error=document.getElementById('plot-contour-error');
+    getEl('plot-size-pending').hidden=!pending;
+    const error=getEl('plot-contour-error');
     if (!pending && error.dataset.sizePending) {
         delete error.dataset.sizePending;
         error.textContent='';
@@ -708,7 +709,7 @@ function setPlotSizePending(pending) {
 function trackPlotSize(field) {
     if(pendingNewProject) cancelNewProject(staleProjectMessage);
     const original=currentPlotSizes();
-    const changed=plotSizeIds.filter((id,i)=>document.getElementById(id).value!==original[i]);
+    const changed=plotSizeIds.filter((id,i)=>getEl(id).value!==original[i]);
     lastPlotSizeField=changed.includes(field) ? field : changed[0];
     setPlotSizePending(changed.length>0);
     refreshDraftStatus();
@@ -719,28 +720,28 @@ function focusPlotSizeDraft() {
 function resetPlotSize() {
     const sizes=currentPlotSizes();
     plotSizeIds.forEach((id,i)=>{
-        document.getElementById(id).value=sizes[i];
+        getEl(id).value=sizes[i];
         setFieldError(id,'');
     });
     lastPlotSizeField=null;
     setPlotSizePending(false);
 }
-document.getElementById('reset-plot-size').addEventListener('click',()=>{
+getEl('reset-plot-size').addEventListener('click',()=>{
     resetPlotSize();
     refreshDraftStatus();
     focusPlotSizeDraft();
 });
 const sizeFields = [...plotSizeIds, 'building-width', 'building-length', 'catalog-x', 'catalog-y'];
 for (const id of sizeFields) {
-    document.getElementById(id).addEventListener('input', () => {
+    getEl(id).addEventListener('input', () => {
         if (id.startsWith('building-')) {
-            const type = document.getElementById('building-type').value;
+            const type = getEl('building-type').value;
             const kind = YardMap.definitions[type]?.shape;
             const [x,y] = dimensionValues('building');
             if (kind==='line') {
                 const error = offsetError(x,y);
                 if (!error) catalogSizes.set(type,[x,y]);
-                if (['width','length'].some(key=>document.getElementById('building-'+key+'-error').textContent)) {
+                if (['width','length'].some(key=>getEl('building-'+key+'-error').textContent)) {
                     showOffsetError(error);
                 }
                 return;
@@ -754,7 +755,7 @@ for (const id of sizeFields) {
     });
 }
 for (const side of ['north', 'east', 'south', 'west']) {
-    document.getElementById(`${side}-side`).addEventListener('change', event => {
+    getEl(`${side}-side`).addEventListener('change', event => {
         YardMap.setBorder(project, side, event.target.value);
         render();
         if (project.plot) saveCommittedProject();
@@ -781,7 +782,7 @@ function fitOpenDialog() {
     if (dialog.contains(field) && field.matches('input,select')) {
         field.scrollIntoView({block:'nearest'});
         if (field.id.startsWith('catalog-')) {
-            const button = document.getElementById('place-exact');
+            const button = getEl('place-exact');
             const bottom = button.getBoundingClientRect().bottom;
             dialog.scrollTop += Math.max(0,bottom-dialog.getBoundingClientRect().bottom+6);
         }
@@ -799,9 +800,9 @@ document.addEventListener('keydown',event=>{
     cancelPointerGesture();
     if (ruler) setRuler(false);
 });
-const planNameText = document.getElementById('plan-name-text');
-const showPlanName = document.getElementById('show-plan-name');
-const fullPlanName = document.getElementById('full-plan-name');
+const planNameText = getEl('plan-name-text');
+const showPlanName = getEl('show-plan-name');
+const fullPlanName = getEl('full-plan-name');
 function updateNameOverflow() {
     const clipped = planNameText.scrollWidth > planNameText.clientWidth;
     showPlanName.hidden = !clipped;
@@ -820,23 +821,23 @@ function render() {
     if (propertyDraft && propertyDraft.id !== selectedId) closeProperties(false);
     const selection = selectedObject();
     propertiesButton.hidden = !selection;
-    document.getElementById('zoom-selected').hidden = selection?.status!=='placed';
-    document.getElementById('selection-actions').hidden = !selection;
-    document.getElementById('selected-name').textContent = selection?.name || '';
+    getEl('zoom-selected').hidden = selection?.status!=='placed';
+    getEl('selection-actions').hidden = !selection;
+    getEl('selected-name').textContent = selection?.name || '';
     const number=selection ? objectNumber(project.objects.indexOf(selection)) : '';
-    document.getElementById('selected-number').textContent=number;
-    document.getElementById('quick-title').textContent=('Свойства объекта '+number).trim();
+    getEl('selected-number').textContent=number;
+    getEl('quick-title').textContent=('Свойства объекта '+number).trim();
     if (!project.plot && catalog.open) catalog.close();
     if(typeof assessmentProjectIdentity!=='undefined'&&assessmentProjectIdentity!==project)renderer.focusedCheck=null;
-    document.getElementById('plot-start').hidden = !!project.plot;
-    document.getElementById('open-project-menu').hidden = !project.plot;
-    document.getElementById('open-catalog').hidden = !project.plot;
-    document.getElementById('open-search').hidden = !project.plot;
+    getEl('plot-start').hidden = !!project.plot;
+    getEl('open-project-menu').hidden = !project.plot;
+    getEl('open-catalog').hidden = !project.plot;
+    getEl('open-search').hidden = !project.plot;
     renderHistory();
     renderVariants();
     const waitingCount = project.objects.filter(item=>item.status==='waiting').length;
-    document.getElementById('waiting-section').hidden = !waitingCount && activeDrag?.before.status !== 'waiting';
-    document.getElementById('waiting-count').textContent = waitingCount ? '(' + waitingCount + ')' : '';
+    getEl('waiting-section').hidden = !waitingCount && activeDrag?.before.status !== 'waiting';
+    getEl('waiting-count').textContent = waitingCount ? '(' + waitingCount + ')' : '';
     view = renderer.render(project, selectedId, highlightedType, viewState);
     renderViewControls();
     renderObjectProperties();
@@ -850,19 +851,19 @@ function render() {
     YardMap.renderBackgroundControls?.();
     YardMap.invalidatePlanPreview?.();
     if (project.plot) {
-        document.getElementById('create-plot').textContent = project.plot.kind==='polygon'?'Сделать прямоугольным':'Изменить размеры';
-        document.getElementById('plot-summary').textContent = project.plot.kind==='polygon'?`Контур: ${project.plot.vertices.length} сторон, ${YardMap.plotArea(project.plot).toFixed(2)} м²`:`Текущий участок: ${project.plot.width} × ${project.plot.length} м`;
-        document.getElementById('new-project').hidden = false;
+        getEl('create-plot').textContent = project.plot.kind==='polygon'?'Сделать прямоугольным':'Изменить размеры';
+        getEl('plot-summary').textContent = project.plot.kind==='polygon'?`Контур: ${project.plot.vertices.length} сторон, ${YardMap.plotArea(project.plot).toFixed(2)} м²`:`Текущий участок: ${project.plot.width} × ${project.plot.length} м`;
+        getEl('new-project').hidden = false;
     } else {
-        document.getElementById('create-plot').textContent = 'Создать участок';
-        document.getElementById('plot-summary').textContent = '';
-        document.getElementById('new-project').hidden = true;
+        getEl('create-plot').textContent = 'Создать участок';
+        getEl('plot-summary').textContent = '';
+        getEl('new-project').hidden = true;
     }
 }
 
 function setFieldError(id, message) {
-    document.getElementById(id).setAttribute('aria-invalid', message ? 'true' : 'false');
-    document.getElementById(`${id}-error`).textContent = message;
+    getEl(id).setAttribute('aria-invalid', message ? 'true' : 'false');
+    getEl(`${id}-error`).textContent = message;
 }
 
 function readDimensions(prefix) {
@@ -870,7 +871,7 @@ function readDimensions(prefix) {
     let valid = true;
     for (const side of ['width', 'length']) {
         const id = `${prefix}-${side}`;
-        const raw = document.getElementById(id).value;
+        const raw = getEl(id).value;
         const value = prefix==='plot' ? draftNumber(raw) : Number(raw);
         const error = !Number.isFinite(value) || value <= 0;
         setFieldError(id, error ? 'Укажите конечное число больше нуля в метрах.' : '');
@@ -896,7 +897,7 @@ function createPlot() {
     }
     const dimensions = readDimensions('plot');
     if (!dimensions) {
-        openPanel('plot-settings',plotSizeIds.find(id=>document.getElementById(id+'-error').textContent));
+        openPanel('plot-settings',plotSizeIds.find(id=>getEl(id+'-error').textContent));
         return false;
     }
     cancelDrag();
@@ -904,12 +905,12 @@ function createPlot() {
     resetPlotSize();
     viewState.zoom=1;viewState.panX=0;viewState.panY=0;
     for (const side of ['north', 'east', 'south', 'west']) {
-        YardMap.setBorder(project, side, document.getElementById(`${side}-side`).value);
+        YardMap.setBorder(project, side, getEl(`${side}-side`).value);
     }
-    document.getElementById('building-section').style.display = 'block';
-    document.getElementById('rules-info').style.display = 'block';
-    document.getElementById('waiting-section').style.display = 'block';
-    document.getElementById('plot-settings').open=false;
+    getEl('building-section').style.display = 'block';
+    getEl('rules-info').style.display = 'block';
+    getEl('waiting-section').style.display = 'block';
+    getEl('plot-settings').open=false;
     render();
     saveCommittedProject();
     returnToPlan();
@@ -918,9 +919,9 @@ function createPlot() {
 
 function cancelPlacement() {
     pendingPlacement = null;
-    document.getElementById('placement-bar').hidden = true;
+    getEl('placement-bar').hidden = true;
     plotContainer.classList.toggle('placing', false);
-    document.getElementById('open-catalog').focus?.({preventScroll:true});
+    getEl('open-catalog').focus?.({preventScroll:true});
 }
 
 function finishBuilding(draft, point) {
@@ -934,12 +935,12 @@ function finishBuilding(draft, point) {
     render();
     if (!point) revealWaitingCard(object.id);
     saveCommittedProject();
-    document.getElementById('interaction-status').textContent =
+    getEl('interaction-status').textContent =
         object.name + (point ? ' на участке.' : ' в зоне ожидания.');
 }
 
 function dimensionValues(prefix) {
-    return ['width','length'].map(key=>document.getElementById(prefix+'-'+key).value);
+    return ['width','length'].map(key=>getEl(prefix+'-'+key).value);
 }
 
 function offsetError(x,y) {
@@ -955,13 +956,13 @@ function showOffsetError(error) {
 }
 
 function createBuilding(mode = 'waiting') {
-    const type = document.getElementById('building-type').value;
+    const type = getEl('building-type').value;
     const validType = Object.hasOwn(YardMap.definitions, type);
     setFieldError('building-type', validType ? '' : 'Выберите тип постройки.');
     const kind=YardMap.definitions[type]?.shape;
     let dimensions;
     if (kind==='circle') {
-        const field=document.getElementById('building-width');
+        const field=getEl('building-width');
         const diameter=Number(field.value);
         if (!Number.isFinite(diameter) || diameter<=0) {
             setFieldError(field.id,'Укажите диаметр больше нуля в метрах.');
@@ -974,7 +975,7 @@ function createBuilding(mode = 'waiting') {
         const error=offsetError(...offsets);
         showOffsetError(error);
         if (error) {
-            document.getElementById('building-'+error.key).focus?.();
+            getEl('building-'+error.key).focus?.();
             return;
         }
         dimensions=offsets.map(value=>Math.max(.1,Math.abs(Number(value))));
@@ -982,20 +983,20 @@ function createBuilding(mode = 'waiting') {
     if (!dimensions || !validType || !project.plot) return;
     const draft = {...project, objects: [...project.objects]};
     try {
-        YardMap.addObject(draft,type,...dimensions,kind==='line'?{kind:'line',dx:Number(document.getElementById('building-width').value),dy:Number(document.getElementById('building-length').value)}:undefined);
+        YardMap.addObject(draft,type,...dimensions,kind==='line'?{kind:'line',dx:Number(getEl('building-width').value),dy:Number(getEl('building-length').value)}:undefined);
     }catch(error){setFieldError('building-type',error.message);return;}
     if (mode === 'point') {
         pendingPlacement = draft;
         catalog.close();
-        document.getElementById('placement-hint').textContent =
+        getEl('placement-hint').textContent =
             draft.objects.at(-1).name + ' — укажите ' + placementAnchor(kind);
-        document.getElementById('placement-bar').hidden = false;
+        getEl('placement-bar').hidden = false;
         plotContainer.classList.toggle('placing', true);
-        document.getElementById('cancel-placement').focus?.({preventScroll:true});
+        getEl('cancel-placement').focus?.({preventScroll:true});
     } else if (mode === 'exact') {
         const point = {};
         for (const axis of ['x','y']) {
-            const field = document.getElementById('catalog-' + axis);
+            const field = getEl('catalog-' + axis);
             point[axis] = Number(field.value);
             const valid = field.value.trim() && Number.isFinite(point[axis]);
             setFieldError('catalog-' + axis, valid ? '' : 'Введите координату в метрах.');
@@ -1011,8 +1012,8 @@ function placementAnchor(kind) {
 
 function cancelNewProject(message='') {
     pendingNewProject=null;
-    document.getElementById('new-project-confirmation').hidden=true;
-    document.getElementById('new-project-status').textContent=message;
+    getEl('new-project-confirmation').hidden=true;
+    getEl('new-project-status').textContent=message;
 }
 function newProjectConflict() {
     if(committedSaveStatus.state!=='conflict' && !projectStore.hasExternalChange()) return false;
@@ -1029,10 +1030,10 @@ function resolveBeforeNewProject() {
     }
     if(!deferProjectChange(()=>openPanel('plot-settings','new-project'),true)) return false;
     cancelNewProject();
-    document.getElementById('draft-description').textContent+=
+    getEl('draft-description').textContent+=
         ' План не будет очищен. Для очистки снова нажмите «Новый проект».';
     if(pendingDraftAction.constraint)
-        document.getElementById('draft-discard').textContent='Отбросить ввод линии';
+        getEl('draft-discard').textContent='Отбросить ввод линии';
     return true;
 }
 function requestNewProject() {
@@ -1045,10 +1046,10 @@ function requestNewProject() {
     if(!dimensions) return focusPlotSizeDraft();
     pendingNewProject={...confirmationTarget(),dimensions};
     const size=dimensions.map(value=>String(value).replace('.',',')).join(' × ');
-    document.getElementById('new-project-summary').textContent=
+    getEl('new-project-summary').textContent=
         `Очистить вариант «${variantLabel(active)}»? Объектов будет удалено: ${project.objects.length}. Новый участок — ${size} м.`;
-    document.getElementById('new-project-confirmation').hidden=false;
-    document.getElementById('cancel-new-project').focus?.();
+    getEl('new-project-confirmation').hidden=false;
+    getEl('cancel-new-project').focus?.();
 }
 function validNewProjectRequest(request) {
     if(!request || request!==pendingNewProject || newProjectConflict()) return false;
@@ -1067,7 +1068,7 @@ function confirmNewProject() {
         if(!validNewProjectRequest(request)) return;
         if(activeDrag || objectPanelDirty || plotSizeDirty || contourDirty || backgroundDirty ||
             assessmentPanelDirty || constraintDirty || propertyDraft || nameDraft!==null ||
-            dimensions.some((value,i)=>value!==draftNumber(document.getElementById(plotSizeIds[i]).value))){
+            dimensions.some((value,i)=>value!==draftNumber(getEl(plotSizeIds[i]).value))){
             cancelNewProject(staleProjectMessage);
             return;
         }
@@ -1097,12 +1098,12 @@ function startNewProject(next) {
     highlightedType = null;
     syncProjectFields();
     catalogSizes.clear();
-    document.getElementById('building-type').value = '';
-    document.getElementById('building-width').value = '5';
-    document.getElementById('building-length').value = '6';
-    document.getElementById('building-size-controls').style.display = 'none';
+    getEl('building-type').value = '';
+    getEl('building-width').value = '5';
+    getEl('building-length').value = '6';
+    getEl('building-size-controls').style.display = 'none';
     render();
-    document.getElementById('storage-replacement-confirmation').hidden = true;
+    getEl('storage-replacement-confirmation').hidden = true;
     history.reset(project);
     renderHistory();
     returnToPlan();
@@ -1162,7 +1163,7 @@ function renderSearchResults() {
     });
     searchResults.scrollTop = 0;
     const count = searchResults.childElementCount;
-    document.getElementById('search-count').textContent = count ? 'Найдено объектов — '+count : 'Объектов не найдено';
+    getEl('search-count').textContent = count ? 'Найдено объектов — '+count : 'Объектов не найдено';
 }
 
 function chooseObject(id,event) {
@@ -1184,7 +1185,7 @@ function chooseObject(id,event) {
 }
 function showChoices(candidates,near){
     overlapPicker.classList.toggle('nearby',near);
-    const list = document.getElementById('overlap-options');
+    const list = getEl('overlap-options');
     list.replaceChildren();
     for (const item of candidates) {
         const option = objectChoice(item,project.objects.indexOf(item));
@@ -1245,7 +1246,7 @@ function startDrag(event) {
     document.addEventListener('pointercancel',cancelPointerGesture);
     capturePointer(activeDrag.pointerId);
     if(!activeDrag)return;
-    document.getElementById('interaction-status').textContent='Перенос объекта. Отпустите указатель для сохранения; Escape — отмена.';
+    getEl('interaction-status').textContent='Перенос объекта. Отпустите указатель для сохранения; Escape — отмена.';
     event.preventDefault();
 }
 
@@ -1293,12 +1294,12 @@ function stopDrag(event) {
     if (!moved) {
         if (activeFramePending) render();
         showSaveStatus(committedSaveStatus.state, committedSaveStatus.text);
-        document.getElementById('interaction-status').textContent = '';
+        getEl('interaction-status').textContent = '';
         return;
     }
     render();
     saveCommittedProject();
-    document.getElementById('interaction-status').textContent='Перенос завершён.';
+    getEl('interaction-status').textContent='Перенос завершён.';
 }
 
 function cancelDrag() {
@@ -1313,7 +1314,7 @@ function cancelDrag() {
     releasePointer(pointerId);
     render();
     showSaveStatus(committedSaveStatus.state,committedSaveStatus.text);
-    document.getElementById('interaction-status').textContent='Перенос отменён. Исходное положение восстановлено.';
+    getEl('interaction-status').textContent='Перенос отменён. Исходное положение восстановлено.';
 }
 
 function highlightBuildings(type) {
@@ -1334,7 +1335,7 @@ function sameTarget(a,b) {
 }
 function cancelStaleFile() {
     cancelProjectImport();
-    document.getElementById('project-file-status').textContent = 'План изменён. Выберите файл заново.';
+    getEl('project-file-status').textContent = 'План изменён. Выберите файл заново.';
 }
 function invalidateStaleConfirmations(plan=project) {
     if (!pendingVariantDeletion && !fileTarget && !pendingNewProject) return;
@@ -1342,13 +1343,13 @@ function invalidateStaleConfirmations(plan=project) {
     if(pendingNewProject && !sameTarget(pendingNewProject,current)) cancelNewProject(staleProjectMessage);
     if (pendingVariantDeletion && !sameTarget(pendingVariantDeletion,current)) {
         cancelVariantDeletion();
-        document.getElementById('variant-status').textContent = 'План изменён. Запросите удаление заново.';
+        getEl('variant-status').textContent = 'План изменён. Запросите удаление заново.';
     }
     if (fileTarget && !sameTarget(fileTarget,current)) cancelStaleFile();
 }
 function cancelFile(id) {
     cancelProjectImport();
-    document.getElementById(id).focus?.();
+    getEl(id).focus?.();
 }
 function planDetails({plot,objects}) {
     const size=plot ? `${plot.width} × ${plot.length} м` : 'без участка';
@@ -1356,17 +1357,17 @@ function planDetails({plot,objects}) {
 }
 function stageProjectImport(text,fileName='') {
     pendingImport = null;
-    document.getElementById('import-confirmation').hidden = true;
+    getEl('import-confirmation').hidden = true;
     try {
         pendingImport = YardMap.parseProject(text);
         fileTarget = confirmationTarget();
-        document.getElementById('import-summary').textContent =
+        getEl('import-summary').textContent =
             `Сейчас — ${variantLabel()}\n${planDetails(project)}\n\nИз файла «${fileName}»\n${pendingImport.name}\n${planDetails(pendingImport)}`;
-        document.getElementById('import-confirmation').hidden = false;
-        document.getElementById('cancel-import').focus?.();
-        document.getElementById('project-file-status').textContent = 'Файл проверен. Подтвердите замену текущего плана.';
+        getEl('import-confirmation').hidden = false;
+        getEl('cancel-import').focus?.();
+        getEl('project-file-status').textContent = 'Файл проверен. Подтвердите замену текущего плана.';
     } catch (error) {
-        document.getElementById('project-file-status').textContent = error.message;
+        getEl('project-file-status').textContent = error.message;
     }
 }
 function freshWorkspace() {
@@ -1374,7 +1375,7 @@ function freshWorkspace() {
 }
 function stageRestore(text,fileName='') {
     const backup = YardMap.parseLayouts(text);
-    document.getElementById('restore-file').textContent=fileName;
+    getEl('restore-file').textContent=fileName;
     const fresh = freshWorkspace();
     const names = new Set(fresh ? [] : layouts.variants.map(item=>item.project.name.trim()));
     const seen = new Set();
@@ -1383,7 +1384,7 @@ function stageRestore(text,fileName='') {
         if (seen.has(name)) names.add(name);
         seen.add(name);
     }
-    const options = document.getElementById('restore-options');
+    const options = getEl('restore-options');
     options.replaceChildren();
     const inputs = backup.variants.map((item,index)=>{
         const label = document.createElement('label');
@@ -1401,8 +1402,8 @@ function stageRestore(text,fileName='') {
     });
     pendingRestore = {backup,inputs};
     fileTarget = confirmationTarget();
-    document.getElementById('restore-confirmation').hidden = false;
-    document.getElementById('project-file-status').textContent = 'Копия проверена. Выберите варианты для добавления.';
+    getEl('restore-confirmation').hidden = false;
+    getEl('project-file-status').textContent = 'Копия проверена. Выберите варианты для добавления.';
     updateRestoreSelection();
 }
 function updateRestoreSelection() {
@@ -1411,11 +1412,11 @@ function updateRestoreSelection() {
     const fresh = freshWorkspace();
     const free = YardMap.maxVariants - (fresh ? 0 : layouts.variants.length);
     const excess = selected.size > free;
-    document.getElementById('restore-summary').textContent =
+    getEl('restore-summary').textContent =
         (fresh ? '' : `Активным останется «${variantLabel()}». `) +
         `Выбрано ${selected.size} из ${pendingRestore.inputs.length}. Свободных мест — ${free}.` +
         (free === 0 ? ' Достигнут лимит в 50 вариантов.' : excess ? ' Снимите лишние отметки.' : '');
-    document.getElementById('confirm-restore').disabled = !selected.size || excess;
+    getEl('confirm-restore').disabled = !selected.size || excess;
     return selected;
 }
 function confirmRestore() {
@@ -1426,7 +1427,7 @@ function confirmRestore() {
     const request = pendingRestore;
     withStorageLock(()=>{
         if (request !== pendingRestore) return;
-        const status = document.getElementById('project-file-status');
+        const status = getEl('project-file-status');
         try {
             if (storageBlocked) throw new Error('Автосохранение приостановлено. Проверьте сохранённую запись.');
             cancelDrag();
@@ -1460,7 +1461,7 @@ async function readProjectFile(event, backup = false) {
     const request = importRequest;
     const target = confirmationTarget();
     const originalNameDraft=nameDraft;
-    document.getElementById('project-file-status').textContent = 'Чтение файла…';
+    getEl('project-file-status').textContent = 'Чтение файла…';
     try {
         if (backup) {
             if (file.size > YardMap.maxProjectFileBytes * YardMap.maxVariants + 65536) throw new Error('Файл резервной копии слишком большой.');
@@ -1476,7 +1477,7 @@ async function readProjectFile(event, backup = false) {
             else stageProjectImport(text,file.name);
         }
     } catch (error) {
-        if (request === importRequest) document.getElementById('project-file-status').textContent = `Не удалось открыть файл: ${error.message}`;
+        if (request === importRequest) getEl('project-file-status').textContent = `Не удалось открыть файл: ${error.message}`;
     } finally {
         if (request === importRequest) event.target.value = '';
     }
@@ -1485,11 +1486,11 @@ function cancelProjectImport() {
     importRequest++;
     fileTarget = null;
     pendingRestore = null;
-    document.getElementById('restore-confirmation').hidden = true;
-    document.getElementById('restore-options').textContent = '';
+    getEl('restore-confirmation').hidden = true;
+    getEl('restore-options').textContent = '';
     pendingImport = null;
-    document.getElementById('import-confirmation').hidden = true;
-    document.getElementById('project-file-status').textContent = '';
+    getEl('import-confirmation').hidden = true;
+    getEl('project-file-status').textContent = '';
 }
 function confirmProjectImport() {
     if (!pendingImport) return;
@@ -1504,22 +1505,22 @@ function confirmProjectImport() {
     syncProjectFields();
     history.reset(project);
     render();
-    document.getElementById('storage-replacement-confirmation').hidden = true;
+    getEl('storage-replacement-confirmation').hidden = true;
     saveCommittedProject();
     if (project.plot) returnToPlan();
-    document.getElementById('project-file-status').textContent = `Открыт проект «${project.name}».`;
+    getEl('project-file-status').textContent = `Открыт проект «${project.name}».`;
 }
 function syncProjectFields({keepView = false} = {}) {
-    document.getElementById('plot-settings').open=!project.plot;
+    getEl('plot-settings').open=!project.plot;
     stopPan();
     if (!keepView) resetViewTransform();
     objectPanelId = null; objectPanelDirty = false; cancelObjectDeletion();
     resetProjectName();
     cancelNewProject();
-    for (const side of ['north','east','south','west']) document.getElementById(`${side}-side`).value = project.plot?.borders[side] || '';
+    for (const side of ['north','east','south','west']) getEl(`${side}-side`).value = project.plot?.borders[side] || '';
     resetPlotSize();
     for (const id of [...sizeFields,'building-type']) setFieldError(id,'');
-    for (const id of ['building-section','waiting-section','rules-info']) document.getElementById(id).style.display = project.plot ? 'block' : 'none';
+    for (const id of ['building-section','waiting-section','rules-info']) getEl(id).style.display = project.plot ? 'block' : 'none';
 }
 function requestJson(download) {
     const title=download===exportLayouts ? 'Скачать все варианты?' : 'Скачать текущий вариант?';
@@ -1529,13 +1530,13 @@ function requestExport(action,title,confirmLabel) {
     const drafts=[];
     if(invalidNameDraft()) drafts.push(['Название варианта',()=>openPanel('file-panel','project-name')]);
     if(plotSizeDirty){
-        const sizes=plotSizeIds.map(id=>document.getElementById(id).value.trim() || '…');
+        const sizes=plotSizeIds.map(id=>getEl(id).value.trim() || '…');
         drafts.push(['Размеры участка — '+sizes.join(' × ')+' м',focusPlotSizeDraft]);
     }
     if(contourDirty) drafts.push(['Контур участка',focusContourDraft]);
     if(objectPanelDirty) {
         const name=selectedObject().name;
-        const input=document.getElementById('object-name').value.trim();
+        const input=getEl('object-name').value.trim();
         const rename=input && input!==name ? ' → «'+input+'»' : '';
         drafts.push(['Свойства объекта '+draftObjectLabel(selectedObject())+rename,focusDraftField]);
     }
@@ -1544,19 +1545,19 @@ function requestExport(action,title,confirmLabel) {
     if(constraintDirty) drafts.push([constraintLabel(),focusConstraintDraft]);
     if(!drafts.length) return action();
 
-    document.getElementById('export-title').textContent=title;
-    document.getElementById('export-applied').textContent=confirmLabel;
+    getEl('export-title').textContent=title;
+    getEl('export-applied').textContent=confirmLabel;
     const dimensions=plotSizeDirty && project.plot ? ' Размеры участка — '+currentPlotSizes().join(' × ')+' м.' : '';
     function returnToDraft(focusField){
         exportDialog.close();
         focusField();
     }
     const nameNote=invalidNameDraft() ? ` Название варианта — «${project.name}».` : '';
-    document.getElementById('export-note').textContent='Будут использованы применённые данные из этой вкладки.'+nameNote+dimensions;
-    document.getElementById('export-excluded').textContent=drafts.length>1 ?
+    getEl('export-note').textContent='Будут использованы применённые данные из этой вкладки.'+nameNote+dimensions;
+    getEl('export-excluded').textContent=drafts.length>1 ?
         'Эти правки не попадут в результат. Выберите раздел, чтобы продолжить редактирование.' :
         'Эти правки останутся в редакторе и не попадут в результат';
-    document.getElementById('export-omissions').replaceChildren(...drafts.map(([label,focusField])=>{
+    getEl('export-omissions').replaceChildren(...drafts.map(([label,focusField])=>{
         const item=document.createElement('li');
         if(drafts.length===1)item.textContent=label;
         else{
@@ -1569,11 +1570,11 @@ function requestExport(action,title,confirmLabel) {
         }
         return item;
     }));
-    document.getElementById('export-applied').onclick=()=>{
+    getEl('export-applied').onclick=()=>{
         exportDialog.close();
         action();
     };
-    const back=document.getElementById('export-return');
+    const back=getEl('export-return');
     back.textContent=drafts.length===1?'Вернуться к правкам':'К первой правке';
     back.onclick=()=>returnToDraft(drafts[0][1]);
     exportDialog.showModal();
@@ -1592,7 +1593,7 @@ function downloadJson(text, filename) {
 }
 function exportLayouts() {
     cancelDrag();
-    const status = document.getElementById('project-file-status');
+    const status = getEl('project-file-status');
     try {
         const collection = currentLayouts(project);
         const text = YardMap.serializeLayouts(collection);
@@ -1608,8 +1609,8 @@ function exportProject() {
     cancelDrag();
     try {
         downloadJson(YardMap.serializeProject(project), 'yardmap-project.json');
-        document.getElementById('project-file-status').textContent = 'JSON подготовлен для скачивания. Сохраните файл на устройстве.';
-    } catch (error) { document.getElementById('project-file-status').textContent = error.message; }
+        getEl('project-file-status').textContent = 'JSON подготовлен для скачивания. Сохраните файл на устройстве.';
+    } catch (error) { getEl('project-file-status').textContent = error.message; }
 }
 
 function showSaveStatus(state,text) {
@@ -1626,25 +1627,25 @@ function showSaveStatus(state,text) {
             backgroundDirty && 'настройках подложки',constraintDirty && 'линии ограничения'].filter(Boolean).join(' и ');
         text='Есть неприменённые правки в '+where+'.';
     }
-    const badge = document.getElementById('save-badge');
+    const badge = getEl('save-badge');
     badge.dataset.state = state;
     badge.textContent = {saved:'Сохранено',empty:'Новый план',dirty:'Есть правки',error:'Не сохранено',
         conflict:'Конфликт',blocked:'Запись остановлена'}[state] || text;
     badge.title = text;
-    const status = document.getElementById('autosave-status');
+    const status = getEl('autosave-status');
     status.dataset.state = state; status.textContent = text;
-    document.getElementById('retry-autosave').hidden = state !== 'error';
-    document.getElementById('replace-stored-project').hidden = !storageBlocked;
+    getEl('retry-autosave').hidden = state !== 'error';
+    getEl('replace-stored-project').hidden = !storageBlocked;
 }
 function setSaveStatus(state,text) {
     if(state==='conflict' && pendingNewProject) cancelNewProject('Очистка остановлена из-за конфликта вкладок.');
-    document.getElementById('save-conflict-copy').hidden = state !== 'conflict';
-    const conflict = document.getElementById('conflict-panel');
+    getEl('save-conflict-copy').hidden = state !== 'conflict';
+    const conflict = getEl('conflict-panel');
     const hasConflict = state === 'conflict';
-    document.getElementById('go-conflict').hidden = !hasConflict;
+    getEl('go-conflict').hidden = !hasConflict;
     conflict.hidden = !hasConflict;
-    const status = document.getElementById('autosave-status');
-    const host = hasConflict ? conflict : document.getElementById('save-indicator');
+    const status = getEl('autosave-status');
+    const host = hasConflict ? conflict : getEl('save-indicator');
     if (status.parentElement !== host) host.prepend?.(status);
     const reveal = hasConflict && committedSaveStatus.state !== 'conflict';
     committedSaveStatus = { state,text };
@@ -1702,7 +1703,7 @@ function withStorageLock(action) {
     locks.request(YardMap.projectStorageKey, action).catch(error => saveError(error.message));
 }
 
-document.getElementById('save-conflict-copy').addEventListener('click', function saveConflictCopy() {
+getEl('save-conflict-copy').addEventListener('click', function saveConflictCopy() {
     if (deferProjectChange(saveConflictCopy)) return;
     withStorageLock(() => {
         if (committedSaveStatus.state !== 'conflict') return;
@@ -1725,7 +1726,7 @@ document.getElementById('save-conflict-copy').addEventListener('click', function
 function confirmStorageReplacement() {
     cancelDrag();
     storageBlocked = false;
-    document.getElementById('storage-replacement-confirmation').hidden = true;
+    getEl('storage-replacement-confirmation').hidden = true;
     saveCommittedProject();
 }
 
@@ -1741,9 +1742,9 @@ function renderVariants() {
         updateNameOverflow();
     }
     const single = layouts.variants.length < 2;
-    document.getElementById('compare-variants').disabled = single;
-    document.getElementById('compare-hint').hidden = !single;
-    const select = document.getElementById('variant-select');
+    getEl('compare-variants').disabled = single;
+    getEl('compare-hint').hidden = !single;
+    const select = getEl('variant-select');
     select.replaceChildren();
     for (const variant of layouts.variants) {
         const plan = variant.id === layouts.activeId ? project : variant.project;
@@ -1751,11 +1752,11 @@ function renderVariants() {
         const area = plan.plot ? `${Number(YardMap.plotArea(plan.plot).toFixed(2))} м²` : 'без участка';
         option.textContent = `${variantLabel(variant)} — объектов: ${plan.objects.length}, ${area}`;
         select.appendChild(option);
-        if (variant.id === layouts.activeId) document.getElementById('active-variant-summary').textContent = `Активный вариант: ${option.textContent}`;
+        if (variant.id === layouts.activeId) getEl('active-variant-summary').textContent = `Активный вариант: ${option.textContent}`;
     }
     select.value = layouts.activeId;
-    document.getElementById('delete-variant').disabled = layouts.variants.length <= 1;
-    for (const id of ['create-variant','copy-variant']) document.getElementById(id).disabled = layouts.variants.length >= YardMap.maxVariants;
+    getEl('delete-variant').disabled = layouts.variants.length <= 1;
+    for (const id of ['create-variant','copy-variant']) getEl(id).disabled = layouts.variants.length >= YardMap.maxVariants;
 }
 function openComparison() {
     if (layouts.variants.length < 2 || activeDrag) return;
@@ -1784,9 +1785,9 @@ function renderComparison() {
         names.push(variantLabel(variant));
         summaries.push(YardMap.compareSummary(plan));
     }
-    document.getElementById('comparison-name-a').textContent = 'А — '+names[0];
-    document.getElementById('comparison-name-b').textContent = 'Б — '+names[1];
-    const rows = document.getElementById('comparison-rows');
+    getEl('comparison-name-a').textContent = 'А — '+names[0];
+    getEl('comparison-name-b').textContent = 'Б — '+names[1];
+    const rows = getEl('comparison-rows');
     rows.replaceChildren();
     function row(label, read, unit='шт.') {
         const tr = document.createElement('tr');
@@ -1832,18 +1833,18 @@ function renderComparison() {
 function prepareVariantChange() {
     cancelDrag();
     if(invalidNameDraft()){
-        document.getElementById('variant-status').textContent=nameSwitchWarning;
+        getEl('variant-status').textContent=nameSwitchWarning;
         renderVariants();
         openPanel('file-panel','project-name');
         return false;
     }
     try { YardMap.serializeProject(project); }
     catch (error) {
-        document.getElementById('variant-status').textContent = error.message;
+        getEl('variant-status').textContent = error.message;
         renderVariants(); return false;
     }
     cancelProjectImport(); cancelVariantDeletion();
-    document.getElementById('variant-status').textContent = '';
+    getEl('variant-status').textContent = '';
     cancelNewProject();
     return true;
 }
@@ -1858,7 +1859,7 @@ function switchVariant(id) {
 }
 function addVariant(plan) {
     if (layouts.nextVariantId >= Number.MAX_SAFE_INTEGER - 1) {
-        document.getElementById('variant-status').textContent = 'Исчерпаны номера вариантов.';
+        getEl('variant-status').textContent = 'Исчерпаны номера вариантов.';
         return;
     }
     const id = `variant-${layouts.nextVariantId++}`;
@@ -1890,12 +1891,12 @@ function requestVariantDeletion() {
     cancelDrag();
     pendingVariantDeletion = confirmationTarget();
     const active=layouts.variants.find(item=>item.id===layouts.activeId);
-    document.getElementById('variant-delete-summary').textContent = `Удалить вариант «${variantLabel(active)}» (${project.objects.length} объектов)?`;
-    document.getElementById('variant-delete-confirmation').hidden = false;
+    getEl('variant-delete-summary').textContent = `Удалить вариант «${variantLabel(active)}» (${project.objects.length} объектов)?`;
+    getEl('variant-delete-confirmation').hidden = false;
 }
 function cancelVariantDeletion() {
     pendingVariantDeletion = null;
-    document.getElementById('variant-delete-confirmation').hidden = true;
+    getEl('variant-delete-confirmation').hidden = true;
 }
 function confirmVariantDeletion() {
     if (!pendingVariantDeletion) return;
@@ -1917,7 +1918,7 @@ function renderViewport() {
     renderViewControls();
 }
 function revealPlanControls() {
-    const toolbar = pendingPlacement ? document.getElementById('cancel-placement') :
+    const toolbar = pendingPlacement ? getEl('cancel-placement') :
         compactView?.matches ? plotContainer : viewAnchor();
     toolbar.scrollIntoView?.({block:'start'});
 }
@@ -1960,14 +1961,14 @@ function renderViewControls() {
     drawRuler();
     zoomButton.disabled=!view;
     const percent=Math.round(viewState.zoom*100)+'%';
-    document.getElementById('zoom-value').textContent=percent;
+    getEl('zoom-value').textContent=percent;
     zoomButton.setAttribute('aria-label','Масштаб '+percent);
-    document.getElementById('zoom-in').disabled=!view || viewState.zoom>=YardMap.maxZoom;
-    document.getElementById('zoom-out').disabled=!view || viewState.zoom<=YardMap.minZoom;
-    for(const id of ['fit-view','pan-mode','pan-left','pan-right','pan-up','pan-down']) document.getElementById(id).disabled=!view;
-    document.getElementById('pan-mode').setAttribute('aria-pressed',String(viewState.panMode));
+    getEl('zoom-in').disabled=!view || viewState.zoom>=YardMap.maxZoom;
+    getEl('zoom-out').disabled=!view || viewState.zoom<=YardMap.minZoom;
+    for(const id of ['fit-view','pan-mode','pan-left','pan-right','pan-up','pan-down']) getEl(id).disabled=!view;
+    getEl('pan-mode').setAttribute('aria-pressed',String(viewState.panMode));
     plotContainer.classList.toggle('pan-mode',viewState.panMode);
-    document.getElementById('view-status').textContent=view
+    getEl('view-status').textContent=view
         ? `Масштаб: ${Number(view.scale.toFixed(2))} px/м (${Number((viewState.zoom*100).toFixed(1))}% общего вида). Участок: ${project.plot.width} × ${project.plot.length} м. Шаг: ${viewState.step} м.${viewState.gridVisible && viewState.step*view.scale<4?' Сетка слишком мелкая для этого масштаба; увеличьте вид.':''}`
         : 'Создайте участок для управления видом.';
 }
@@ -1991,12 +1992,12 @@ function fitView() {
 }
 function applyViewSettings() {
     try {
-        const step=Number(document.getElementById('grid-step').value);YardMap.validateGridStep(step);
+        const step=Number(getEl('grid-step').value);YardMap.validateGridStep(step);
         cancelDrag();stopPan();viewState.step=step;
-        viewState.gridVisible=document.getElementById('grid-visible').checked;
-        viewState.snapEnabled=document.getElementById('snap-enabled').checked;
-        document.getElementById('view-error').textContent='';renderViewport();
-    } catch(error) { document.getElementById('view-error').textContent=error.message; }
+        viewState.gridVisible=getEl('grid-visible').checked;
+        viewState.snapEnabled=getEl('snap-enabled').checked;
+        getEl('view-error').textContent='';renderViewport();
+    } catch(error) { getEl('view-error').textContent=error.message; }
 }
 function startPan(event) {
     if (pendingPlacement) return;
@@ -2005,7 +2006,7 @@ function startPan(event) {
     document.addEventListener('pointermove',movePan);document.addEventListener('pointerup',stopPan);
     document.addEventListener('pointercancel',cancelPointerGesture);capturePointer(activePan.pointerId);event.preventDefault();
     if(!activePan)return;
-    document.getElementById('interaction-status').textContent='Перемещение вида. Escape — отмена.';
+    getEl('interaction-status').textContent='Перемещение вида. Escape — отмена.';
 }
 function movePan(event) {
     if(!activePan || !ownsPointer(activePan,event))return;
@@ -2016,7 +2017,7 @@ function stopPan(event) {
     const pointerId=activePan.pointerId;activePan=null;
     document.removeEventListener('pointermove',movePan);document.removeEventListener('pointerup',stopPan);
     document.removeEventListener('pointercancel',cancelPointerGesture);releasePointer(pointerId);
-    document.getElementById('interaction-status').textContent='Перемещение вида завершено.';
+    getEl('interaction-status').textContent='Перемещение вида завершено.';
 }
 function ownsPointer(gesture,event) { return !event || event.pointerId===undefined || gesture.pointerId===null || gesture.pointerId===event.pointerId; }
 function capturePointer(id) {
@@ -2032,14 +2033,14 @@ function cancelPointerGesture(event) {
     if(activeDrag && ownsPointer(activeDrag,event))cancelDrag();
     if(activePan && ownsPointer(activePan,event)) {
         viewState.panX=activePan.panX;viewState.panY=activePan.panY;stopPan();renderViewport();
-        document.getElementById('interaction-status').textContent='Перемещение вида отменено.';
+        getEl('interaction-status').textContent='Перемещение вида отменено.';
     }
 }
 function renderHistory() {
     const counts = history.counts();
-    document.getElementById('undo-action').disabled = counts.undo === 0;
-    document.getElementById('redo-action').disabled = counts.redo === 0;
-    document.getElementById('history-status').textContent = `Действий для отмены: ${counts.undo}; для повтора: ${counts.redo}. История текущего варианта: до 100 действий, до смены варианта или перезагрузки.`;
+    getEl('undo-action').disabled = counts.undo === 0;
+    getEl('redo-action').disabled = counts.redo === 0;
+    getEl('history-status').textContent = `Действий для отмены: ${counts.undo}; для повтора: ${counts.redo}. История текущего варианта: до 100 действий, до смены варианта или перезагрузки.`;
 }
 function samePlotOutline(a, b) {
     if (!a || !b || a.width !== b.width || a.length !== b.length) return false;
@@ -2079,13 +2080,13 @@ function selectObject(id,preventScroll=false,afterSelect) {
     renderer.focusedCheck=null;
     selectedId = project.objects.some(object=>object.id===id) ? id : null;
     objectPanelDirty=false; objectPanelId=null;
-    document.getElementById('object-panel').open=true;
+    getEl('object-panel').open=true;
     render();
     renderer.elements.get(selectedId)?.focus?.({preventScroll});
     afterSelect?.();
 }
 function renderObjectProperties() {
-    const select=document.getElementById('object-select');select.replaceChildren();
+    const select=getEl('object-select');select.replaceChildren();
     const empty=document.createElement('option');empty.value='';empty.textContent='Выберите объект';select.appendChild(empty);
     for(const [index,object] of project.objects.entries()) {
         const option=document.createElement('option');option.value=object.id;
@@ -2093,52 +2094,52 @@ function renderObjectProperties() {
         select.appendChild(option);
     }
     const object=selectedObject(); select.value=object?.id || '';
-    document.getElementById('object-properties').hidden=!object;
+    getEl('object-properties').hidden=!object;
     if (!object) { objectPanelId=null; cancelObjectDeletion(); return; }
     if (objectPanelId!==object.id || !objectPanelDirty) {
         if(objectPanelId!==object.id) showPropertyError(null);
         objectPanelId=object.id;objectPanelDirty=false;
         configureObjectDimensions(object);
-        for(const field of ['name','width','length','x','y','rotation','status']) document.getElementById(`object-${field}`).value=object[field]===null?'':String(object[field]);
-        if(object.geometry?.kind==='line'){document.getElementById('object-width').value=String(object.geometry.dx);document.getElementById('object-length').value=String(object.geometry.dy);}
+        for(const field of ['name','width','length','x','y','rotation','status']) getEl(`object-${field}`).value=object[field]===null?'':String(object[field]);
+        if(object.geometry?.kind==='line'){getEl('object-width').value=String(object.geometry.dx);getEl('object-length').value=String(object.geometry.dy);}
     }
     updatePositionInputs();
-    document.getElementById('rotate-object').disabled=object.locked;
-    document.getElementById('lock-object').textContent=object.locked?'Разблокировать положение':'Закрепить положение';
-    document.getElementById('lock-object').setAttribute('aria-pressed',String(object.locked));
+    getEl('rotate-object').disabled=object.locked;
+    getEl('lock-object').textContent=object.locked?'Разблокировать положение':'Закрепить положение';
+    getEl('lock-object').setAttribute('aria-pressed',String(object.locked));
     const offsets=object.status==='placed'?YardMap.borderDistances(project.plot,object):null;
     const names={left:'Запад',top:'Север',right:'Восток',bottom:'Юг'};
-    document.getElementById('object-offsets').textContent=offsets
+    getEl('object-offsets').textContent=offsets
         ? (object.geometry?.kind==='circle'?'Отступы края кроны до сторон (правило дерева — от ствола): ':'Отступы до сторон: ')+Object.entries(offsets).map(([side,value])=>`${names[side]}: ${Number(value.toPrecision(12))} м`).join('; ')
         : 'Объект в ожидании: координаты и отступы не заданы.';
     const area=renderer.areas?.objects.find(item=>item.id===object.id)?.area;
-    if(offsets&&project.plot.kind==='polygon')document.getElementById('object-offsets').textContent='Расстояния до сторон контура: '+YardMap.boundaryMeasurements(project.plot,object).map(e=>`${e.label}: ${e.actual.toFixed(3)} м`).join('; ');
-    if(area!==undefined)document.getElementById('object-offsets').textContent+=` Площадь внутри участка: ≈${area.toFixed(2)} м².`;
+    if(offsets&&project.plot.kind==='polygon')getEl('object-offsets').textContent='Расстояния до сторон контура: '+YardMap.boundaryMeasurements(project.plot,object).map(e=>`${e.label}: ${e.actual.toFixed(3)} м`).join('; ');
+    if(area!==undefined)getEl('object-offsets').textContent+=` Площадь внутри участка: ≈${area.toFixed(2)} м².`;
 }
 function updatePositionInputs() {
     const object=selectedObject();if(!object)return;
-    const waiting=document.getElementById('object-status').value==='waiting';
+    const waiting=getEl('object-status').value==='waiting';
     // WebKit can lose a tap if blur changes its label.
-    const save = document.getElementById('save-properties');
+    const save = getEl('save-properties');
     const label = waiting ? 'Применить' : 'Применить и показать на плане';
     if (save.textContent !== label) save.textContent = label;
-    document.getElementById('apply-and-show').hidden=waiting;
+    getEl('apply-and-show').hidden=waiting;
     for(const field of ['x','y']) {
-        const input=document.getElementById(`object-${field}`); input.disabled=waiting || object.locked;
+        const input=getEl(`object-${field}`); input.disabled=waiting || object.locked;
     }
-    document.getElementById('object-status').disabled=object.locked;
-    document.getElementById('object-rotation').disabled=object.locked;
+    getEl('object-status').disabled=object.locked;
+    getEl('object-rotation').disabled=object.locked;
     if (propertyDraft) previewNudge(object, waiting);
 }
 
 const nudgeDirections = {west:['x',-1], north:['y',-1], south:['y',1], east:['x',1]};
 for (const [direction,[axis,sign]] of Object.entries(nudgeDirections)) {
-    document.getElementById('nudge-'+direction).addEventListener('click', () => {
+    getEl('nudge-'+direction).addEventListener('click', () => {
         const object = selectedObject();
         if (!object || propertyDraft?.id !== object.id || object.locked ||
-            document.getElementById('object-status').value !== 'placed') return;
-        const field = document.getElementById('object-'+axis);
-        const step = Number(document.getElementById('nudge-step').value);
+            getEl('object-status').value !== 'placed') return;
+        const field = getEl('object-'+axis);
+        const step = Number(getEl('nudge-step').value);
         if (!Number.isFinite(draftNumber(field.value)) || !(step > 0)) return;
         // Accumulate in centimetres.
         const previous = propertyDraft[axis];
@@ -2155,7 +2156,7 @@ for (const [direction,[axis,sign]] of Object.entries(nudgeDirections)) {
 }
 
 function draftPlacement(object) {
-    const value = field => document.getElementById('object-'+field).value;
+    const value = field => getEl('object-'+field).value;
     const line = object.geometry?.kind === 'line';
     const width = draftNumber(value('width')), length = draftNumber(value('length'));
     const status = value('status');
@@ -2170,13 +2171,13 @@ function draftPlacement(object) {
 }
 
 function previewNudge(object, waiting) {
-    const preview = document.getElementById('nudge-preview');
-    document.getElementById('nudge-panel').hidden = waiting;
-    const missing = ['x','y'].some(axis => !Number.isFinite(draftNumber(document.getElementById('object-'+axis).value)));
+    const preview = getEl('nudge-preview');
+    getEl('nudge-panel').hidden = waiting;
+    const missing = ['x','y'].some(axis => !Number.isFinite(draftNumber(getEl('object-'+axis).value)));
     for (const direction of Object.keys(nudgeDirections)) {
-        document.getElementById('nudge-'+direction).disabled = waiting || object.locked || missing;
+        getEl('nudge-'+direction).disabled = waiting || object.locked || missing;
     }
-    document.getElementById('nudge-step').disabled = object.locked;
+    getEl('nudge-step').disabled = object.locked;
     preview.classList.toggle('outside',false);
     if (waiting) { preview.textContent = ''; return; }
     if (object.locked) { preview.textContent = 'Положение объекта закреплено.'; return; }
@@ -2206,10 +2207,10 @@ function editSelectedObject(action) {
         showPropertyError(null);
         render();saveCommittedProject();
         return true;
-    } catch(error) { document.getElementById('object-properties-error').textContent=error.message; }
+    } catch(error) { getEl('object-properties-error').textContent=error.message; }
 }
 function applyAndShow() {
-    if (document.getElementById('object-status').value !== 'placed' || !applyObjectProperties()) return;
+    if (getEl('object-status').value !== 'placed' || !applyObjectProperties()) return;
     closeProperties(false);
     if (committedSaveStatus.state === 'conflict') return;
     centerSelectedObject();
@@ -2233,13 +2234,13 @@ function centerSelectedObject(zoomToObject=false) {
 }
 
 function applyObjectProperties() {
-    const value=field=>document.getElementById(`object-${field}`).value;
+    const value=field=>getEl(`object-${field}`).value;
     const kind = selectedObject()?.geometry?.kind;
     const invalid = (key,message) => {
         showPropertyError(key,message);
-        document.getElementById('object-' + key).focus?.();
+        getEl('object-' + key).focus?.();
         if (propertyDraft) {
-            const error=document.getElementById('object-properties-error');
+            const error=getEl('object-properties-error');
             const footer=quick.querySelector?.('footer');
             if (footer) {
                 const overlap=error.getBoundingClientRect().bottom-footer.getBoundingClientRect().top;
@@ -2284,10 +2285,10 @@ function requestObjectDeletion() {
     if (deferForDraft(requestObjectDeletion)) return;
     cancelDrag();const object=selectedObject();if(!object)return;
     pendingObjectDeletion=object.id;
-    document.getElementById('object-delete-summary').textContent=`Удалить объект ${objectNumber(project.objects.indexOf(object))} «${object.name}» из активного варианта?`;
-    document.getElementById('object-delete-confirmation').hidden=false;
+    getEl('object-delete-summary').textContent=`Удалить объект ${objectNumber(project.objects.indexOf(object))} «${object.name}» из активного варианта?`;
+    getEl('object-delete-confirmation').hidden=false;
 }
-function cancelObjectDeletion() { pendingObjectDeletion=null; document.getElementById('object-delete-confirmation').hidden=true; }
+function cancelObjectDeletion() { pendingObjectDeletion=null; getEl('object-delete-confirmation').hidden=true; }
 function confirmObjectDeletion() {
     if(!pendingObjectDeletion || pendingObjectDeletion!==selectedId)return;
     editSelectedObject(object=>{YardMap.deleteObject(project,object.id);selectedId=null;});
@@ -2300,14 +2301,14 @@ function handleObjectKeyDown(event) {
     if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(target?.tagName) || target?.isContentEditable)return;
     const object=selectedObject();if(!object || object.status!=='placed' || object.locked)return;
     if (objectPanelDirty) { event.preventDefault(); focusDraftField(); return; }
-    event.preventDefault();const step=Number(document.getElementById('object-move-step').value);
-    if(!Number.isFinite(step) || step<=0) {document.getElementById('object-properties-error').textContent='Шаг перемещения должен быть положительным числом.';return;}
+    event.preventDefault();const step=Number(getEl('object-move-step').value);
+    if(!Number.isFinite(step) || step<=0) {getEl('object-properties-error').textContent='Шаг перемещения должен быть положительным числом.';return;}
     const [dx,dy]=directions[event.key];
     editSelectedObject(item=>YardMap.placeObject(project,item.id,item.x+dx*step,item.y+dy*step));
 }
 
 function renderCatalogChoices() {
-    const select=document.getElementById('building-type'),value=select.value;select.replaceChildren();
+    const select=getEl('building-type'),value=select.value;select.replaceChildren();
     const empty=document.createElement('option');empty.value='';empty.textContent='Выбрать';select.appendChild(empty);
     for(const [category,name] of Object.entries(YardMap.categoryLabels)) {
         const group=document.createElement('optgroup');group.label=name;
@@ -2317,11 +2318,11 @@ function renderCatalogChoices() {
     select.value=Object.hasOwn(YardMap.definitions,value)?value:'';
 }
 function configureDimensionLabels(prefix,kind) {
-    document.getElementById(prefix+'-width-label').textContent=kind==='circle'?'Диаметр кроны (м)':kind==='line'?'Смещение конца по X (м)':'Ширина (м)';
-    document.getElementById(prefix+'-length-label').textContent=kind==='line'?'Смещение конца по Y (м)':'Длина (м)';
-    document.getElementById(prefix+'-length').hidden=kind==='circle';document.getElementById(prefix+'-length-label').hidden=kind==='circle';
+    getEl(prefix+'-width-label').textContent=kind==='circle'?'Диаметр кроны (м)':kind==='line'?'Смещение конца по X (м)':'Ширина (м)';
+    getEl(prefix+'-length-label').textContent=kind==='line'?'Смещение конца по Y (м)':'Длина (м)';
+    getEl(prefix+'-length').hidden=kind==='circle';getEl(prefix+'-length-label').hidden=kind==='circle';
     for(const key of ['width','length']) {
-        const field=document.getElementById(prefix+'-'+key);field.setAttribute('aria-label',kind==='line'?'Смещение конца по '+(key==='width'?'X':'Y')+' (м)':kind==='circle'?'Диаметр кроны (м)':key==='width'?'Ширина (м)':'Длина (м)');
+        const field=getEl(prefix+'-'+key);field.setAttribute('aria-label',kind==='line'?'Смещение конца по '+(key==='width'?'X':'Y')+' (м)':kind==='circle'?'Диаметр кроны (м)':key==='width'?'Ширина (м)':'Длина (м)');
         if(prefix==='building') {
             if(kind==='line')field.removeAttribute?.('min');else field.setAttribute('min','0');
         }
@@ -2329,15 +2330,15 @@ function configureDimensionLabels(prefix,kind) {
 }
 function configureCatalogDimensions() {
     for (const id of ['building-type','building-width','building-length']) setFieldError(id,'');
-    const type=document.getElementById('building-type').value,kind=YardMap.definitions[type]?.shape;
+    const type=getEl('building-type').value,kind=YardMap.definitions[type]?.shape;
     configureDimensionLabels('building',kind);
-    document.getElementById('catalog-anchor').textContent = 'Точка размещения — ' + placementAnchor(kind) + '.';
+    getEl('catalog-anchor').textContent = 'Точка размещения — ' + placementAnchor(kind) + '.';
     const defaults = {rectangle:['5','6'],circle:['4','4'],line:['4','0']};
     const [width,length] = catalogSizes.get(type) ?? defaults[kind] ?? defaults.rectangle;
-    document.getElementById('building-width').value=width;
-    document.getElementById('building-length').value=length;
+    getEl('building-width').value=width;
+    getEl('building-length').value=length;
 }
 function configureObjectDimensions(object) {
     const kind=object.geometry?.kind;configureDimensionLabels('object',kind);
-    document.getElementById('object-anchor-note').textContent=kind==='circle'?'X / Y — положение ствола. Круг — проекция кроны.':kind==='line'?'X / Y — начало линии. Смещения задаются до поворота; отрицательные значения разрешены. Линия не занимает площадь.':'X / Y — северо-западный угол прямоугольника.';
+    getEl('object-anchor-note').textContent=kind==='circle'?'X / Y — положение ствола. Круг — проекция кроны.':kind==='line'?'X / Y — начало линии. Смещения задаются до поворота; отрицательные значения разрешены. Линия не занимает площадь.':'X / Y — северо-западный угол прямоугольника.';
 }
