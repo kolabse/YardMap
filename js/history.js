@@ -3,7 +3,7 @@
         if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Неверный предел истории');
         let current = null;
         const past = [], future = [];
-        // Immutable image strings are shared by snapshots and released with them.
+        // Snapshots share image strings.
         function snapshot(project) {
             const image = project.background?.dataUrl;
             const data = image ? {...project, background:{...project.background,dataUrl:null}} : project;

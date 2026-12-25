@@ -6,16 +6,22 @@ function loadPanel(id,open,fail){
     script.onerror=fail;
     document.head.append(script);
 }
-const registry=getEl('registry'), registryStatus=getEl('registry-status');
+const registry=getEl('registry'), registryStatus=getEl('registry-status'), retryRegistry=getEl('retry-registry');
+function registryError(){
+    registryStatus.textContent=registryStatus.dataset.error;
+    retryRegistry.hidden=false;
+}
 registry.onkeydown=e=>e.stopPropagation();
 registry.onclose=()=>getEl('open-registry').focus();
 getEl('close-registry').onclick=()=>registry.close();
-getEl('open-registry').onclick=()=>{
-    registry.showModal();
+getEl('open-registry').onclick=retryRegistry.onclick=()=>{
+    if(!registry.open) registry.showModal();
+    else getEl('close-registry').focus();
+    retryRegistry.hidden=true;
     if(YardMap.readRegistry) return YardMap.readRegistry();
     if(registryStatus.textContent==='…') return;
     registryStatus.textContent='…';
-    loadPanel('registry-script',()=>YardMap.readRegistry(),()=>registryStatus.textContent=registryStatus.dataset.error);
+    loadPanel('registry-script',()=>YardMap.readRegistry(),registryError);
 };
 let project = YardMap.createProject();
 let layouts = YardMap.createLayoutCollection(project,false);
@@ -2069,7 +2075,7 @@ function capturePointer(id) {
 }
 function releasePointer(id) {
     if(id===null)return;
-    try { if(plotContainer.hasPointerCapture(id))plotContainer.releasePointerCapture(id); } catch { /* Capture may already have been lost. */ }
+    try { if(plotContainer.hasPointerCapture(id))plotContainer.releasePointerCapture(id); } catch {}
 }
 function cancelPointerGesture(event) {
     if(activeDrag && ownsPointer(activeDrag,event))cancelDrag();

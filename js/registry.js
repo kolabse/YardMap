@@ -2,12 +2,11 @@
     const content=getEl('registry-content'), search=getEl('registry-search');
     const style=document.createElement('style');
     style.textContent=`
-        #registry { width:min(94vw,800px); height:90dvh; padding:14px; box-sizing:border-box; border:0; border-radius:16px; color:var(--ink); }
+        #registry { width:min(94vw,800px); height:90dvh; max-height:90dvh; padding:14px; border:0; border-radius:16px; color:var(--ink); }
         #registry[open] { display:flex; flex-direction:column; gap:10px; }
-        #registry::backdrop { background:#102a2066; }
+        #registry header { padding:0; position:static; }
         #registry header,#registry footer,#registry-find { display:flex; align-items:center; justify-content:space-between; gap:6px; }
         #registry h2 { font-size:clamp(17px,4vw,22px); margin:0; }
-        #close-registry { flex:0 0 44px; margin:0; font-size:22px; }
         #registry-search { flex:1; min-width:0; margin:0; min-height:44px; font-size:16px; padding:8px; }
         #registry-next { margin:0; width:auto; }
         #registry [aria-current] { background:var(--mint); box-shadow:inset 3px 0 var(--accent); padding-left:10px; }
@@ -140,7 +139,7 @@
                 render(md);
                 search.disabled=false;
             }catch{
-                registryStatus.textContent=registryStatus.dataset.error;
+                registryError();
                 return;
             }finally{loading=false;}
         }

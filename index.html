@@ -680,7 +680,8 @@
             </header>
             <input id="registry-search" type="search" aria-label="Поиск по реестру" placeholder="Поиск по реестру" disabled>
             <footer>
-                <span id="registry-status" role="status" data-error="Не удалось открыть реестр. Закройте окно и повторите попытку."></span>
+                <span id="registry-status" role="status" data-error="Не удалось загрузить реестр. Проверьте соединение и повторите попытку."></span>
+                <button type="button" id="retry-registry" hidden>Повторить загрузку</button>
                 <a id="registry-download" href="docs/rules/placement-rules.md" download>Скачать оригинал (.md)</a>
             </footer>
             <div id="registry-content" tabindex="0" role="region" aria-label="Текст реестра"></div>
