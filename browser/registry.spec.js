@@ -1,0 +1,58 @@
+const {test,expect}=require('@playwright/test');
+const fs=require('node:fs/promises');
+const {createProject,setPlot,addObject,placeObject}=require('../js/model');
+const {createLayoutCollection,serializeLayouts}=require('../js/variants');
+const path='/docs/rules/placement-rules.md';
+const source=()=>process.env.YARDMAP_LIVE
+    ? require('node:child_process').execFileSync('git',['show','HEAD:'+path.slice(1)],{encoding:'utf8'})
+    : fs.readFile('..'+path,'utf8');
+
+test.beforeEach(async({page})=>{
+    const plan=createProject();
+    setPlot(plan,20,35);
+    placeObject(plan,addObject(plan,'shed',3,6).id,5,10);
+    await page.addInitScript(v=>localStorage.setItem('yardmap.project.v1',v),serializeLayouts(createLayoutCollection(plan)));
+    await page.goto('/');
+});
+
+test('YM-097 чтение, поиск, исходник и возврат к форме',async({page},info)=>{
+    const md=await source();
+    expect(await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>/registry\.js|placement-rules\.md/.test(r.name)))).toEqual([]);
+    await page.locator('.plot-container .building').first().focus();
+    await page.fill('#object-width','3,');
+    const state=()=>page.evaluate(()=>JSON.stringify([project,history.counts(),localStorage,document.querySelector('#object-width').value]));
+    const before=await state();
+    const open=page.locator('#open-registry');
+    await open.click({timeout:3000});
+    const doc=page.locator('#registry-content');
+    await expect(doc.locator('h3')).toHaveCount(md.match(/^## /gm).length);
+    await expect(doc.locator('article')).toHaveCount(md.match(/^\| /gm).length-2*md.match(/^\| ---/gm).length);
+    expect(await doc.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))))
+        .toEqual([...md.matchAll(/\]\((https:[^)]+)\)/g)].map(m=>m[1]));
+    expect(await doc.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    const search=page.locator('#registry-search');
+    await search.fill('B03 /');
+    await expect(doc.locator('article:visible')).toHaveCount(1);
+    await expect(doc).toContainText('B03');
+    if(process.env.SHOTS97) await page.screenshot({path:'../docs/reports/ym097/'+info.project.name+'.png'});
+    await search.fill('несуществующее слово');
+    await expect(page.locator('#registry-status')).toContainText('Ничего');
+    await search.fill('');
+    await expect(doc.locator('h3:visible')).toHaveCount(md.match(/^## /gm).length);
+    const file=page.waitForEvent('download');
+    await page.click('#registry-download');
+    expect(await fs.readFile(await (await file).path(),'utf8')).toBe(md);
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+    expect(await state()).toBe(before);
+});
+
+test('YM-097 ошибка чтения и повторное открытие',async({page})=>{
+    await page.route('**'+path,r=>r.fulfill({status:503}),{times:1});
+    await page.click('#open-registry',{timeout:3000});
+    await expect(page.locator('#registry-status')).toContainText('Не удалось');
+    await expect(page.locator('#registry-download')).toBeVisible();
+    await page.click('#close-registry');
+    await page.click('#open-registry');
+    await expect(page.locator('#registry-content')).toContainText('S53');
+});
