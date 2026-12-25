@@ -114,6 +114,11 @@ body {
 .waiting-card:has(.selected-building) { box-shadow: inset 0 0 0 2px #145633; }
 .waiting-card:has(.locked-building) { cursor: default; }
 .center-column { min-width: 0; }
+#entry-review { width: min(94vw,480px); max-height: 90dvh; box-sizing: border-box; border: 0; border-radius: 12px; overflow-wrap: anywhere; }
+#entry-review h2 { margin: 0; font-size: 20px; }
+#entry-fields label { display: block; white-space: pre-line; padding: 10px; margin-bottom: 6px; background: var(--mint); border-radius: 8px; }
+#entry-fields label:has(:disabled) { background: #f5f4ed; }
+#entry-fields input { vertical-align: middle; }
 #separate-changes { overflow-wrap: anywhere; margin-block: 12px; }
 #separate-changes h3 { font-size: 1em; margin: 12px 0 4px; }
 #separate-changes p { margin: 4px 0; }

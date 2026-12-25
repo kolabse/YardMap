@@ -44,6 +44,14 @@ def verify(path, oid, address, enabled, previous):
     return sizes
 
 
+def check_sizes(sizes):
+    deferred = sizes.get('js/apply-entry.js', 0)
+    initial = sum(sizes.values()) - deferred
+    if initial > 110000 or deferred > 5000:
+        raise ValueError(f'Compressed JS+CSS: initial {initial}/110000, review {deferred}/5000')
+    return initial, deferred
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--ip', required=True, type=ipaddress.IPv4Address)
@@ -64,8 +72,8 @@ def main():
                        for path in assets]
             plain, negotiated = map(sum, zip(*(r.result() for r in results)))
         print(sha, address or 'normal', len(assets), plain, negotiated, flush=True)
-        if not args.before and negotiated > 110000:
-            raise ValueError('Compressed payload exceeds 110000 bytes')
+        if not args.before:
+            print('Initial and review:', check_sizes({k:r.result()[1] for k,r in zip(assets,results)}))
     if sha != release.main_sha():
         raise ValueError('main changed during verification')
 

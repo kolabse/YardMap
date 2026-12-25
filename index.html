@@ -54,7 +54,19 @@
                     <summary>Все сохранённые значения</summary>
                     <textarea id="separate-values" aria-label="Неприменённые значения" readonly rows="6"></textarea>
                 </details>
-                <button id="download-separate">Скачать все записи в JSON</button>
+                <button id="review-entry">Сравнить и применить</button>
+                <button id="download-separate" class="secondary-button">Скачать все записи в JSON</button>
+                <p id="entry-result" role="status"></p>
+                <dialog id="entry-review" aria-labelledby="entry-title">
+                    <h2 id="entry-title">Выберите правки</h2>
+                    <p id="entry-target"></p>
+                    <div id="entry-fields"></div>
+                    <p>План изменится одним действием. Запись останется в списке.</p>
+                    <p id="entry-error" role="alert" class="field-error"></p>
+                    <button id="apply-entry" disabled>Применить выбранное</button>
+                    <button id="cancel-entry" class="secondary-button" autofocus>Отмена</button>
+                </dialog>
+                <template id="entry-script"><script src="js/apply-entry.js"></script></template>
                 <button id="discard-entry" class="secondary-button">Удалить выбранную</button>
                 <button id="discard-separate" class="secondary-button">Удалить все</button>
                 <p id="separate-error" role="alert" hidden>Не удалось удалить записи. Данные сохранены. Скачайте JSON и повторите попытку.</p>
