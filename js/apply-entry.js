@@ -2,7 +2,7 @@ YardMap.reviewEntry=function(entry,{byId,display,workspace,capture,imageStamp,ob
     if(!entry) return;
     const dialog=byId('entry-review'), fields=byId('entry-fields'), apply=byId('apply-entry'), error=byId('entry-error');
     const source=entry.source||{}, version=workspace(), stringify=JSON.stringify;
-    const same=entry.variant===layouts.activeId;
+    const same=entry.variant===layouts.activeId && !!source.projectId && source.projectId===activeVariant().projectId;
     const samePlot=source.hasPlot===undefined ? !!project.plot : source.hasPlot===!!project.plot;
     const object=same && project.objects.find(o=>o.id===entry.object?.id && (!source.type || source.type===o.type));
     const text=v=>String(v??'');
@@ -10,7 +10,10 @@ YardMap.reviewEntry=function(entry,{byId,display,workspace,capture,imageStamp,ob
     const actions=new Map();
     fields.replaceChildren();
     byId('entry-target').textContent=same ? 'Вариант №'+variantLabel()+
-        (entry.object ? object?' · '+draftObjectLabel(object):' · Объект не найден':'') : 'Откройте исходный вариант.';
+        (entry.object ? object?' · '+draftObjectLabel(object):' · Объект не найден':'') :
+        entry.variant!==layouts.activeId ? 'Откройте исходный вариант.' :
+        source.projectId && activeVariant().projectId ? 'Проект заменён. Запись доступна только для чтения.' :
+        'Не удалось подтвердить связь с проектом. Запись доступна только для чтения.';
     error.textContent='';
     apply.disabled=true;
     function row(id,title,old,now,value,action,invalid,format=v=>display(byId(id),v)){

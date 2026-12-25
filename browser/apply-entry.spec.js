@@ -2,6 +2,105 @@ const {test,expect}=require('@playwright/test');
 const model=require('../js/model');
 const {createLayoutCollection,serializeLayouts}=require('../js/variants');
 const key='yardmap.project.v1';
+
+test('YM-099 старый план получает метку при сохранении',async({page})=>{
+    const plan=model.createProject();
+    model.setPlot(plan,20,35);
+    const data=createLayoutCollection(plan);
+    delete data.variants[0].projectId;
+    await page.goto('/');
+    await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,serializeLayouts(data)]);
+    await page.reload();
+    await page.click('#file-panel summary');
+    await page.fill('#project-name','После сохранения');
+    await page.locator('#project-name').blur();
+    await page.waitForFunction(k=>localStorage.getItem(k).includes('После сохранения'),key);
+    const id=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).variants[0].projectId,key);
+    expect(id).toBeTruthy();
+    await page.reload();
+    expect(await page.evaluate(()=>layouts.variants[0].projectId)).toBe(id);
+});
+
+for(const mode of ['empty','legacy']){
+    test('YM-099 черновик до сохранения '+mode,async({page})=>{
+        await page.goto('/');
+        if(mode==='legacy'){
+            const plan=model.createProject();
+            model.setPlot(plan,20,35);
+            await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,JSON.stringify(plan)]);
+            await page.reload();
+            await page.click('#plot-settings summary');
+        }else await page.click('#open-size');
+        await page.fill('#plot-width','3,');
+        await page.reload();
+        await expect(page.locator('#restore-draft')).toBeVisible({timeout:2000});
+        await page.click('#restore-draft');
+        await expect(page.locator('#plot-width')).toHaveValue('3,');
+    });
+}
+
+for(const scenario of ['import','other-tab','reset','old-record','move']){
+    test('YM-099 '+scenario,async({page,context})=>{
+        await prepare(page);
+        const target=scenario==='other-tab'?await context.newPage():page;
+        if(target!==page) await target.goto('/');
+        if(scenario==='old-record'){
+            await page.evaluate(()=>{
+                const k='yardmap.separate.v1', entries=JSON.parse(sessionStorage.getItem(k));
+                delete entries[0].source.projectId;
+                sessionStorage.setItem(k,JSON.stringify(entries));
+            });
+        }else if(scenario==='move'){
+            await page.evaluate(()=>{
+                const o=project.objects[0];
+                YardMap.placeObject(project,o.id,14,7);
+                saveCommittedProject();
+            });
+            await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).variants[0].project.objects[0].x===14,key);
+        }else if(scenario==='reset'){
+            await page.click('#plot-settings summary');
+            await page.click('#new-project');
+            await page.click('#confirm-new-project');
+            await page.waitForFunction(()=>project.objects.length===0);
+            await page.evaluate(()=>{
+                for(const x of [3,14]) YardMap.placeObject(project,YardMap.addObject(project,'shed',3,6).id,x,7);
+                saveCommittedProject();
+            });
+            await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).variants[0].project.objects[1]?.x===14,key);
+        }else{
+            const replacement=model.createProject();
+            model.setPlot(replacement,20,35);
+            for(const x of [3,14]) model.placeObject(replacement,model.addObject(replacement,'shed',3,6).id,x,7);
+            await target.click('#file-panel summary');
+            await target.setInputFiles('#import-project',{name:'другой.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(replacement))});
+            await target.click('#confirm-import');
+            await target.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).variants[0].project.objects[1]?.x===14,key);
+            if(target!==page) await target.close();
+        }
+        await page.reload();
+        const before=await state(page);
+        await review(page);
+        if(scenario==='move'){
+            await field(page,'object-name').check();
+            await page.click('#apply-entry');
+            await expect(page.locator('#entry-review')).toBeHidden();
+            expect(await page.evaluate(()=>[project.objects[0].name,project.objects[0].x])).toEqual(['Мастерская',14]);
+            return;
+        }
+        expect(await field(page,'object-name').isDisabled()).toBe(true);
+        await expect(field(page,'plot-width')).toBeDisabled();
+        await expect(page.locator('#entry-target')).toContainText(/заменён|подтвердить/);
+        await expect(page.locator('#apply-entry')).toBeDisabled();
+        await page.click('#cancel-entry');
+        expect(await state(page)).toBe(before);
+        const pending=page.waitForEvent('download');
+        await page.click('#download-separate');
+        expect(await require('node:fs/promises').readFile(await (await pending).path(),'utf8')).toContain('Мастерская');
+        await page.click('#discard-entry');
+        await page.click('#confirm-separate');
+        await expect(page.locator('#separate-draft')).toBeHidden();
+    });
+}
 const state=page=>page.evaluate(()=>JSON.stringify([project,history.counts(),localStorage,sessionStorage.getItem('yardmap.separate.v1')]));
 const review=async page=>{
     await page.click('#review-entry',{timeout:3000});
@@ -64,7 +163,8 @@ test('YM-093 контур, ограничение, сведения участк
     model.setPlot(plan,20,35);
     model.setBackground(plan,{name:'Фото',pixelWidth:1,pixelHeight:1,x:0,y:0,metresPerPixel:1,
         opacity:0.5,locked:false,visible:true,dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='});
-    const save=()=>page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,serializeLayouts(createLayoutCollection(plan))]);
+    const data=createLayoutCollection(plan);
+    const save=()=>page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,serializeLayouts(data)]);
     await page.goto('/');
     await save();
     await page.reload();

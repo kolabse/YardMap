@@ -1,5 +1,5 @@
 (() => {
-    // Metres are the only units here, except at the explicit view boundary.
+    // Metres until view conversion.
     const plots=typeof module!=='undefined'&&module.exports?require('./plot-geometry.js'):globalThis.YardMap;
     const shapes=typeof module!=='undefined'&&module.exports?require('./shapes.js'):globalThis.YardMap;
     function objectSize(object) {
@@ -59,8 +59,7 @@
             && rect.right <= plot.width + epsilon && rect.bottom <= plot.length + epsilon;
     }
     function createView(plot, width, height, separateActions=false) {
-        // With actions and history in a separate row the canvas is unobstructed.
-        // Keep a small inset for outlines instead of reserving overlay space.
+        // Controls are outside the canvas. Allow for outlines.
         if (separateActions) {
             const scale = Math.max(0.01, Math.min((width-20)/plot.width,(height-20)/plot.length));
             return { scale, left: (width-plot.width*scale)/2, top: (height-plot.length*scale)/2 };
@@ -85,7 +84,7 @@
             const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy),0,1);
             candidates.push({start:p,end:{x:a.x+t*dx,y:a.y+t*dy}});
         }
-        // Liang–Barsky segment clipping: an intersection has distance zero.
+        // Liang–Barsky clipping.
         let lo=0,hi=1,hit=true;
         for(const [p,q] of [[-dx,a.x-rect.left],[dx,rect.right-a.x],[-dy,a.y-rect.top],[dy,rect.bottom-a.y]]) {
             if(p===0){if(q<0)hit=false;}else {const t=q/p;if(p<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);}

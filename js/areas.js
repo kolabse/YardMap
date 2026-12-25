@@ -8,8 +8,7 @@
         for(const {object:o,rect:r} of shapes) {xs.push(Math.max(0,Math.min(plot.width,r.left)),Math.max(0,Math.min(plot.width,r.right)));if(o.geometry?.kind==='circle'&&o.x>0&&o.x<plot.width)xs.push(o.x);}
         if(plot.kind==='polygon') {
             xs.push(...plot.vertices.map(v=>v.x));
-            // Seed circle/edge intersections so a narrow clipped crescent cannot fall
-            // between all quadrature samples and silently disappear.
+            // Sample intersections to retain narrow crescents.
             for(const e of plots.plotEdges(plot))for(const {object:o} of shapes)if(o.geometry?.kind==='circle') {
                 const dx=e.b.x-e.a.x,dy=e.b.y-e.a.y,ox=e.a.x-o.x,oy=e.a.y-o.y;
                 const a=dx*dx+dy*dy,b=2*(ox*dx+oy*dy),c=ox*ox+oy*oy-o.geometry.radius**2,disc=b*b-4*a*c;
@@ -19,7 +18,7 @@
                 const t=(y-e.a.y)/(e.b.y-e.a.y);if(t>0&&t<1)xs.push(e.a.x+t*(e.b.x-e.a.x));
             }
         }
-        // Rectangle edges partition constant coverage; circle extrema partition curved coverage.
+        // Split at rectangle edges and circle extrema.
         const points=[...new Set(xs)].sort((a,b)=>a-b);
         function integrate(f,a,b,tolerance,depth=18) {
             const simpson=(a,b,fa,fm,fb)=>(b-a)*(fa+4*fm+fb)/6;
@@ -36,7 +35,7 @@
             const left=points[i-1],right=points[i],mid=(left+right)/2;
             const active=shapes.filter(s=>s.rect.left<mid&&s.rect.right>mid);
             const span=x=>{
-                // Use a one-sided endpoint for vertical contour edges; measure-zero edges add no area.
+                // One-sided limit at vertical edges.
                 const px=x===left?left+(right-left)*1e-10:x===right?right-(right-left)*1e-10:x;
                 const plotSpans=plots.plotIntervals(plot,px),intervals=[];
                 for(const {object:o,rect:r} of active) {
@@ -44,7 +43,7 @@
                     if(o.geometry?.kind==='circle') {const radius=o.geometry.radius,d=Math.sqrt(Math.max(0,radius*radius-(x-o.x)*(x-o.x)));lo=o.y-d;hi=o.y+d;}
                     for(const [bottom,top] of plotSpans){const lower=Math.max(bottom,lo),upper=Math.min(top,hi);if(upper>lower)intervals.push([lower,upper]);}
                 }
-                // Merge vertical intervals before integration so overlaps contribute only once.
+                // Count overlaps once.
                 intervals.sort((a,b)=>a[0]-b[0]);let length=0,end=-Infinity;
                 for(const [lo,hi] of intervals){if(hi>end){length+=hi-Math.max(lo,end);end=hi;}}return length;
             };

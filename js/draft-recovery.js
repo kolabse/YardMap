@@ -172,7 +172,7 @@
     }
     function capture(){
         if(!(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty)) return null;
-        const source={time:Date.now(),variant:'Вариант №'+variantLabel(),hasPlot:!!project.plot};
+        const source={time:Date.now(),variant:'Вариант №'+variantLabel(),hasPlot:!!project.plot,projectId:activeVariant().projectId};
         if(objectPanelDirty){
             source.object='Объект '+draftObjectLabel(selectedObject());
             source.type=selectedObject().type;
