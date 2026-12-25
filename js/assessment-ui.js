@@ -1,4 +1,3 @@
-// These controls edit the same model/history/storage as geometry controls.
 function assessmentField(id) { return document.getElementById(id); }
 function optionalAssessmentNumber(id) { const v=assessmentField(id).value;return v.trim()===''?null:draftNumber(v); }
 const assessmentObjectFields=['tree-class','septic-kind','ownership','purpose','standalone','measurement','height','drainage','attached-to',
@@ -92,7 +91,7 @@ assessmentField('add-window').addEventListener('click',function addWindow(){
     });
 });
 assessmentField('rule-filter').addEventListener('change',()=>{
-    // Filtering does not change geometry. A full render would cancel the active tool.
+    // Full render cancels the tool.
     renderer.renderPlacementReport(project,renderer.analysis);
 });
 function readObjectAssessment() {
@@ -112,8 +111,7 @@ checksDialog.addEventListener('focusin',event=>{
     assessmentField('check-side').textContent=labels[side] || '';
 });
 
-// The rule can change when a boundary becomes a road. Keep the same side
-// even if the previous check no longer exists.
+// Keep the side when its rule changes.
 function resumeObjectChecks(opener,previousTop) {
     const old=opener.closest('li');
     const cards=()=>Array.from(checksDialog.querySelectorAll('#check-incomplete li'))
@@ -148,14 +146,14 @@ function resumeObjectChecks(opener,previousTop) {
 
 function focusCheckAction(target,previousTop=0) {
     target.focus({preventScroll:true});
-    // Keep the new action near the old one, clear of the sticky controls.
+    // Avoid sticky controls.
     const top=checksDialog.querySelector('header').getBoundingClientRect().bottom+7;
     const rect=target.getBoundingClientRect();
     const bottom=checksDialog.querySelector('footer').getBoundingClientRect().top-rect.height-7;
     checksDialog.scrollTop+=rect.top-Math.max(top,Math.min(previousTop,bottom));
 }
 
-// Edit only the requested values. Other unsaved sidebar inputs stay in their panels.
+// Preserve unrelated drafts.
 function editCheckFields(name,ids,opener,object=selectedObject()) {
     const previousTop=opener.getBoundingClientRect().top;
     const dialog=assessmentField('check-editor');

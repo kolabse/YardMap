@@ -746,9 +746,13 @@ body { padding: 12px; }
 }
 #overlap-picker.nearby::backdrop { background: transparent; }
 #overlap-picker.nearby header { order: 1; margin: 0; padding: 0; }
-.nearby #overlap-title { display: none; }
+.nearby #overlap-title, #near-count { display: none; }
+.nearby #near-count { display: block; width: 44px; margin: 0; padding: 0; }
+.nearby #near-count::before { content: '☰ '; }
 .nearby #overlap-options { display: flex; flex: 1; overflow: auto; gap: 4px; }
-.nearby #overlap-options button { flex: 1 0 46%; padding: 3px; font-size: 12px; line-height: 1.2; max-height: 58px; overflow: auto; }
+.nearby #overlap-options button { flex: 1 0 max(112px, 46%); min-width: 0; padding: 3px; font-size: 12px; line-height: 1.2; }
+.nearby #overlap-options button::first-line { font-size: 14px; }
+.nearby #overlap-options span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #catalog-panel, #quick-properties {
     box-sizing: border-box;
     width: min(340px, 100%);

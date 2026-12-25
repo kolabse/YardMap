@@ -1128,13 +1128,18 @@ function objectNumber(index) { return '№'+(index+1); }
 function draftObjectLabel(object) {
     return objectNumber(project.objects.indexOf(object))+' «'+object.name+'»';
 }
-function objectChoice(item,index) {
+function objectChoice(item,index,near=false) {
     const option = document.createElement('button');
     option.type = 'button';
     const metres = value => String(value).replace('.',',')+' м';
     const position = item.status === 'placed' ? 'X '+metres(item.x)+' · Y '+metres(item.y) : 'Не размещён';
-    option.textContent = item.name+' · '+objectNumber(index)+'\n'+
-        YardMap.definitions[item.type].name+' · '+position+(item.locked ? ' · Закреплён' : '');
+    const number=objectNumber(index), label=YardMap.definitions[item.type].name;
+    if(near){
+        const name=document.createElement('span');
+        name.textContent=item.name;
+        option.textContent=number+' · '+label+(item.locked?' 🔒':'')+'\n'+position;
+        option.appendChild(name);
+    }else option.textContent=item.name+' · '+number+'\n'+label+' · '+position+(item.locked?' · Закреплён':'');
     return option;
 }
 
@@ -1185,10 +1190,16 @@ function chooseObject(id,event) {
 }
 function showChoices(candidates,near){
     overlapPicker.classList.toggle('nearby',near);
+    if(near){
+        const count=getEl('near-count');
+        count.textContent=candidates.length;
+        count.setAttribute('aria-label',count.title+' ('+candidates.length+')');
+        count.onclick=()=>showChoices(candidates,false);
+    }
     const list = getEl('overlap-options');
     list.replaceChildren();
     for (const item of candidates) {
-        const option = objectChoice(item,project.objects.indexOf(item));
+        const option = objectChoice(item,project.objects.indexOf(item),near);
         option.addEventListener('click',()=>{
             overlapPicker.close();
             selectObject(item.id,true);
