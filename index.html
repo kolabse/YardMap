@@ -49,7 +49,11 @@
                 <p>Эти данные не применены. Скачайте их до закрытия вкладки.</p>
                 <label for="separate-select">Записей в этой вкладке — <b id="separate-count"></b></label>
                 <select id="separate-select" aria-label="Выберите запись"></select>
-                <textarea id="separate-values" aria-label="Неприменённые значения" readonly rows="6"></textarea>
+                <div id="separate-changes" aria-live="polite"></div>
+                <details id="separate-details">
+                    <summary>Все сохранённые значения</summary>
+                    <textarea id="separate-values" aria-label="Неприменённые значения" readonly rows="6"></textarea>
+                </details>
                 <button id="download-separate">Скачать все записи в JSON</button>
                 <button id="discard-entry" class="secondary-button">Удалить выбранную</button>
                 <button id="discard-separate" class="secondary-button">Удалить все</button>

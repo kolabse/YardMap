@@ -116,7 +116,6 @@ zoomMenu.addEventListener('beforetoggle',event=>{
         zoomMenu.style.left=Math.max(8,Math.min(box.left,window.innerWidth-236))+'px';
     }
 });
-// Escape dismisses the menu without cancelling placement or measurement.
 for (const id of ['project-menu','open-project-menu']) {
     document.getElementById(id).addEventListener('keydown',event=>{
         if (projectMenu.matches(':popover-open')) event.stopPropagation();
@@ -195,7 +194,6 @@ let pendingDraftAction = null;
 let draftField = null;
 let originalFields = '';
 
-// Keep the exact edit in the field. Only a complete decimal can enter the model.
 function draftNumber(text) {
     const decimal=text.trim().replace(',','.');
     return /^[+-]?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?$/i.test(decimal) ? Number(decimal) : NaN;
@@ -243,7 +241,7 @@ function focusDraftField() {
     if(section) section.open=true;
     openPanel('object-panel',field.id);
 }
-// Each resumed project action checks again so each draft gets an independent choice.
+// Recheck each resumed action for other drafts.
 function deferProjectChange(action,stopAfterApply=false) {
     if (constraintDirty && !propertyDraft) {
         if (pendingDraftAction) return true;
@@ -404,7 +402,6 @@ function closeProperties(discard) {
     propertiesButton.focus?.({preventScroll:true});
 }
 function refreshQuickDraft() {
-    // Compare with the values at open, including any earlier sidebar edits.
     const waiting=document.getElementById('object-status').value==='waiting';
     propertyDraft.changed=basicFields.some((key,i)=>{
         if (waiting && (key==='x' || key==='y')) return false;
@@ -562,8 +559,7 @@ document.addEventListener('keydown',handleHistoryKeyDown);
 function bindHistoryButton(id, action) {
     const button = document.getElementById(id);
     button.addEventListener('click', action);
-    // Chromium can suppress the click immediately after a fast drag.
-    // Consume only a completed single-finger tap and reuse the native button action.
+    // Fast drags can suppress Chromium clicks.
     let start;
     button.addEventListener('touchstart', event => {
         start = !button.disabled && event.touches.length === 1 ? event.touches[0] : null;
@@ -767,7 +763,7 @@ for (const dialog of [quick, catalog]) {
     });
 }
 window.addEventListener('resize',resizeView);
-// A software keyboard can resize only the visual viewport, leaving dvh unchanged.
+// Keyboards can resize just visualViewport.
 function fitOpenDialog() {
     const viewport = window.visualViewport;
     const dialog = document.querySelector('dialog[open]');
@@ -832,7 +828,6 @@ function render() {
     renderHistory();
     renderVariants();
     const waitingCount = project.objects.filter(item=>item.status==='waiting').length;
-    // Keep the map transform stable until the last waiting object is released.
     document.getElementById('waiting-section').hidden = !waitingCount && activeDrag?.before.status !== 'waiting';
     document.getElementById('waiting-count').textContent = waitingCount ? '(' + waitingCount + ')' : '';
     view = renderer.render(project, selectedId, highlightedType, viewState);
@@ -901,7 +896,6 @@ function createPlot() {
     YardMap.setPlot(project, ...dimensions);
     resetPlotSize();
     viewState.zoom=1;viewState.panX=0;viewState.panY=0;
-    // Borders can be selected before a plot exists; preserve these selections.
     for (const side of ['north', 'east', 'south', 'west']) {
         YardMap.setBorder(project, side, document.getElementById(`${side}-side`).value);
     }
@@ -1108,8 +1102,7 @@ function startNewProject(next) {
 }
 
 function objectsAtPoint(point) {
-    // A zero-radius circle lets the geometry engine test the actual shape,
-    // including the transparent corners of a crown or a diagonal line.
+    // Zero radius tests the true outline.
     const probe = {...point,geometry:{kind:'circle',radius:0}};
     return project.objects.filter(object => {
         if (object.status !== 'placed') return false;
@@ -1118,7 +1111,6 @@ function objectsAtPoint(point) {
     });
 }
 
-// Display numbers follow the current variant's order, never the object's stored ID.
 function objectNumber(index) { return '№'+(index+1); }
 function draftObjectLabel(object) {
     return objectNumber(project.objects.indexOf(object))+' «'+object.name+'»';
@@ -1166,8 +1158,6 @@ function chooseObject(id,event) {
     const object = project.objects.find(item=>item.id===id);
     if (!object) return;
     if (event?.type === 'focus' || object.status !== 'placed') return selectObject(id);
-    // Keyboard activation has no pointer location. Include all shapes touching
-    // the focused object, even when their centres are outside the intersection.
     const candidates = event?.detail
         ? objectsAtPoint(pointerMetres(event))
         : project.objects.filter(item => item.status === 'placed' &&
@@ -1198,8 +1188,7 @@ function startDrag(event) {
     if (!object) return;
     if (object.status === 'placed') {
         const hits = objectsAtPoint(pointerMetres(event));
-        // Keep the native hit on a rendered border despite subpixel rounding.
-        // Transparent space inside a diagonal line's box is not a target.
+        // Keep native subpixel border hits.
         if (hits.length > 1 || (!hits.length && object.geometry?.kind === 'line')) {
             event.preventDefault();
             return;
@@ -1249,7 +1238,6 @@ function drag(event) {
     const placed = viewState.snapEnabled ? YardMap.snapPoint(desired,viewState.step) : desired;
     YardMap.placeObject(project, activeDrag.id, placed.x, placed.y);
     objectPanelDirty=false;
-    // Keep coordinates current even when release comes before the next paint.
     if (!window.requestAnimationFrame) render();
     else if (activeDrag.frame == null) {
         const gesture = activeDrag;
@@ -1311,7 +1299,7 @@ function highlightBuildings(type) {
 }
 
 function confirmationTarget(plan=project) {
-    // Keep the image by reference instead of copying its data URL into every comparison.
+    // Compare image URLs by reference.
     const image = plan.background?.dataUrl;
     const data = image ? {...plan,background:{...plan.background,dataUrl:null}} : plan;
     return {id:layouts.activeId, image, data:JSON.stringify(data)};
@@ -1655,7 +1643,7 @@ function currentLayouts(snapshot) {
         item.id === layouts.activeId ? { ...item, project: snapshot } : item) };
 }
 function saveCommittedProject(recordHistory = true) {
-    // Other completed edits may occur during a drag; persist its starting footprint.
+    // Save the pre-drag position.
     const snapshot = activeDrag ? { ...project, objects: project.objects.map(object =>
         object.id === activeDrag.id ? activeDrag.before : object) } : project;
     if (recordHistory !== false) history.record(snapshot);
@@ -1911,14 +1899,12 @@ function revealPlanControls() {
 function resizeView() {
     const {width, height} = lastViewport;
     lastViewport = {width:window.innerWidth, height:window.innerHeight};
-    // A soft keyboard can change height alone. Keep the form and focus intact.
-    // Same-orientation resizing can also switch the compact toolbar layout.
+    // Keyboard resize must preserve focus.
     const layoutChanged = width && height && width !== window.innerWidth &&
         ((width > height) !== (window.innerWidth > window.innerHeight) ||
          (height <= 520) !== (window.innerHeight <= 520));
     cancelDrag();
     stopPan();
-    // At non-default transforms keep the same point in metres at the centre.
     if (view && (viewState.zoom!==1 || viewState.panX || viewState.panY)) {
         const w=plotContainer.clientWidth,h=plotContainer.clientHeight;
         if (w && h && (w!==view.width || h!==view.height)) {
@@ -1940,7 +1926,6 @@ function resizeView() {
     if (active?.matches?.('input, select, textarea, [contenteditable]')) return;
     const bounds = plotContainer.getBoundingClientRect();
     if ((bounds.top < 0 && bounds.bottom <= 0) || bounds.top >= window.innerHeight) return;
-    // Let media queries move the controls and the browser finish restoring scroll.
     if (compactView) requestAnimationFrame(()=>{
         if (document.activeElement===active && committedSaveStatus.state!=='conflict') revealPlanControls();
     });
@@ -2031,7 +2016,6 @@ function renderHistory() {
     document.getElementById('redo-action').disabled = counts.redo === 0;
     document.getElementById('history-status').textContent = `Действий для отмены: ${counts.undo}; для повтора: ${counts.redo}. История текущего варианта: до 100 действий, до смены варианта или перезагрузки.`;
 }
-// Border settings affect checks, but only the outline affects the camera.
 function samePlotOutline(a, b) {
     if (!a || !b || a.width !== b.width || a.length !== b.length) return false;
     if (a.kind !== 'polygon' || b.kind !== 'polygon') {
@@ -2109,7 +2093,7 @@ function renderObjectProperties() {
 function updatePositionInputs() {
     const object=selectedObject();if(!object)return;
     const waiting=document.getElementById('object-status').value==='waiting';
-    // Replacing the tapped text on input blur can cancel WebKit's pending click.
+    // WebKit can lose a tap if blur changes its label.
     const save = document.getElementById('save-properties');
     const label = waiting ? 'Применить' : 'Применить и показать на плане';
     if (save.textContent !== label) save.textContent = label;
@@ -2131,7 +2115,7 @@ for (const [direction,[axis,sign]] of Object.entries(nudgeDirections)) {
         const field = document.getElementById('object-'+axis);
         const step = Number(document.getElementById('nudge-step').value);
         if (!Number.isFinite(draftNumber(field.value)) || !(step > 0)) return;
-        // Accumulate whole centimetres from the original draft, including after a free drag.
+        // Accumulate in centimetres.
         const previous = propertyDraft[axis];
         const move = previous?.result === field.value ? previous : {origin:draftNumber(field.value), cm:0};
         move.cm += sign * Math.round(step * 100);

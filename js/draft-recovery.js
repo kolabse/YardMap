@@ -1,11 +1,9 @@
-// Only reloads may recover input. Detached values never enter the editor.
 (() => {
     const key='yardmap.draft.v1';
     const byId=id=>document.getElementById(id);
     const dialog=byId('draft-recovery');
     const objectIds=[...basicFields,...assessmentObjectFields].map(name=>'object-'+name);
     const siteIds=[...assessmentValues().keys()];
-    // pagehide is synchronous. Keep image fingerprints, never a second copy of the pixels.
     function imageStamp(url){
         let a=2166136261,b=5381;
         for(let i=0;i<url.length;i++){
@@ -27,7 +25,6 @@
     }
     const remove=()=>{try {sessionStorage.removeItem(key);} catch {}};
     let pending=null;
-    // Older versions guessed badInput from keystrokes, without knowing the selection.
     function uncertain(id,value){
         return byId(id).inputMode==='decimal' && value!=='' && !Number.isFinite(draftNumber(value));
     }
@@ -46,24 +43,61 @@
     const separateKey='yardmap.separate.v1';
     const warning=byId('draft-storage-warning');
     let entries=[];
+    const missing='Нет данных';
+    const fields=(ids,values)=>Object.fromEntries(ids.map((id,i)=>[id,values[i]]));
+    function display(field,value){
+        if(value===undefined) return missing;
+        if(typeof value==='boolean') return value?'Да':'Нет';
+        if(field?.options) return [...field.options].find(o=>o.value===value)?.text || missing;
+        return value || 'Пусто';
+    }
     function describe(entry){
-        const lines=[entry.name+' ('+entry.variant+')'];
-        function section(title,values){
+        const card=byId('separate-changes'), source=entry.source, lines=[];
+        card.replaceChildren();
+        function add(tag,text){
+            const node=document.createElement(tag);
+            node.textContent=text;
+            card.append(node);
+            return node;
+        }
+        add('h3',source?.variant || entry.name);
+        add('small',source?.time ? new Date(source.time).toLocaleString('ru-RU') : 'Дата и время — '+missing);
+        function section(title,values,before={},vertex=false){
             if(!values) return;
-            lines.push('',title);
+            lines.push(title);
+            let first=true;
             for(const [id,value] of Object.entries(values)){
-                const label=byId(id)?.labels?.[0]?.textContent.trim().replace(/:$/,'') || id;
-                lines.push(label+' — '+value);
+                if(id==='id' || source?.skip?.includes(id)) continue;
+                const field=vertex ? plotDraftRows[0]?.fields[id] : byId(id);
+                const label=source?.labels?.[id] || field?.labels?.[0]?.textContent.trim().replace(/:$/,'') ||
+                    ({x:'X (м)',y:'Y (м)',border:'Соседство',lanes:'Полосы',minimum:'Отступ (м)'})[id] || 'Поле';
+                const old=before[id];
+                const format=v=>source?.options?.[id]?.[v] ??
+                    (id==='object-attached-to' && v ? missing : display(field,v));
+                const after=format(value);
+                lines.push(label+' — '+after);
+                if(old===value) continue;
+                if(first) add('h3',title);
+                first=false;
+                const row=add('p',label);
+                const next=document.createElement('b');
+                next.textContent=after;
+                row.append(document.createElement('br'),format(old)+' → ',next);
             }
         }
-        section('Свойства объекта',entry.object?.values);
+        section(source?.object || 'Объект — '+missing,entry.object?.values,source?.before);
         if(entry.object?.sidebar) section('До открытия быстрых свойств',
-            Object.fromEntries(basicFields.map((key,i)=>['object-'+key,entry.object.sidebar[i]])));
-        section('Сведения участка',entry.site?.values);
-        section('Размеры участка',entry.size?.values);
-        section('Линия ограничения',entry.line?.values);
-        section('Подложка',entry.background?.values);
-        entry.contour?.vertices?.forEach((row,i)=>section('Вершина '+(i+1),row));
+            fields(objectIds.slice(0,basicFields.length),entry.object.sidebar),source?.before);
+        section('Сведения участка',entry.site?.values,source?.site);
+        section('Размеры участка',entry.size?.values,source?.size);
+        section('Линия ограничения',entry.line?.values,source?.line);
+        section('Подложка',entry.background?.values,source?.background);
+        const vertices=entry.contour?.vertices || [];
+        vertices.forEach((row,i)=>section('Вершина '+(i+1),row,
+            source?.vertices?.find(v=>v.id===row.id),true));
+        source?.vertices?.forEach((v,i)=>{
+            if(!vertices.some(row=>row.id===v.id)) add('p','Удалена вершина №'+(i+1));
+        });
         return lines.join('\n');
     }
     const picker=byId('separate-select'), confirm=byId('separate-confirm'), error=byId('separate-error');
@@ -74,7 +108,10 @@
         picker.replaceChildren(...entries.map((entry,i)=>new Option('№'+(i+1)+' · '+entry.name)));
         picker.selectedIndex=Math.min(index,entries.length-1);
         if(entries.length) picker.onchange();
-        else byId('separate-values').value='';
+        else {
+            byId('separate-values').value='';
+            byId('separate-changes').replaceChildren();
+        }
     }
     byId('download-separate').onclick=()=>downloadJson(JSON.stringify(entries,null,2),'yardmap-input.json');
     function ask(all){
@@ -99,8 +136,8 @@
     }
     byId('discard-entry').onclick=()=>ask(false);
     byId('discard-separate').onclick=()=>ask(true);
-    function detached({name,variant,object,site,line,size,background,contour}){
-        return {name,variant,object,site,line,size,background,contour};
+    function detached({name,variant,object,site,line,size,background,contour,source}){
+        return {name,variant,object,site,line,size,background,contour,source};
     }
     function keepSeparate(data){
         entries.push(detached(data));
@@ -110,8 +147,25 @@
     }
     function capture(){
         if(!(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty)) return null;
+        const source={time:Date.now(),variant:'Вариант №'+variantLabel()};
+        if(objectPanelDirty){
+            source.object='Объект '+draftObjectLabel(selectedObject());
+            source.before=fields(objectIds,JSON.parse(originalFields));
+            source.skip=objectIds.filter(id=>byId(id).hidden || byId(id).disabled);
+            source.labels=Object.fromEntries(objectIds.map(id=>[id,byId(id).labels?.[0]?.textContent.trim()]));
+            source.options={};
+            for(const id of ['object-attached-to','object-purpose']){
+                source.options[id]=Object.fromEntries([...byId(id).options].filter(o=>
+                    o.selected || o.value===source.before[id]).map(o=>[o.value,o.text]));
+            }
+        }
+        if(assessmentPanelDirty) source.site=Object.fromEntries([...assessmentValues()].map(([id,v])=>[id,String(v??'')]));
+        if(plotSizeDirty) source.size=fields(plotSizeIds,currentPlotSizes());
+        if(constraintDirty) source.line=Object.fromEntries(constraintIds.map(id=>[id,id==='constraint-kind'?'redline':'']));
+        if(backgroundDirty) source.background=backgroundBaseline;
+        if(contourDirty) source.vertices=JSON.parse(contourBaseline);
         return {
-                name:project.name,variant:layouts.activeId,exactNumbers:true,
+                name:project.name,variant:layouts.activeId,exactNumbers:true,source,
                 object:objectPanelDirty ? {id:selectedId,values:read(objectIds),
                     field:draftField?.id,sidebar:propertyDraft?.values,quickField:propertyDraft?.lastField?.id} : null,
                 site:assessmentPanelDirty ? {values:read(siteIds),field:lastAssessmentField} : null,
@@ -133,7 +187,6 @@
     window.addEventListener('focus',checkVersion);
     window.addEventListener('pageshow',checkVersion);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden) checkVersion();});
-    // Test the actual payload while the user still has access to the form.
     function checkSpace(){
         if(pending) return;
         const data=capture();
@@ -162,7 +215,6 @@
     });
     function matches(data){
         if(!data || storageBlocked || !projectStore.isCurrent()) return false;
-        // Earlier drafts stored the full workspace, including embedded images.
         if(data.workspace!==workspace() && (Object.hasOwn(data,'background') || data.workspace!==workspace(true))) return false;
         const {object,site,size,contour,background,line}=data;
         return !!(object || site || size || contour || background || line) &&

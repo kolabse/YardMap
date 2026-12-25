@@ -114,6 +114,11 @@ body {
 .waiting-card:has(.selected-building) { box-shadow: inset 0 0 0 2px #145633; }
 .waiting-card:has(.locked-building) { cursor: default; }
 .center-column { min-width: 0; }
+#separate-changes { overflow-wrap: anywhere; margin-block: 12px; }
+#separate-changes h3 { font-size: 1em; margin: 12px 0 4px; }
+#separate-changes p { margin: 4px 0; }
+#separate-changes b { color: var(--accent-down); }
+#separate-details summary { padding-block: 12px; cursor: pointer; }
 #separate-values, #separate-select { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
 #separate-confirm { max-width: min(360px, 85vw); box-sizing: border-box; overflow-wrap: anywhere; border: 0; border-radius: 12px; }
 #separate-confirm::backdrop { background: #102a2040; }
