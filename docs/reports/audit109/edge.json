@@ -1,0 +1,59 @@
+{
+  "version": "159.0.4402.78",
+  "errors": [],
+  "screens": [
+    {
+      "width": 1280,
+      "count": 4,
+      "list": [
+        1184,
+        2191
+      ],
+      "button": [
+        42,
+        42
+      ],
+      "mapTop": 73,
+      "pageOverflow": 0
+    },
+    {
+      "width": 360,
+      "count": 6,
+      "list": [
+        264,
+        749
+      ],
+      "button": [
+        56,
+        97
+      ],
+      "mapTop": 64,
+      "pageOverflow": 0
+    },
+    {
+      "width": 568,
+      "count": 6,
+      "list": [
+        472,
+        1323
+      ],
+      "button": [
+        56,
+        68
+      ],
+      "mapTop": 52,
+      "pageOverflow": 0
+    }
+  ],
+  "navigation": {
+    "response": 256,
+    "load": 1237
+  },
+  "before": 1,
+  "reload": 1,
+  "navigate": 0,
+  "return": 0,
+  "beforeOpen": true,
+  "draftOnOpen": false,
+  "dialog": false
+}
