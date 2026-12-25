@@ -42,7 +42,20 @@
     }
     const separateKey='yardmap.separate.v1';
     const warning=byId('draft-storage-warning');
-    let entries=[];
+    let entries=[], unavailable=false;
+    function readEntries(){
+        try {
+            const saved=JSON.parse(sessionStorage.getItem(separateKey)||'[]');
+            if(!Array.isArray(saved)) throw Error();
+            if(JSON.stringify(saved)!==JSON.stringify(entries)){
+                confirm.close();
+                byId('entry-review').close();
+                entries=saved;
+                showEntries();
+            }
+            unavailable=false;
+        } catch { unavailable=true; warning.hidden=false; }
+    }
     const missing='Нет данных';
     const fields=(ids,values)=>Object.fromEntries(ids.map((id,i)=>[id,values[i]]));
     function display(field,value){
@@ -161,7 +174,7 @@
         entries.push(detached(data));
         showEntries();
         try { sessionStorage.setItem(separateKey,JSON.stringify(entries)); }
-        catch { warning.hidden=false; }
+        catch { unavailable=true; warning.hidden=false; }
     }
     function capture(){
         if(!(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty)) return null;
@@ -207,12 +220,15 @@
         if(event.key===null || event.key===YardMap.projectStorageKey) checkVersion();
     });
     window.addEventListener('focus',checkVersion);
-    window.addEventListener('pageshow',checkVersion);
+    window.addEventListener('pageshow',event=>{
+        if(event.persisted && !unavailable) readEntries();
+        checkVersion();
+    });
     document.addEventListener('visibilitychange',()=>{if(!document.hidden) checkVersion();});
     function checkSpace(){
         if(pending) return;
         const data=capture();
-        warning.hidden=true;
+        warning.hidden=!unavailable;
         if(!data) return;
         try {
             const probe=key+'.probe';
@@ -294,12 +310,12 @@
         else focusBackgroundDraft();
     }
     try {
-        if(performance.getEntriesByType('navigation')[0]?.type!=='reload'){
+        const type=performance.getEntriesByType('navigation')[0]?.type;
+        if(type==='navigate' && window.opener && window.history.length===1){
             sessionStorage.removeItem(separateKey);
-            return remove();
         }
-        const saved=JSON.parse(sessionStorage.getItem(separateKey));
-        if(Array.isArray(saved)){ entries=saved; showEntries(); }
+        readEntries();
+        if(type!=='reload') return remove();
         const data=JSON.parse(sessionStorage.getItem(key));
         if(!matches(data)){
             remove();

@@ -3,6 +3,65 @@ const model=require('../js/model');
 const {createLayoutCollection,serializeLayouts}=require('../js/variants');
 const key='yardmap.project.v1';
 
+test('YM-094 две записи, повторный вход, история и изоляция окна',async({page})=>{
+    const saved=()=>page.evaluate(()=>sessionStorage.getItem('yardmap.separate.v1'));
+    for(const name of ['Первая','Вторая']){
+        await page.locator('.plot-container .building').first().focus();
+        await page.fill('#object-name',name);
+        await page.evaluate(k=>localStorage.setItem(k,localStorage.getItem(k)+' '),key);
+        await page.reload();
+    }
+    const original=await saved();
+    expect(JSON.parse(original).map(e=>e.object.values['object-name'])).toEqual(['Первая','Вторая']);
+    await page.goto('/?again');
+    expect(await saved()).toBe(original);
+    const count=page.locator('#separate-count');
+    await expect(count).toHaveText('2');
+    const opened=page.waitForEvent('popup');
+    await page.evaluate(()=>{window.open(location.href)});
+    const popup=await opened;
+    await popup.waitForLoadState();
+    await expect(popup.locator('#separate-draft')).toBeHidden();
+    await popup.reload();
+    await expect(popup.locator('#separate-draft')).toBeHidden();
+    await popup.close();
+    await page.click('#discard-entry');
+    await page.click('#confirm-separate');
+    await expect(count).toHaveText('1');
+    await page.goBack();
+    await expect(count).toHaveText('1');
+    await expect(page.locator('#separate-values')).toHaveValue(/Вторая/);
+    await page.goForward();
+    await page.click('#review-entry');
+    await page.locator('#entry-fields input[value="object-name"]').check();
+    await page.click('#apply-entry');
+    await expect(page.locator('#entry-review')).toBeHidden();
+    await page.reload();
+    expect(await page.evaluate(()=>project.objects[0].name)).toBe('Вторая');
+    expect(JSON.parse(await saved())).toEqual(JSON.parse(original).slice(1));
+});
+
+test('YM-094 возврат из памяти, недоступное хранилище и выгрузка',async({page})=>{
+    await page.evaluate(()=>sessionStorage.setItem('yardmap.separate.v1',JSON.stringify([{name:'А'},{name:'Б'}])));
+    await page.reload();
+    const restore=()=>page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+    await page.evaluate(()=>sessionStorage.setItem('yardmap.separate.v1',JSON.stringify([{name:'Б'}])));
+    await restore();
+    await expect(page.locator('#separate-count')).toHaveText('1',{timeout:1500});
+    await page.evaluate(()=>{
+        const read=Storage.prototype.getItem;
+        Storage.prototype.getItem=function(k){
+            if(this===sessionStorage) throw Error('blocked');
+            return read.call(this,k);
+        };
+    });
+    await restore();
+    await expect(page.locator('#draft-storage-warning')).toBeVisible();
+    const download=page.waitForEvent('download');
+    await page.click('#download-separate');
+    expect(JSON.parse(await require('node:fs/promises').readFile(await (await download).path(),'utf8'))).toEqual([{name:'Б'}]);
+});
+
 test.beforeEach(async({page})=>{
     const plan=model.createProject();
     model.setPlot(plan,20,35);
