@@ -227,6 +227,9 @@ function setDraftValue(field,value) {
 function objectFieldValues() {
     return JSON.stringify([...basicFields,...assessmentObjectFields].map(key=>draftValue(getEl('object-'+key))));
 }
+function hasDraft(){
+    return nameDraft!==null || objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty;
+}
 function refreshDraftStatus() {
     YardMap.checkDraftSpace?.();
     draftActions.hidden = !objectPanelDirty || !!propertyDraft;
@@ -634,6 +637,8 @@ const projectNameField=getEl('project-name');
 const resetNameButton=getEl('reset-project-name');
 const nameSwitchWarning='Название варианта нужно исправить или вернуть.';
 let nameDraft=null;
+const applyName=getEl('apply-name');
+applyName.onclick=commitName;
 function invalidNameDraft(){
     return nameDraft!==null && (!nameDraft.trim() || nameDraft.length>200);
 }
@@ -642,9 +647,10 @@ function updateNameFeedback(){
     setFieldError('project-name',invalid ?
         `Введите название до 200 символов. Одних пробелов недостаточно. Пока используется «${project.name}».` : '');
     resetNameButton.hidden=!invalid;
+    applyName.hidden=true;
     const status=getEl('variant-status');
     if(!invalid && status.textContent===nameSwitchWarning) status.textContent='';
-    showSaveStatus(committedSaveStatus.state,committedSaveStatus.text);
+    refreshDraftStatus();
 }
 function resetProjectName(){
     projectNameField.value=project.name;
@@ -657,6 +663,7 @@ function cancelProjectName(){
 }
 resetNameButton.addEventListener('click',cancelProjectName);
 projectNameField.addEventListener('keydown',event=>{
+    if(event.key==='Enter' && !event.isComposing) commitName();
     if(event.key!=='Escape' || event.isComposing || nameDraft===null) return;
     event.preventDefault();
     event.stopPropagation();
@@ -672,14 +679,16 @@ projectNameField.addEventListener('input', event => {
     }
     YardMap.invalidatePlanPreview?.();
 });
-projectNameField.addEventListener('change',()=>{
+projectNameField.addEventListener('change',commitName);
+function commitName(){
     if(nameDraft===null || invalidNameDraft()) return;
     project.name=nameDraft;
     nameDraft=null;
+    applyName.hidden=true;
     YardMap.invalidatePlanPreview?.();
     renderVariants();
     saveCommittedProject();
-});
+}
 getEl('retry-autosave').addEventListener('click', saveCommittedProject);
 getEl('replace-stored-project').addEventListener('click', () => {
     getEl('storage-replacement-confirmation').hidden = false;
@@ -1084,8 +1093,7 @@ function confirmNewProject() {
     if(!readDimensions('plot')) return;
     withStorageLock(()=>{
         if(!validNewProjectRequest(request)) return;
-        if(activeDrag || objectPanelDirty || plotSizeDirty || contourDirty || backgroundDirty ||
-            assessmentPanelDirty || constraintDirty || propertyDraft || nameDraft!==null ||
+        if(activeDrag || hasDraft() || propertyDraft ||
             dimensions.some((value,i)=>value!==draftNumber(getEl(plotSizeIds[i]).value))){
             cancelNewProject(staleProjectMessage);
             return;
@@ -1649,10 +1657,9 @@ function showSaveStatus(state,text) {
         text=invalidNameDraft() ? `Название не изменено. Используется «${project.name}».` :
             'Название изменено. Сохранение — после завершения ввода.';
     }
-    const objectDraft=objectPanelDirty;
-    if ((objectDraft || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty) && ['saved','empty'].includes(state)) {
+    if (hasDraft() && ['saved','empty'].includes(state)) {
         state='dirty';
-        const where=[objectDraft && 'свойствах объекта', assessmentPanelDirty && 'сведениях участка',
+        const where=[objectPanelDirty && 'свойствах объекта', assessmentPanelDirty && 'сведениях участка',
             plotSizeDirty && 'размерах участка',contourDirty && 'контуре участка',
             backgroundDirty && 'настройках подложки',constraintDirty && 'линии ограничения'].filter(Boolean).join(' и ');
         text='Есть неприменённые правки в '+where+'.';

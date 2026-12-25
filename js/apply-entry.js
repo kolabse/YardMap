@@ -1,4 +1,4 @@
-YardMap.reviewEntry=function(entry,{byId,display,workspace,capture,imageStamp,objectIds,siteIds,current}){
+YardMap.reviewEntry=function(entry,{byId,display,workspace,imageStamp,objectIds,siteIds,current}){
     if(!entry) return;
     const dialog=byId('entry-review'), fields=byId('entry-fields'), apply=byId('apply-entry'), error=byId('entry-error');
     const source=entry.source||{}, version=workspace(), stringify=JSON.stringify;
@@ -33,6 +33,8 @@ YardMap.reviewEntry=function(entry,{byId,display,workspace,capture,imageStamp,ob
     }
     const label=id=>source.labels?.[id]||byId(id)?.labels?.[0]?.textContent.trim()||id;
     const number=v=>typeof v==='string'?draftNumber(v):NaN;
+    if(entry.rename!=null) row('project-name',label('project-name'),entry.name,project.name,entry.rename,
+        ({next})=>next.name=entry.rename,typeof entry.rename!=='string' || !entry.rename.trim() || entry.rename.length>200);
     if(entry.object && entry.object.values){
         const line=object?.geometry?.kind==='line';
         for(const id of objectIds){
@@ -136,7 +138,7 @@ YardMap.reviewEntry=function(entry,{byId,display,workspace,capture,imageStamp,ob
                     throw Error('Выбор изменился. Проверьте поля и повторите попытку.');
                 if(!same || entry!==current() || layouts.activeId!==entry.variant || workspace()!==version ||
                     storageBlocked || !projectStore.isCurrent()) throw Error('План изменился или хранилище недоступно. Откройте сравнение заново.');
-                if(activeDrag || pendingPlacement || nameDraft!==null || propertyDraft || capture())
+                if(activeDrag || pendingPlacement || propertyDraft || hasDraft())
                     throw Error('Сначала завершите текущую правку плана.');
                 const next=YardMap.cloneProject(project), patch={}, sizes=currentPlotSizes().map(Number);
                 const has=id=>boxes.some(b=>b.value===id);

@@ -97,6 +97,7 @@
                 row.append(document.createElement('br'),format(old)+' → ',next);
             }
         }
+        if(entry.rename!=null) section('Название варианта',{'project-name':entry.rename},{'project-name':entry.name});
         section(source?.object || 'Объект — '+missing,entry.object?.values,source?.before);
         if(entry.object?.sidebar) section('До открытия быстрых свойств',
             fields(objectIds.slice(0,basicFields.length),entry.object.sidebar),source?.before);
@@ -133,7 +134,7 @@
     review.onclick=()=>{
         result.textContent='';
         const current=()=>entries[picker.selectedIndex];
-        const open=()=>YardMap.reviewEntry(current(),{byId,display,workspace,capture,imageStamp,objectIds,siteIds,current});
+        const open=()=>YardMap.reviewEntry(current(),{byId,display,workspace,imageStamp,objectIds,siteIds,current});
         if(YardMap.reviewEntry) return open();
         review.disabled=true;
         loadPanel('entry-script',()=>{review.disabled=false;open();},
@@ -161,8 +162,8 @@
     }
     byId('discard-entry').onclick=()=>ask(false);
     byId('discard-separate').onclick=()=>ask(true);
-    function detached({name,variant,object,site,line,size,background,contour,source}){
-        return {name,variant,object,site,line,size,background,contour,source};
+    function detached({name,rename,variant,object,site,line,size,background,contour,source}){
+        return {name,rename,variant,object,site,line,size,background,contour,source};
     }
     function keepSeparate(data){
         entries.push(detached(data));
@@ -171,7 +172,7 @@
         catch { unavailable=true; warning.hidden=false; }
     }
     function capture(){
-        if(!(objectPanelDirty || assessmentPanelDirty || plotSizeDirty || contourDirty || backgroundDirty || constraintDirty)) return null;
+        if(!hasDraft()) return null;
         const source={time:Date.now(),variant:'Вариант №'+variantLabel(),hasPlot:!!project.plot,projectId:activeVariant().projectId};
         if(objectPanelDirty){
             source.object='Объект '+draftObjectLabel(selectedObject());
@@ -194,7 +195,7 @@
         }
         if(contourDirty) source.vertices=JSON.parse(contourBaseline);
         return {
-                name:project.name,variant:layouts.activeId,exactNumbers:true,source,
+                name:project.name,rename:nameDraft,variant:layouts.activeId,exactNumbers:true,source,
                 object:objectPanelDirty ? {id:selectedId,values:read(objectIds),
                     field:draftField?.id,sidebar:propertyDraft?.values,quickField:propertyDraft?.lastField?.id} : null,
                 site:assessmentPanelDirty ? {values:read(siteIds),field:lastAssessmentField} : null,
@@ -256,8 +257,9 @@
     function matches(data){
         if(!data || storageBlocked || !projectStore.isCurrent()) return false;
         if(data.workspace!==workspace() && (Object.hasOwn(data,'background') || data.workspace!==workspace(true))) return false;
-        const {object,site,size,contour,background,line}=data;
-        return !!(object || site || size || contour || background || line) &&
+        const {object,site,size,contour,background,line,rename}=data;
+        return !!(rename!=null || object || site || size || contour || background || line) &&
+            (rename==null || (typeof rename==='string' && rename.length<=200 && data.name===project.name && rename!==project.name)) &&
             (!line || (line.variant===layouts.activeId && valid(constraintIds,line.values) &&
                 [...byId('constraint-kind').options].some(o=>o.value===line.values['constraint-kind']) &&
                 line.values['constraint-name'].length<=200)) &&
@@ -269,7 +271,13 @@
             (!object.sidebar || (Array.isArray(object.sidebar) && object.sidebar.length===basicFields.length &&
                 object.sidebar.every(value=>typeof value==='string')))));
     }
-    function restore({object,site,size,contour,background,line}){
+    function restore({object,site,size,contour,background,line,rename}){
+        if(rename!=null){
+            projectNameField.value=nameDraft=rename;
+            updateNameFeedback();
+            applyName.hidden=invalidNameDraft();
+            byId('file-panel').open=true;
+        }
         if(line){
             fill(constraintIds,line.values);
             trackConstraintDraft(line.field);
@@ -309,7 +317,8 @@
         else if(contour) focusContourDraft();
         else if(size) focusPlotSizeDraft();
         else if(line) focusConstraintDraft();
-        else focusBackgroundDraft();
+        else if(background) focusBackgroundDraft();
+        else openPanel('file-panel','project-name');
     }
     try {
         if(window.opener && window.history.length===1 && performance.getEntriesByType('navigation')[0]?.type==='navigate'){
@@ -326,7 +335,7 @@
         pending=data;
     } catch { return remove(); }
     const scope=[pending.object && 'свойства объекта '+draftObjectLabel(project.objects.find(o=>o.id===pending.object.id)),
-        pending.site && 'сведения участка',pending.size && 'размеры участка',
+        pending.rename!=null && 'название варианта',pending.site && 'сведения участка',pending.size && 'размеры участка',
         pending.line && 'линию ограничения',
         pending.background && 'настройки подложки',pending.contour && 'контур участка'].filter(Boolean).join(' и ');
     const {exactNumbers,object,site}=pending;

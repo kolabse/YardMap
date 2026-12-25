@@ -1,4 +1,4 @@
-// Coordinates are in metres. Metadata belongs to the outgoing edge of each vertex.
+// Metres, metadata on outgoing edges.
 let plotDraftIdentity=null, plotDraftSource=null, plotDraftRows=[], plotDraftCounter=1;
 let contourBaseline='', contourField=null;
 const contourKeys=['x','y','border','lanes','minimum'];
@@ -178,7 +178,7 @@ function renderPlotContour() {
     const serialized=JSON.stringify(source);
     if(plotDraftIdentity!==project || (!contourDirty && plotDraftSource!==serialized)) resetPlotContour();
     else if(contourDirty && project.plot?.kind!=='polygon' && plotDraftSource!==serialized){
-        // Keep independently committed rectangle side settings unless this form also edited them.
+        // Preserve untouched side settings.
         const old=JSON.parse(contourBaseline);
         source.forEach((v,i)=>{
             const row=plotDraftRows.find(r=>r.id===v.id);

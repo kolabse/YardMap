@@ -32,7 +32,7 @@
             return {id:p.id,x:p.x,y:p.y,border,lanes,minimum};
         });
         const n=vertices.length;
-        // A collapsed edge can also look like a contact between non-adjacent sides.
+        // Collapsed edges can mimic intersections.
         for(let i=0;i<n;i++){
             const j=(i+1)%n,a=vertices[i],b=vertices[j];
             if(Math.hypot(b.x-a.x,b.y-a.y)<=epsilon)
@@ -107,7 +107,7 @@
             const m=g.objectMeasurement(proxy,line);return {...e,...m,actual:m.distance};
         });
     }
-    // Vertical intervals of a simple polygon; concave contours can produce several spans.
+    // Concavity can split vertical spans.
     function plotIntervals(plot,x) {
         if(plot.kind!=='polygon')return [[0,plot.length]];
         const ys=[];for(const {a,b} of plotEdges(plot))if((a.x<=x&&x<b.x)||(b.x<=x&&x<a.x))ys.push(a.y+(x-a.x)*(b.y-a.y)/(b.x-a.x));
