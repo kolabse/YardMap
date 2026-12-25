@@ -3,6 +3,48 @@ const model=require('../js/model');
 const {createLayoutCollection,serializeLayouts}=require('../js/variants');
 const key='yardmap.project.v1';
 
+for(const route of ['open','back','conflict']){
+    test('YM-095 возврат к черновику '+route,async({page,context})=>{
+        const plan=()=>page.evaluate(k=>localStorage.getItem(k),key);
+        const before=await plan();
+        await page.fill('#object-name','Новая мастерская');
+        await page.fill('#object-width','3,');
+        await page.goto('/style.css');
+        if(route==='conflict'){
+            const other=await context.newPage();
+            await other.goto('/');
+            await other.evaluate(k=>{
+                const layouts=JSON.parse(localStorage.getItem(k));
+                layouts.variants[0].project.objects[0].name='Новое имя';
+                localStorage.setItem(k,JSON.stringify(layouts));
+            },key);
+            await other.close();
+            await page.goBack();
+            await expect(page.locator('#separate-count')).toHaveText('1',{timeout:3000});
+            await expect(page.locator('#restore-draft')).toBeHidden();
+            await page.reload();
+            await expect(page.locator('#separate-count')).toHaveText('1');
+            await expect(page.locator('#separate-values')).toHaveValue(/Новая мастерская[\s\S]*3,/);
+            expect(await plan()).toContain('Новое имя');
+            return;
+        }
+        if(route==='back') await page.goBack();
+        else await page.goto('/?return');
+        await expect(page.locator('#restore-draft')).toBeVisible({timeout:3000});
+        expect(await plan()).toBe(before);
+        await page.click('#restore-draft');
+        await expect(page.locator('#object-name')).toHaveValue('Новая мастерская');
+        await expect(page.locator('#object-width')).toHaveValue('3,');
+        expect(await plan()).toBe(before);
+        await page.goto('/?another');
+        await page.click('#discard-draft');
+        await page.reload();
+        await expect(page.locator('#restore-draft')).toBeHidden();
+        await expect(page.locator('#separate-draft')).toBeHidden();
+        expect(await plan()).toBe(before);
+    });
+}
+
 test.beforeEach(async({page})=>{
     const plan=model.createProject();
     model.setPlot(plan,20,35);

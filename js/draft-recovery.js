@@ -1,6 +1,6 @@
 (() => {
     const key='yardmap.draft.v1';
-    const byId=id=>document.getElementById(id);
+    const byId=getEl;
     const dialog=byId('draft-recovery');
     const objectIds=[...basicFields,...assessmentObjectFields].map(name=>'object-'+name);
     const siteIds=[...assessmentValues().keys()];
@@ -45,15 +45,14 @@
     let entries=[], unavailable=false;
     function readEntries(){
         try {
-            const saved=JSON.parse(sessionStorage.getItem(separateKey)||'[]');
+            const raw=sessionStorage.getItem(separateKey)||'[]';
+            if(raw===JSON.stringify(entries)) return;
+            const saved=JSON.parse(raw);
             if(!Array.isArray(saved)) throw Error();
-            if(JSON.stringify(saved)!==JSON.stringify(entries)){
-                confirm.close();
-                byId('entry-review').close();
-                entries=saved;
-                showEntries();
-            }
-            unavailable=false;
+            confirm.close();
+            byId('entry-review').close();
+            entries=saved;
+            showEntries();
         } catch { unavailable=true; warning.hidden=false; }
     }
     const missing='Нет данных';
@@ -133,16 +132,14 @@
     const review=byId('review-entry'), result=byId('entry-result');
     review.onclick=()=>{
         result.textContent='';
-        const open=()=>YardMap.reviewEntry(entries[picker.selectedIndex],{
-            byId,display,workspace,capture,imageStamp,objectIds,siteIds,
-            current:()=>entries[picker.selectedIndex]
-        });
+        const current=()=>entries[picker.selectedIndex];
+        const open=()=>YardMap.reviewEntry(current(),{byId,display,workspace,capture,imageStamp,objectIds,siteIds,current});
         if(YardMap.reviewEntry) return open();
         review.disabled=true;
         const script=document.createElement('script');
         script.src=byId('entry-script').content.firstElementChild.src;
         script.onload=()=>{review.disabled=false;open();};
-        script.onerror=()=>{review.disabled=false;result.textContent='Не удалось загрузить сравнение. Повторите попытку.';};
+        script.onerror=()=>{review.disabled=false;result.textContent=result.dataset.loadError;};
         document.head.append(script);
     };
     function ask(all){
@@ -221,7 +218,15 @@
     });
     window.addEventListener('focus',checkVersion);
     window.addEventListener('pageshow',event=>{
-        if(event.persisted && !unavailable) readEntries();
+        if(event.persisted && !unavailable){
+            try {
+                if(sessionStorage.getItem(key) || pending || capture()){
+                    pending=true;
+                    return location.reload();
+                }
+            } catch { warning.hidden=false; }
+            readEntries();
+        }
         checkVersion();
     });
     document.addEventListener('visibilitychange',()=>{if(!document.hidden) checkVersion();});
@@ -310,12 +315,11 @@
         else focusBackgroundDraft();
     }
     try {
-        const type=performance.getEntriesByType('navigation')[0]?.type;
-        if(type==='navigate' && window.opener && window.history.length===1){
+        if(window.opener && window.history.length===1 && performance.getEntriesByType('navigation')[0]?.type==='navigate'){
             sessionStorage.removeItem(separateKey);
+            return remove();
         }
         readEntries();
-        if(type!=='reload') return remove();
         const data=JSON.parse(sessionStorage.getItem(key));
         if(!matches(data)){
             remove();
