@@ -26,7 +26,7 @@
         return `<!DOCTYPE html><html lang="ru"><head><title>План участка</title><style>@page{size:${result.widthMm}mm ${result.heightMm}mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:${result.widthMm}mm;height:${result.heightMm}mm}</style></head><body><img alt="Печатный план" src="${escapeXml(url)}"></body></html>`;
     }
     class PlanScaleError extends Error {}
-    // Work in paper millimetres so that labels stay readable at every scale.
+    // Paper millimetres.
     function placeLabels(notes,items,bounds){
         const occupied=[];
         function reserve(x,y,width){
@@ -44,8 +44,7 @@
                 }
             }
         }
-        // Dimensions take precedence over constraint names, then object labels.
-        // Reserve the same boxes for all three, including displaced markers.
+        // Shared boxes in priority order: dimensions, constraints, labels.
         const annotations=notes.map(({x,y,value,id})=>{
             const width=2.7*[...value].length+1;
             if(reserve(x,y,width))return {x,y,label:value};
@@ -94,13 +93,12 @@
             ...constraints.map((c,i)=>({id:'Л'+(i+1),x:(c.x1+c.x2)/2,y:(c.y1+c.y2)/2,value:c.name}))
         ];
         const requested=options.scale??'fit';
-        // A 1 mm span leaves room for both 0.4 mm outlines, even at 150 dpi.
-        // Check the plot itself, not the extent of external objects and lines.
+        // Plot alone must fit two 0.4 mm outlines.
         const minSpanMm=1;
         const maximumScale=Math.min(project.plot.width,project.plot.length)*1000/minSpanMm;
         let legendHeight=baseLegend,scale,factor,tx,ty,labels,rows;
         const columnWidth=(widthMm-20)/2;
-        // Grow the key only when needed. Recheck collisions after the drawing moves.
+        // Recheck collisions after key growth.
         for(;;){
             const availableHeight=heightMm-48-legendHeight-headerExtra;
             if(availableHeight<30)throw new Error('Расшифровка номеров не помещается. Выберите больший лист или сократите названия.');
@@ -171,7 +169,7 @@
         types.forEach((type,i)=>{const x=10+(i%2)*(widthMm/2),y=legendY+6+Math.floor(i/2)*5;parts.push(`<rect x="${x}" y="${y-3}" width="3" height="3" fill="${api.definitions[type].color}"/>`,text(x+5,y,`${api.definitions[type].name}: ${placed.filter(o=>o.type===type).length}`));});
         if(constraints.length)parts.push(text(10,legendY+6+Math.ceil(types.length/2)*5,`Ограничения: ${constraints.length} (фиолетовый пунктир).`));
         rows.forEach((column,i)=>column.forEach((row,j)=>parts.push(text(10+i*columnWidth,legendY+baseLegend-6+j*5,row,2.7))));
-        // A physical 25–50 mm bar, with a round world length, independent of viewport zoom.
+        // 25–50 mm bar at print scale.
         const world=scale*.04,unit=10**Math.floor(Math.log10(world)),barMetres=Math.floor(world/unit)*unit,barWidth=barMetres*factor;
         const barY=heightMm-10;parts.push(`<line x1="10" y1="${barY}" x2="${number(10+barWidth)}" y2="${barY}" stroke="black" stroke-width=".7"/>`,text(10,barY-3,`Масштабная линейка: ${number(barMetres)} м`,2.8));
         parts.push(text(widthMm/2,barY,`В ожидании: ${project.objects.length-placed.length}. Печать: 100%, без подгонки.`,2.8),'</g></svg>');
