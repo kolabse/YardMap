@@ -1,0 +1,19 @@
+{
+  "typed": "River",
+  "focused": true,
+  "after": [
+    "Мой участок",
+    false
+  ],
+  "failed": {
+    "x": 0,
+    "y": 221.90625,
+    "width": 360,
+    "height": 296.1875
+  },
+  "recovered": true,
+  "list": [
+    17,
+    8
+  ]
+}
