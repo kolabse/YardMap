@@ -14,9 +14,20 @@ function invalidatePlanPreview() {
         document.getElementById('export-status').textContent=stalePreviewMessage;
     }
 }
+let exportLoading;
 async function preparePlanExport() {
-    // Snapshot before async decoding.
-    const sourceKey=planExportKey(),snapshot=YardMap.parseProject(YardMap.serializeProject(project)),result=YardMap.buildPlanSvg(snapshot,exportOptions());
+    const sourceKey=planExportKey();
+    if(!YardMap.buildPlanSvg){
+        getEl('export-status').textContent='Загрузка экспорта…';
+        exportLoading??=new Promise((resolve,reject)=>{
+            loadPanel('export-script',resolve,reject);
+        });
+        try {await exportLoading;}
+        catch {throw new Error('Не удалось загрузить экспорт. Повторите действие.');}
+        finally {exportLoading=null;}
+        if(sourceKey!==planExportKey())throw new Error('План изменился во время подготовки экспорта. Повторите действие.');
+    }
+    const snapshot=YardMap.parseProject(YardMap.serializeProject(project)),result=YardMap.buildPlanSvg(snapshot,exportOptions());
     if(snapshot.background?.visible) {
         const image=await decodedLocalImage(snapshot.background.dataUrl);
         if(image.naturalWidth!==snapshot.background.pixelWidth||image.naturalHeight!==snapshot.background.pixelHeight)throw new Error('Размеры подложки не совпадают с сохранёнными. Загрузите изображение повторно.');
@@ -40,7 +51,7 @@ async function exportAction(action) {
     clearExportMessages();
     try {return await action();}catch(error){
         document.getElementById('export-status').textContent='';
-        if(error instanceof YardMap.PlanScaleError){
+        if(YardMap.PlanScaleError && error instanceof YardMap.PlanScaleError){
             const field=document.getElementById('export-scale');
             field.setAttribute('aria-invalid','true');
             document.getElementById('export-scale-error').textContent=error.message;

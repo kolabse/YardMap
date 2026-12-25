@@ -32,7 +32,7 @@ async function visit(page,url,kind,lab){
             queue:Math.round(Math.max(0,...network.map(a=>a.requestStart-a.fetchStart))),
             end:restored?0:Math.round(Math.max(0,...assets.map(a=>a.responseEnd)))};
     });
-    assert.equal(data.assets,26);
+    assert.equal(data.assets,await page.locator('script[src],link[rel=stylesheet]').count());
     assert.equal(page.url(),url);
     return {kind,trial,...data,...(lab?lab.summary():{})};
 }

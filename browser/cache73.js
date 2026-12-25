@@ -24,14 +24,14 @@ async function visit(page,mode,kind){
         [...document.querySelectorAll('script[src],link[rel=stylesheet]')].map(e=>new URL(e.src||e.href).pathname),
         Number(window.restored)
     ]);
-    assert.equal(paths.length,26);
+    assert.equal(paths.length,25);
     assert(paths.every(p=>p.startsWith('/assets/')===(mode==='hashed')));
     const rows=fs.readFileSync(log,'utf8').slice(before).trim().split('\n').filter(Boolean)
         .map(row=>row.trim().split(' ')).filter(([port])=>port===(mode==='plain'?'81':'80'));
     const files=rows.filter(([,path])=>paths.includes(path));
     const html=rows.find(([,path])=>path==='/index.html'||path==='/')?.[2]||0;
     assert(files.every(([, ,status])=>['200','304'].includes(status)));
-    if(kind==='first')assert.equal(files.length,26);
+    if(kind==='first')assert.equal(files.length,paths.length);
     if(kind!=='back')assert(html);
     return [mode,kind,ms,files.length,files.filter(r=>r[2]==='304').length,
         files.reduce((total,row)=>total+Number(row[3]),0),html,bfcache];

@@ -112,7 +112,7 @@ def run(sha, output=None, *, https=False, checks_only=False):
                 files['script.js'] += f'\nwindow.buildMarker="{label}";'.encode()
             paths = build(root, label, files)
             # Dialogs load their scripts only after a click.
-            assert len(set(paths) - {'js/apply-entry.js', 'js/registry.js'}) == 26
+            assert len(set(paths) - {'js/apply-entry.js', 'js/registry.js', 'js/export.js'}) == 25
             versions[label] = (files, paths)
         container = sp.check_output([
             'docker', 'run', '--rm', '--pull=never', '-d',
