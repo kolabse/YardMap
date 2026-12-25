@@ -136,11 +136,8 @@
         const open=()=>YardMap.reviewEntry(current(),{byId,display,workspace,capture,imageStamp,objectIds,siteIds,current});
         if(YardMap.reviewEntry) return open();
         review.disabled=true;
-        const script=document.createElement('script');
-        script.src=byId('entry-script').content.firstElementChild.src;
-        script.onload=()=>{review.disabled=false;open();};
-        script.onerror=()=>{review.disabled=false;result.textContent=result.dataset.loadError;};
-        document.head.append(script);
+        loadPanel('entry-script',()=>{review.disabled=false;open();},
+            ()=>{review.disabled=false;result.textContent=result.dataset.loadError;});
     };
     function ask(all){
         const index=picker.selectedIndex;

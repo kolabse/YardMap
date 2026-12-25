@@ -1,0 +1,109 @@
+(() => {
+    const content=getEl('registry-content'), search=getEl('registry-search');
+    const style=document.createElement('style');
+    style.textContent=`
+        #registry { width:min(94vw,800px); height:90dvh; padding:14px; box-sizing:border-box; border:0; border-radius:16px; color:var(--ink); }
+        #registry[open] { display:flex; flex-direction:column; gap:10px; }
+        #registry::backdrop { background:#102a2066; }
+        #registry header,#registry footer { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+        #registry h2 { font-size:clamp(17px,4vw,22px); margin:0; }
+        #close-registry { flex:0 0 44px; margin:0; font-size:22px; }
+        #registry-search { width:100%; margin:0; min-height:44px; font-size:16px; padding:8px; }
+        #registry footer { flex-wrap:wrap; font-size:14px; }
+        #registry a { color:var(--accent); text-decoration:underline; }
+        #registry-content { overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; line-height:1.5; padding:0 4px; }
+        #registry h3 { margin:12px 0; font-size:18px; }
+        #registry article { border:1px solid var(--line); padding:14px; border-radius:12px; margin-bottom:12px; }
+        #registry article > strong { color:var(--accent); }
+        #registry article small { display:block; margin-top:10px; font-weight:bold; color:var(--accent-down); }
+        #registry p { margin:6px 0 12px; }
+        #registry code { white-space:normal; }
+        @media(max-height:450px){ #registry[open] { gap:3px; height:98dvh; padding:5px 12px; } }
+    `;
+    registry.append(style);
+    function add(parent,tag,text){
+        const node=document.createElement(tag);
+        if(text) node.textContent=text;
+        parent.append(node);
+        return node;
+    }
+    // Only the inline syntax used in placement-rules.md. Never interpret raw HTML.
+    function inline(node,text){
+        let start=0;
+        for(const m of text.matchAll(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|\x60([^\x60]+)\x60/g)){
+            node.append(text.slice(start,m.index));
+            if(m[2]){
+                const a=add(node,'a',m[1]);
+                a.href=m[2];
+                a.target='_blank';
+                a.rel='noopener';
+            }else add(node,m[3]?'strong':'code',m[3]||m[4]);
+            start=m.index+m[0].length;
+        }
+        node.append(text.slice(start));
+    }
+    function render(md){
+        const doc=document.createDocumentFragment();
+        let section=add(doc,'section');
+        for(const block of md.trim().split(/\r?\n\s*\n/)){
+            if(block.startsWith('# ')){
+                getEl('registry-title').textContent=block.slice(2);
+            }else if(block.startsWith('## ')){
+                section=add(doc,'section');
+                add(section,'h3',block.slice(3));
+            }else if(block.startsWith('|')){
+                const [labels,,...rows]=block.split(/\r?\n/).map(line=>line.slice(1,-1).split('|').map(s=>s.trim()));
+                for(const row of rows){
+                    const card=add(section,'article');
+                    inline(add(card,'strong'),row[0]);
+                    row.slice(1).forEach((value,i)=>{
+                        add(card,'small',labels[i+1]);
+                        inline(add(card,'div'),value);
+                    });
+                }
+            }else if(/^(?:-|\d+\.) /.test(block)){
+                const list=add(section,block.startsWith('-')?'ul':'ol');
+                for(const item of block.split(/^(?:-|\d+\.) /m).slice(1)) inline(add(list,'li'),item.trim());
+            }else inline(add(section,'p'),block);
+        }
+        content.replaceChildren(doc);
+    }
+    const normalize=s=>s.toLowerCase().replace(/\s+/g,' ').trim();
+    search.oninput=()=>{
+        const query=normalize(search.value);
+        let count=0;
+        for(const section of content.children){
+            const all=!query || normalize(section.querySelector('h3')?.textContent||'').includes(query);
+            let visible=false;
+            for(const node of section.children){
+                if(node.tagName==='H3') continue;
+                node.hidden=!all && !normalize(node.textContent).includes(query);
+                if(!node.hidden){ visible=true; count++; }
+            }
+            section.hidden=!visible;
+        }
+        content.scrollTop=0;
+        registryStatus.textContent=!query?'':count?'Найдено блоков: '+count:'Ничего не найдено';
+    };
+    let loading=false;
+    YardMap.readRegistry=async()=>{
+        if(loading) return;
+        if(!content.children.length){
+            loading=true;
+            registryStatus.textContent='Загрузка…';
+            try {
+                const response=await fetch(getEl('registry-download').href);
+                if(!response.ok) throw Error();
+                const md=await response.text();
+                if(!md.startsWith('# ')) throw Error();
+                render(md);
+                search.disabled=false;
+            }catch{
+                registryStatus.textContent=registryStatus.dataset.error;
+                return;
+            }finally{loading=false;}
+        }
+        search.value='';
+        search.oninput();
+    };
+})();

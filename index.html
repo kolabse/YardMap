@@ -669,7 +669,21 @@
     <div id="rules-info" style="display: none;">
         <h2>Правила и условия размещения</h2>
         <p>Укажите профиль участка, соседство и назначение построек. Каждая проверка содержит расстояние, условия и источник. Если сведения неизвестны, приложение покажет «Недостаточно данных»; несверенный источник не даёт оценки соответствия.</p>
-        <p><a href="docs/rules/placement-rules.md" target="_blank" rel="noopener">Реестр источников и применимости</a>. Пожарные расстояния и санитарная безопасность водоснабжения требуют дополнительной сверки. Линии пользовательских ограничений проверяются отдельно от требований документов.</p>
+        <button id="open-registry" class="secondary-button" type="button" aria-haspopup="dialog">Реестр источников и применимости</button>
+        <p>Пожарные расстояния и санитарная безопасность водоснабжения требуют дополнительной сверки. Линии пользовательских ограничений проверяются отдельно от требований документов.</p>
+        <template id="registry-script"><script src="js/registry.js"></script></template>
+        <dialog id="registry" aria-labelledby="registry-title">
+            <header>
+                <h2 id="registry-title">Реестр источников и применимости</h2>
+                <button id="close-registry" class="secondary-button" type="button" aria-label="Вернуться к плану" autofocus>×</button>
+            </header>
+            <input id="registry-search" type="search" aria-label="Поиск по реестру" placeholder="Поиск по реестру" disabled>
+            <footer>
+                <span id="registry-status" role="status" data-error="Не удалось открыть реестр. Закройте окно и повторите попытку."></span>
+                <a id="registry-download" href="docs/rules/placement-rules.md" download>Скачать оригинал (.md)</a>
+            </footer>
+            <div id="registry-content" tabindex="0" role="region" aria-label="Текст реестра"></div>
+        </dialog>
     </div>
         </div>
     </div>

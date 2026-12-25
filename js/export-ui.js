@@ -15,7 +15,7 @@ function invalidatePlanPreview() {
     }
 }
 async function preparePlanExport() {
-    // Snapshot before decoding: asynchronous image work cannot mix two project states.
+    // Snapshot before async decoding.
     const sourceKey=planExportKey(),snapshot=YardMap.parseProject(YardMap.serializeProject(project)),result=YardMap.buildPlanSvg(snapshot,exportOptions());
     if(snapshot.background?.visible) {
         const image=await decodedLocalImage(snapshot.background.dataUrl);
@@ -64,7 +64,7 @@ async function planRaster(result) {
     } finally {URL.revokeObjectURL(url);}
 }
 function outputRaster(result) {
-    // A second canvas render can change antialiasing on slanted edges.
+    // Reuse the raster to preserve antialiasing.
     return planPreviewBlob && result.sourceKey===planPreviewState ? planPreviewBlob : planRaster(result);
 }
 function downloadPlanPng() {return exportAction(async()=>{const result=await preparePlanExport();downloadPlanBlob(await outputRaster(result),'yardmap-plan.png');});}
@@ -72,7 +72,7 @@ function previewPlan() {
     return exportAction(async()=>{
         const result=await preparePlanExport(),raster=await planRaster(result);
         if(result.sourceKey!==planExportKey()){
-            // A newer preview or validation error takes precedence over this stale render.
+            // A newer preview or error wins.
             const status=document.getElementById('export-status');
             if(!status.textContent && !document.getElementById('export-scale-error').textContent &&
                 !document.getElementById('export-error').textContent)status.textContent=stalePreviewMessage;
@@ -93,7 +93,7 @@ function printPlan() {
             const doc=frame.contentDocument;
             doc.open();doc.write(YardMap.buildPrintDocument(result,url));doc.close();
             await new Promise((resolve,reject)=>{const image=doc.querySelector('img');image.onload=resolve;image.onerror=()=>reject(new Error('Не удалось подготовить страницу печати.'));if(image.complete&&image.naturalWidth)resolve();});
-            // Keep the page alive while the print dialog is open; cleanup after it closes.
+            // Keep the page until print closes.
             frame.contentWindow.addEventListener('afterprint',()=>{URL.revokeObjectURL(url);frame.remove();},{once:true});
             frame.contentWindow.focus();frame.contentWindow.print();
         }catch(error){URL.revokeObjectURL(url);frame.remove();throw error;}

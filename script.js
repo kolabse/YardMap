@@ -1,4 +1,22 @@
 const getEl = id => document.getElementById(id);
+function loadPanel(id,open,fail){
+    const script=document.createElement('script');
+    script.src=getEl(id).content.firstElementChild.src;
+    script.onload=open;
+    script.onerror=fail;
+    document.head.append(script);
+}
+const registry=getEl('registry'), registryStatus=getEl('registry-status');
+registry.onkeydown=e=>e.stopPropagation();
+registry.onclose=()=>getEl('open-registry').focus();
+getEl('close-registry').onclick=()=>registry.close();
+getEl('open-registry').onclick=()=>{
+    registry.showModal();
+    if(YardMap.readRegistry) return YardMap.readRegistry();
+    if(registryStatus.textContent==='…') return;
+    registryStatus.textContent='…';
+    loadPanel('registry-script',()=>YardMap.readRegistry(),()=>registryStatus.textContent=registryStatus.dataset.error);
+};
 let project = YardMap.createProject();
 let layouts = YardMap.createLayoutCollection(project);
 const emptyWorkspace = JSON.stringify(layouts);
