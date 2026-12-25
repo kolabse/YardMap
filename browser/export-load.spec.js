@@ -11,7 +11,8 @@ test('YM-104 генератор загружается по запросу, по
     await page.click('#preview-plan');
     await expect(page.locator('#export-error')).toContainText('Повторите');
     await page.click('#preview-plan');
-    await expect(page.locator('#export-preview')).toBeVisible();
+    await expect(page.locator('#export-preview')).toBeVisible({timeout:30000});
+    await expect.poll(()=>page.locator('#export-preview').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
     await expect(page.locator('#export-error')).toBeEmpty();
     const file=page.waitForEvent('download');
     await page.click('#export-svg');

@@ -126,6 +126,13 @@ function editor(options = {}) {
         get(id).value = html.match(new RegExp(`<input[^>]+id="${id}"[^>]+value="([^"]+)"`))[1];
     }
     const initialHtml=html.replace(/<template\b[^>]*>[\s\S]*?<\/template>/g,'');
+    const exportSrc=html.match(/<template id="export-script"><script src="([^"]+)"/)[1];
+    get('export-script').content={firstElementChild:{src:exportSrc}};
+    document.head={append(script){
+        assert.equal(script.src,exportSrc);
+        run(fs.readFileSync(path.join(root,script.src),'utf8'));
+        script.onload();
+    }};
     for (const [, src] of initialHtml.matchAll(/<script\s+src="([^"]+)"/g)) {
         vm.runInContext(fs.readFileSync(path.join(root, src), 'utf8'), context, { filename: src });
     }
@@ -325,6 +332,7 @@ test('background controls preserve object geometry, undo calibration and export 
     app.run('applyBackgroundCalibration()');assert.equal(app.state().background.metresPerPixel,.2);assert.equal(JSON.stringify(app.state().objects),objects);
     app.run('undoAction()');assert.equal(app.state().background.metresPerPixel,.1);
     app.get('export-paper').value='A4';app.get('export-orientation').value='landscape';app.get('export-scale').value='';
+    assert.equal(app.run('typeof YardMap.buildPlanSvg'),'undefined');
     await app.run('downloadPlanSvg()');assert.equal(app.downloads.at(-1).filename,'yardmap-plan.svg');
     assert.match(await app.downloads.at(-1).blob.text(),/Масштабная линейка/);
     const reloaded=editor({storage,bootOnly:true});assert.equal(reloaded.state().background.x,2);assert.equal(reloaded.state().background.dataUrl,null);
