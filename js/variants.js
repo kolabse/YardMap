@@ -6,15 +6,22 @@
         const base = name.trim().replace(/ \(копия(?: \d+)?\)$/u,'');
         for (let n=1; ;n++) {
             const suffix = n===1 ? ' (копия)' : ` (копия ${n})`;
-            // maxlength counts UTF-16 units. Do not leave half a surrogate pair.
+            // Avoid splitting surrogate pairs.
             const prefix = base.slice(0,200-suffix.length).replace(/[\uD800-\uDBFF]$/,'').trimEnd();
             const candidate = prefix+suffix;
             if (!used.has(candidate)) return candidate;
         }
     }
     function cloneProject(project) { return files.parseProject(files.serializeProject(project)); }
-    function createLayoutCollection(project) {
-        return { workspaceVersion: 1, activeId: 'variant-1', nextVariantId: 2, variants: [{ id: 'variant-1', project }] };
+    function newProjectId(){
+        return Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+    }
+    function newVariant(id,project) {
+        return {id,project,projectId:newProjectId()};
+    }
+    function createLayoutCollection(project,marked=true) {
+        const id='variant-1';
+        return { workspaceVersion: 1, activeId:id, nextVariantId: 2, variants: [marked?newVariant(id,project):{id,project}] };
     }
     function normalizeLayouts(data) {
         if (!data || data.workspaceVersion !== 1) throw new Error('Неподдерживаемая версия списка вариантов.');
@@ -24,7 +31,9 @@
             const match = typeof item?.id === 'string' && /^variant-([1-9]\d*)$/.exec(item.id);
             if (!match || ids.has(item.id) || !Number.isSafeInteger(Number(match[1]))) throw new Error('Неверный или повторяющийся ID варианта.');
             ids.add(item.id); largest = Math.max(largest,Number(match[1]));
-            return { id: item.id, project: cloneProject(item.project) };
+            const result={id:item.id,project:cloneProject(item.project)};
+            if(typeof item.projectId==='string' && /^\d{1,10}(-\d{1,10}){3}$/.test(item.projectId)) result.projectId=item.projectId;
+            return result;
         });
         if (!ids.has(data.activeId)) throw new Error('Активный вариант не найден.');
         if (!Number.isSafeInteger(data.nextVariantId) || data.nextVariantId <= largest || data.nextVariantId >= Number.MAX_SAFE_INTEGER) throw new Error('Неверный счётчик вариантов.');
@@ -43,7 +52,7 @@
         return {placed, waiting:plan.objects.length-placed, plot:plan.plot ? plot : null,
             covered, percent, categories, statuses};
     }
-    // Both inputs are validated collections. A null destination is a fresh browser.
+    // Null destination = fresh browser.
     function appendLayouts(destination, backup, selected) {
         const items = backup.variants.filter(item=>selected.has(item.id));
         if (!items.length) throw new Error('Выберите хотя бы один вариант.');
@@ -56,7 +65,7 @@
             while (sourceIds.has('variant-'+nextVariantId)) nextVariantId++;
             if (nextVariantId >= Number.MAX_SAFE_INTEGER-1) throw new Error('Исчерпаны номера вариантов.');
             const id = 'variant-'+nextVariantId++;
-            variants.push({id,project:cloneProject(item.project)});
+            variants.push(newVariant(id,cloneProject(item.project)));
             if (!destination && item.id===backup.activeId) activeId=id;
         }
         return {workspaceVersion:1,activeId:activeId ?? variants[0].id,nextVariantId,variants};
@@ -68,7 +77,7 @@
         const sign = Number(magnitude)===0 ? '' : delta>0 ? '+' : '−';
         return sign + magnitude.replace('.',',') + ' ' + unit;
     }
-    const api = { normalizeLayouts, cloneProject, copyVariantName, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants, compareSummary, appendLayouts, formatDifference };
+    const api = { newProjectId, newVariant, normalizeLayouts, cloneProject, copyVariantName, createLayoutCollection, serializeLayouts, parseLayouts, maxVariants, compareSummary, appendLayouts, formatDifference };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else Object.assign(globalThis.YardMap ||= {},api);
 })();

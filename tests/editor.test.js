@@ -107,7 +107,7 @@ function editor(options = {}) {
         if (options.storageAccessError) throw new Error('Storage access denied');
         return storage;
     } });
-    const context = vm.createContext({ document, console, Blob,
+    const context = vm.createContext({ document, console, Blob, crypto:require('node:crypto'),
         URL: { createObjectURL(blob) { const url='blob:'+blobs.size; blobs.set(url,blob); return url; }, revokeObjectURL() {} },
         setTimeout(fn) { fn(); }, clearTimeout() {}, alert(message) { alerts.push(message); }, window: testWindow });
     const root = path.join(__dirname, '..');

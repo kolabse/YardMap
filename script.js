@@ -18,7 +18,7 @@ getEl('open-registry').onclick=()=>{
     loadPanel('registry-script',()=>YardMap.readRegistry(),()=>registryStatus.textContent=registryStatus.dataset.error);
 };
 let project = YardMap.createProject();
-let layouts = YardMap.createLayoutCollection(project);
+let layouts = YardMap.createLayoutCollection(project,false);
 const emptyWorkspace = JSON.stringify(layouts);
 let pendingRestore = null;
 let pendingVariantDeletion = null;
@@ -1057,7 +1057,7 @@ function resolveBeforeNewProject() {
 function requestNewProject() {
     cancelNewProject();
     if(newProjectConflict() || resolveBeforeNewProject()) return;
-    const active=layouts.variants.find(item=>item.id===layouts.activeId);
+    const active=activeVariant();
     if(!active || !project.plot) return;
     cancelDrag();
     const dimensions=readDimensions('plot');
@@ -1092,8 +1092,9 @@ function confirmNewProject() {
         }
         const next=YardMap.createProject();
         YardMap.setPlot(next,...dimensions);
+        const updated=currentLayouts(next,true);
         if(!storageBlocked){
-            const result=projectStore.save(currentLayouts(next));
+            const result=projectStore.save(updated);
             if(result.conflict){
                 setSaveStatus('conflict','Планы изменены в другой вкладке. Очистка отменена.');
                 return;
@@ -1104,13 +1105,13 @@ function confirmNewProject() {
             }
             setSaveStatus('saved','Сохранено в этом браузере.');
         }
+        layouts=updated;
         startNewProject(next);
     });
 }
 function startNewProject(next) {
     cancelProjectImport();
     project = next;
-    layouts.variants.find(item => item.id === layouts.activeId).project = project;
     cancelVariantDeletion();
     selectedId = null;
     highlightedType = null;
@@ -1472,7 +1473,7 @@ function confirmRestore() {
             cancelProjectImport();
             cancelVariantDeletion();
             if (fresh) {
-                project = layouts.variants.find(item=>item.id===layouts.activeId).project;
+                project = activeVariant().project;
                 selectedId = highlightedType = null;
                 history.reset(project);
                 syncProjectFields();
@@ -1527,7 +1528,7 @@ function confirmProjectImport() {
     invalidateStaleConfirmations();
     if (!pendingImport || deferProjectChange(confirmProjectImport,true)) return;
     project = pendingImport;
-    layouts.variants.find(item => item.id === layouts.activeId).project = project;
+    layouts=currentLayouts(project,true);
     cancelVariantDeletion();
     cancelProjectImport();
     selectedId = null; highlightedType = null;
@@ -1693,9 +1694,12 @@ function restoreSavedProject() {
         setSaveStatus('blocked',`Сохранённый проект не удалось открыть: ${result.error} Автосохранение приостановлено; прежняя запись сохранена до подтверждения замены.`);
     } else setSaveStatus('empty','Сохранённого проекта пока нет. Изменения будут сохраняться в этом браузере.');
 }
-function currentLayouts(snapshot) {
+function activeVariant(){
+    return layouts.variants.find(item=>item.id===layouts.activeId);
+}
+function currentLayouts(snapshot,replace=false) {
     return { ...layouts, variants: layouts.variants.map(item =>
-        item.id === layouts.activeId ? { ...item, project: snapshot } : item) };
+        item.id!==layouts.activeId ? item : replace ? YardMap.newVariant(item.id,snapshot) : {...item,project:snapshot}) };
 }
 function saveCommittedProject(recordHistory = true) {
     // Save the pre-drag position.
@@ -1705,6 +1709,7 @@ function saveCommittedProject(recordHistory = true) {
     invalidateStaleConfirmations(snapshot);
     renderHistory();
     if (storageBlocked) return;
+    activeVariant().projectId??=YardMap.newProjectId();
     const storedLayouts = currentLayouts(snapshot);
     try {
         const source = layouts;
@@ -1739,7 +1744,7 @@ getEl('save-conflict-copy').addEventListener('click', function saveConflictCopy(
         cancelDrag();
         try {
             layouts = projectStore.saveCopies(layouts);
-            project = layouts.variants.find(item=>item.id===layouts.activeId).project;
+            project = activeVariant().project;
             selectedId = highlightedType = null;
             cancelProjectImport();
             cancelVariantDeletion();
@@ -1759,7 +1764,7 @@ function confirmStorageReplacement() {
     saveCommittedProject();
 }
 
-function variantLabel(variant=layouts.variants.find(item=>item.id===layouts.activeId)) {
+function variantLabel(variant=activeVariant()) {
     const plan=variant.id===layouts.activeId ? project : variant.project;
     return `${layouts.variants.indexOf(variant)+1} · ${plan.name}`;
 }
@@ -1892,7 +1897,7 @@ function addVariant(plan) {
         return;
     }
     const id = `variant-${layouts.nextVariantId++}`;
-    layouts.variants.push({ id, project: plan }); layouts.activeId = id; project = plan;
+    layouts.variants.push(YardMap.newVariant(id,plan)); layouts.activeId = id; project = plan;
     selectedId = null; highlightedType = null;
     history.reset(project);
     syncProjectFields(); render(); saveCommittedProject();
@@ -1919,7 +1924,7 @@ function requestVariantDeletion() {
     if (layouts.variants.length <= 1) return;
     cancelDrag();
     pendingVariantDeletion = confirmationTarget();
-    const active=layouts.variants.find(item=>item.id===layouts.activeId);
+    const active=activeVariant();
     getEl('variant-delete-summary').textContent = `Удалить вариант «${variantLabel(active)}» (${project.objects.length} объектов)?`;
     getEl('variant-delete-confirmation').hidden = false;
 }
@@ -2087,7 +2092,7 @@ function restoreHistory(direction) {
     cancelProjectImport(); cancelVariantDeletion(); cancelObjectDeletion();
     const keepView = samePlotOutline(project.plot, restored.plot);
     project = restored;
-    layouts.variants.find(item=>item.id===layouts.activeId).project = project;
+    activeVariant().project = project;
     if (!project.objects.some(object=>object.id===selectedId)) selectedId = null;
     syncProjectFields({keepView}); render(); saveCommittedProject(false);
 }

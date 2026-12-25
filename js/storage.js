@@ -7,7 +7,7 @@
         function read(text) {
             const data = JSON.parse(text.replace(/^\uFEFF/,''));
             return data && Object.hasOwn(data,'workspaceVersion')
-                ? variants.normalizeLayouts(data) : variants.createLayoutCollection(files.parseProject(text));
+                ? variants.normalizeLayouts(data) : variants.createLayoutCollection(files.parseProject(text),false);
         }
         function write(storage, text) {
             storage.setItem(projectStorageKey,text);
@@ -60,7 +60,7 @@
                     const project = variants.cloneProject(item.project);
                     project.name = variants.copyVariantName(project.name,latest.variants);
                     const id = 'variant-' + latest.nextVariantId++;
-                    latest.variants.push({id,project});
+                    latest.variants.push(variants.newVariant(id,project));
                     if (item.id === local.activeId) latest.activeId = id;
                 }
                 const text = variants.serializeLayouts(latest);

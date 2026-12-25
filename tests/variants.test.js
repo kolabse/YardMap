@@ -8,6 +8,19 @@ function fixture() {
     const project=model.createProject(); model.setPlot(project,20,35);
     return variants.createLayoutCollection(project);
 }
+test('YM-099 project identity survives edits and changes when restoring a backup',()=>{
+    const data=fixture();
+    const id=data.variants[0].projectId;
+    assert.ok(id);
+    data.variants[0].project.name='Другое имя';
+    const backup=variants.parseLayouts(variants.serializeLayouts(data));
+    assert.equal(backup.variants[0].projectId,id);
+    const result=variants.appendLayouts(data,backup,new Set([data.activeId]));
+    assert.equal(result.variants[0].projectId,id);
+    assert.ok(result.variants[1].projectId);
+    assert.notEqual(result.variants[1].projectId,id);
+    assert.deepEqual(result.variants[1].project,result.variants[0].project);
+});
 test('YM-084 copies of copies reuse the first available suffix without changing the source',()=>{
     const data=fixture();
     const original=data.variants[0].project;
