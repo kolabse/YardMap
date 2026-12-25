@@ -85,6 +85,41 @@ for(const [width,height] of [[568,320],[360,740]]){
     });
 }
 
+for(const blocked of ['/js/registry.js',path]){
+    test('YM-103 повтор без закрытия '+blocked,async({page})=>{
+        await page.setViewportSize({width:360,height:740});
+        const calls=[];
+        await page.route(/\/(registry\.js|placement-rules\.md)$/,route=>{
+            const url=new URL(route.request().url()).pathname;
+            calls.push(url);
+            return url===blocked && calls.filter(u=>u===blocked).length===1
+                ? route.fulfill({status:503}) : route.continue();
+        });
+        const open=page.locator('#open-registry'), dialog=page.locator('#registry');
+        const retry=dialog.getByRole('button',{name:'Повторить загрузку'});
+        await open.click();
+        await expect(page.locator('#registry-status')).toContainText('Не удалось');
+        await expect(retry).toBeVisible({timeout:2500});
+        await expect(dialog.getByRole('button',{name:'Вернуться к плану'})).toBeVisible();
+        await expect(page.locator('#registry-download')).toHaveAttribute('href',path.slice(1));
+        expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+        await retry.focus();
+        await retry.press('Enter');
+        await expect(page.locator('#registry-search')).toBeEnabled();
+        await expect(page.locator('#close-registry')).toBeFocused();
+        await expect(retry).toBeHidden();
+        await expect(dialog).toBeVisible();
+        await page.fill('#registry-search','B03');
+        await page.click('#registry-next');
+        await expect(page.locator('#registry-status')).toHaveText('2 из 3');
+        await page.click('#close-registry');
+        await expect(open).toBeFocused();
+        await open.click();
+        await expect(page.locator('#registry-next')).toHaveCount(1);
+        expect(calls).toEqual(['/js/registry.js',blocked,path]);
+    });
+}
+
 test('YM-097 ошибка чтения и повторное открытие',async({page})=>{
     await page.route('**'+path,r=>r.fulfill({status:503}),{times:1});
     await page.click('#open-registry',{timeout:3000});
