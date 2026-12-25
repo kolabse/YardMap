@@ -1727,6 +1727,21 @@ test('YM-026 ruler keeps metre points through zoom and pan without editing the p
     assert.equal(storage.writes,writes);
 });
 
+test('YM-092 nearby touch does not start a drag, mouse and zoom keep precise hits',()=>{
+    const app=editor();
+    app.run(`for(const x of [8,10]) YardMap.placeObject(project,YardMap.addObject(project,'shed',1,1).id,x,16);
+        render();view.scale=10`);
+    const top=app.run('renderer.elements.get(project.objects[0].id)');
+    const point=app.run('YardMap.toScreen({x:8.5,y:16.5},view)');
+    const event={currentTarget:top,clientX:point.x,clientY:point.y,button:0,preventDefault(){}};
+    top.listeners.pointerdown({...event,pointerType:'touch'});
+    assert.equal(app.run('!!activeDrag'),false);
+    top.listeners.pointerdown({...event,pointerType:'mouse'});
+    assert.equal(app.run('!!activeDrag'),true);
+    app.run('cancelDrag();view.scale=40');
+    assert.equal(app.run('objectsAtPoint({x:8.5,y:16.5},true).length'),1);
+});
+
 test('YM-027 overlapping houses offer a choice before drag and preserve history and order', () => {
     const storage=memoryStorage(), app=editor({storage}), get=app.get;
     app.add(); app.add();

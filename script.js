@@ -495,6 +495,10 @@ document.addEventListener('keydown', event => {
     if (pendingPlacement && event.key === 'Escape') cancelPlacement();
 });
 plotContainer.addEventListener('click', event => {
+    if(touchPick==='gap' && view && !pendingPlacement && !ruler && !viewState.panMode && !overlapPicker.open){
+        const hits=objectsAtPoint(pointerMetres(event),true);
+        if(hits.length>1) showChoices(hits,true);
+    }
     if (ruler && view && !viewState.panMode) {
         const point = pointerMetres(event);
         if (ruler.length === 2) ruler = [];
@@ -526,7 +530,10 @@ for (const [id,dx,dy] of [['pan-left',-50,0],['pan-right',50,0],['pan-up',0,-50]
     document.getElementById(id).addEventListener('click',()=>panView(dx,dy));
 }
 document.getElementById('apply-view-settings').addEventListener('click',applyViewSettings);
-plotContainer.addEventListener('pointerdown',startPan);
+plotContainer.addEventListener('pointerdown',event=>{
+    touchPick=event.pointerType==='touch' && (event.target.closest('.building') ? 'object' : 'gap');
+    startPan(event);
+});
 plotContainer.addEventListener('lostpointercapture',cancelPointerGesture);
 document.getElementById('grid-step').value=String(viewState.step);
 document.getElementById('grid-visible').checked=viewState.gridVisible;
@@ -1101,12 +1108,17 @@ function startNewProject(next) {
     returnToPlan();
 }
 
-function objectsAtPoint(point) {
-    // Zero radius tests the true outline.
+let touchPick=false;
+function smallTarget(object){
+    const size=YardMap.objectSize(object);
+    return Math.max(size.width,size.length)*view.scale<24;
+}
+function objectsAtPoint(point,near=false) {
     const probe = {...point,geometry:{kind:'circle',radius:0}};
     return project.objects.filter(object => {
         if (object.status !== 'placed') return false;
-        const tolerance = object.geometry?.kind === 'line' ? 6/view.scale : YardMap.geometryEpsilon;
+        const tolerance = near && smallTarget(object) ? 18/view.scale :
+            object.geometry?.kind === 'line' ? 6/view.scale : YardMap.geometryEpsilon;
         return YardMap.objectMeasurement(probe,object).distance <= tolerance;
     });
 }
@@ -1158,14 +1170,20 @@ function chooseObject(id,event) {
     const object = project.objects.find(item=>item.id===id);
     if (!object) return;
     if (event?.type === 'focus' || object.status !== 'placed') return selectObject(id);
+    const near=smallTarget(object) && (!event?.detail || touchPick==='object');
     const candidates = event?.detail
-        ? objectsAtPoint(pointerMetres(event))
+        ? objectsAtPoint(pointerMetres(event),near)
         : project.objects.filter(item => item.status === 'placed' &&
-            (item.id === id || YardMap.objectMeasurement(object,item).distance <= YardMap.geometryEpsilon));
+            (item.id === id || YardMap.objectMeasurement(object,item).distance <=
+                (near && smallTarget(item) ? 18/view.scale : YardMap.geometryEpsilon)));
     if (candidates.length < 2) {
         if (candidates.length) selectObject(candidates[0].id);
         return;
     }
+    showChoices(candidates,near);
+}
+function showChoices(candidates,near){
+    overlapPicker.classList.toggle('nearby',near);
     const list = document.getElementById('overlap-options');
     list.replaceChildren();
     for (const item of candidates) {
@@ -1178,6 +1196,14 @@ function chooseObject(id,event) {
     }
     overlapPicker.showModal();
     list.children[0].focus?.();
+    if(near){
+        const cover=plotContainer.getBoundingClientRect().bottom-overlapPicker.getBoundingClientRect().top;
+        if(cover>0){
+            const top=window.scrollY;
+            window.scrollBy(0,Math.ceil(cover));
+            overlapPicker.addEventListener('close',()=>window.scrollTo(0,top),{once:true});
+        }
+    }
 }
 
 function startDrag(event) {
@@ -1187,8 +1213,7 @@ function startDrag(event) {
     let object = project.objects.find(item => item.id === event.currentTarget.dataset.id);
     if (!object) return;
     if (object.status === 'placed') {
-        const hits = objectsAtPoint(pointerMetres(event));
-        // Keep native subpixel border hits.
+        const hits = objectsAtPoint(pointerMetres(event),event.pointerType==='touch' && smallTarget(object));
         if (hits.length > 1 || (!hits.length && object.geometry?.kind === 'line')) {
             event.preventDefault();
             return;
