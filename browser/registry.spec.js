@@ -47,6 +47,44 @@ test('YM-097 чтение, поиск, исходник и возврат к ф�
     expect(await state()).toBe(before);
 });
 
+for(const [width,height] of [[568,320],[360,740]]){
+    test('YM-102 поиск по заголовку и переходы '+width,async({page})=>{
+        await page.setViewportSize({width,height});
+        await page.locator('.plot-container .building').first().focus();
+        await page.fill('#object-width','3,');
+        const state=()=>page.evaluate(()=>JSON.stringify([project,history.counts(),localStorage,document.querySelector('#object-width').value]));
+        const before=await state();
+        const open=page.locator('#open-registry'),doc=page.locator('#registry-content');
+        const search=page.locator('#registry-search'),status=page.locator('#registry-status');
+        await open.click();
+        await expect(search).toBeEnabled();
+        await search.fill('B03');
+        if(height===320) expect((await doc.boundingBox()).height).toBeGreaterThanOrEqual(160);
+        await expect(status).toContainText('1 из 3');
+        await expect(doc.locator('article:visible')).toHaveCount(1);
+        await search.press('Enter');
+        await expect(status).toContainText('2 из 3');
+        await expect(search).toBeFocused();
+        expect(await doc.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+        await search.press('Tab');
+        await expect(page.locator('#registry-next')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(status).toContainText('3 из 3');
+        await page.click('#registry-next');
+        await expect(status).toContainText('1 из 3');
+        await search.fill('S53');
+        await expect(status).toContainText('1 из 22');
+        await search.fill(await page.locator('#registry-title').innerText());
+        await expect(doc.locator('p:visible').first()).toContainText('YM-011');
+        expect(await doc.evaluate(el=>el.scrollTop)).toBe(0);
+        await expect(page.locator('#registry-next')).toBeHidden();
+        expect(await page.locator('#registry').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+        await search.press('Escape');
+        await expect(open).toBeFocused();
+        expect(await state()).toBe(before);
+    });
+}
+
 test('YM-097 ошибка чтения и повторное открытие',async({page})=>{
     await page.route('**'+path,r=>r.fulfill({status:503}),{times:1});
     await page.click('#open-registry',{timeout:3000});
