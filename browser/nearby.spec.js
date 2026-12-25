@@ -36,9 +36,9 @@ for(const [width,height] of [[360,740],[568,320],[1280,720]]){
         await expect(options.first()).toContainText('№1');
         await expect(options.nth(1)).toContainText('№2');
         await expect(options.nth(1)).toContainText('X ≈ 9,12 м · Y ≈ 16,12 м');
-        const n=await options.count();
+        const number=Number((await options.last().textContent()).match(/№(\d+)/)[1]);
         await options.last().click();
-        await expect(items.nth(n-1)).toHaveAttribute('aria-pressed','true');
+        await expect(items.nth(number-1)).toHaveAttribute('aria-pressed','true');
         expect(await state()).toBe(prior);
     });
 
