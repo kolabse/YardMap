@@ -5,10 +5,12 @@
         #registry { width:min(94vw,800px); height:90dvh; padding:14px; box-sizing:border-box; border:0; border-radius:16px; color:var(--ink); }
         #registry[open] { display:flex; flex-direction:column; gap:10px; }
         #registry::backdrop { background:#102a2066; }
-        #registry header,#registry footer { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+        #registry header,#registry footer,#registry-find { display:flex; align-items:center; justify-content:space-between; gap:6px; }
         #registry h2 { font-size:clamp(17px,4vw,22px); margin:0; }
         #close-registry { flex:0 0 44px; margin:0; font-size:22px; }
-        #registry-search { width:100%; margin:0; min-height:44px; font-size:16px; padding:8px; }
+        #registry-search { flex:1; min-width:0; margin:0; min-height:44px; font-size:16px; padding:8px; }
+        #registry-next { margin:0; width:auto; }
+        #registry [aria-current] { background:var(--mint); box-shadow:inset 3px 0 var(--accent); padding-left:10px; }
         #registry footer { flex-wrap:wrap; font-size:14px; }
         #registry a { color:var(--accent); text-decoration:underline; }
         #registry-content { overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; line-height:1.5; padding:0 4px; }
@@ -18,7 +20,10 @@
         #registry article small { display:block; margin-top:10px; font-weight:bold; color:var(--accent-down); }
         #registry p { margin:6px 0 12px; }
         #registry code { white-space:normal; }
-        @media(max-height:450px){ #registry[open] { gap:3px; height:98dvh; padding:5px 12px; } }
+        @media(max-height:450px){
+            #registry[open] { gap:3px; height:98dvh; max-height:98dvh; padding:5px 12px; }
+            #registry h2 { font-size:16px; }
+        }
     `;
     registry.append(style);
     function add(parent,tag,text){
@@ -68,22 +73,58 @@
         }
         content.replaceChildren(doc);
     }
+    const bar=document.createElement('div');
+    bar.id='registry-find';
+    search.replaceWith(bar);
+    bar.append(search);
+    const next=add(bar,'button','Далее ↓');
+    next.id='registry-next';
+    next.hidden=true;
+    next.setAttribute('aria-label','Далее по результатам поиска');
     const normalize=s=>s.toLowerCase().replace(/\s+/g,' ').trim();
+    let matches=[],index=0;
+    function show(i){
+        matches[index]?.removeAttribute('aria-current');
+        index=i;
+        const node=matches[i];
+        node.setAttribute('aria-current','true');
+        registryStatus.textContent=(i+1)+' из '+matches.length;
+        content.scrollTop=i ? content.scrollTop+node.getBoundingClientRect().top-content.getBoundingClientRect().top : 0;
+    }
+    next.onclick=()=>show((index+1)%matches.length);
+    search.onkeydown=e=>{
+        if(e.isComposing) return;
+        if(e.key==='Enter' && !next.hidden){
+            e.preventDefault();
+            next.click();
+        }
+        if(e.key==='Escape'){
+            e.preventDefault();
+            registry.close();
+        }
+    };
     search.oninput=()=>{
         const query=normalize(search.value);
-        let count=0;
+        const start=query===normalize(getEl('registry-title').textContent);
+        matches[index]?.removeAttribute('aria-current');
+        matches=[];
         for(const section of content.children){
-            const all=!query || normalize(section.querySelector('h3')?.textContent||'').includes(query);
+            const all=start || !query || normalize(section.querySelector('h3')?.textContent||'').includes(query);
             let visible=false;
             for(const node of section.children){
                 if(node.tagName==='H3') continue;
                 node.hidden=!all && !normalize(node.textContent).includes(query);
-                if(!node.hidden){ visible=true; count++; }
+                if(!node.hidden){
+                    visible=true;
+                    if(query && !start) matches.push(node);
+                }
             }
             section.hidden=!visible;
         }
         content.scrollTop=0;
-        registryStatus.textContent=!query?'':count?'Найдено блоков: '+count:'Ничего не найдено';
+        next.hidden=matches.length<2;
+        if(matches.length) show(0);
+        else registryStatus.textContent=start?'Начало документа':query?'Ничего не найдено':'';
     };
     let loading=false;
     YardMap.readRegistry=async()=>{
