@@ -674,10 +674,10 @@ document.getElementById('export-layouts').addEventListener('click',()=>requestJs
 document.getElementById('import-project').addEventListener('change', readProjectFile);
 document.getElementById('import-layouts').addEventListener('change', event=>readProjectFile(event,true));
 document.getElementById('restore-options').addEventListener('change', updateRestoreSelection);
-document.getElementById('cancel-restore').addEventListener('click',cancelProjectImport);
+document.getElementById('cancel-restore').addEventListener('click',()=>cancelFile('import-layouts'));
 document.getElementById('confirm-restore').addEventListener('click',confirmRestore);
 document.getElementById('confirm-import').addEventListener('click', confirmProjectImport);
-document.getElementById('cancel-import').addEventListener('click', cancelProjectImport);
+document.getElementById('cancel-import').addEventListener('click',()=>cancelFile('import-project'));
 const catalogSizes = new Map();
 document.getElementById('building-type').addEventListener('change', () => {
     document.getElementById('building-size-controls').style.display = 'block';
@@ -1333,14 +1333,24 @@ function invalidateStaleConfirmations(plan=project) {
     }
     if (fileTarget && !sameTarget(fileTarget,current)) cancelStaleFile();
 }
-function stageProjectImport(text) {
+function cancelFile(id) {
+    cancelProjectImport();
+    document.getElementById(id).focus?.();
+}
+function planDetails({plot,objects}) {
+    const size=plot ? `${plot.width} × ${plot.length} м` : 'без участка';
+    return `${size}, объектов: ${objects.length}`;
+}
+function stageProjectImport(text,fileName='') {
     pendingImport = null;
     document.getElementById('import-confirmation').hidden = true;
     try {
         pendingImport = YardMap.parseProject(text);
         fileTarget = confirmationTarget();
-        document.getElementById('import-summary').textContent = `Заменить «${project.name}» на «${pendingImport.name}» (${pendingImport.plot ? `${pendingImport.plot.width} × ${pendingImport.plot.length} м` : 'без участка'}, объектов: ${pendingImport.objects.length})?`;
+        document.getElementById('import-summary').textContent =
+            `Сейчас — ${variantLabel()}\n${planDetails(project)}\n\nИз файла «${fileName}»\n${pendingImport.name}\n${planDetails(pendingImport)}`;
         document.getElementById('import-confirmation').hidden = false;
+        document.getElementById('cancel-import').focus?.();
         document.getElementById('project-file-status').textContent = 'Файл проверен. Подтвердите замену текущего плана.';
     } catch (error) {
         document.getElementById('project-file-status').textContent = error.message;
@@ -1349,8 +1359,9 @@ function stageProjectImport(text) {
 function freshWorkspace() {
     return committedSaveStatus.state === 'empty' && JSON.stringify(currentLayouts(project)) === emptyWorkspace;
 }
-function stageRestore(text) {
+function stageRestore(text,fileName='') {
     const backup = YardMap.parseLayouts(text);
+    document.getElementById('restore-file').textContent=fileName;
     const fresh = freshWorkspace();
     const names = new Set(fresh ? [] : layouts.variants.map(item=>item.project.name.trim()));
     const seen = new Set();
@@ -1367,7 +1378,7 @@ function stageRestore(text) {
         input.type = 'checkbox';
         input.value = item.id;
         input.checked = true;
-        const notes = [`объектов — ${item.project.objects.length}`];
+        const notes = [planDetails(item.project)];
         if (item.id === backup.activeId) notes.push('активный в копии');
         if (names.has(item.project.name.trim())) notes.push('название совпадает');
         if (item.project.background?.dataUrl === null) notes.push('без изображения подложки');
@@ -1388,7 +1399,7 @@ function updateRestoreSelection() {
     const free = YardMap.maxVariants - (fresh ? 0 : layouts.variants.length);
     const excess = selected.size > free;
     document.getElementById('restore-summary').textContent =
-        (fresh ? '' : `Активным останется «${project.name}». `) +
+        (fresh ? '' : `Активным останется «${variantLabel()}». `) +
         `Выбрано ${selected.size} из ${pendingRestore.inputs.length}. Свободных мест — ${free}.` +
         (free === 0 ? ' Достигнут лимит в 50 вариантов.' : excess ? ' Снимите лишние отметки.' : '');
     document.getElementById('confirm-restore').disabled = !selected.size || excess;
@@ -1448,8 +1459,8 @@ async function readProjectFile(event, backup = false) {
                 cancelStaleFile();
                 return;
             }
-            if (backup) stageRestore(text);
-            else stageProjectImport(text);
+            if (backup) stageRestore(text,file.name);
+            else stageProjectImport(text,file.name);
         }
     } catch (error) {
         if (request === importRequest) document.getElementById('project-file-status').textContent = `Не удалось открыть файл: ${error.message}`;
@@ -1705,7 +1716,7 @@ function confirmStorageReplacement() {
     saveCommittedProject();
 }
 
-function variantLabel(variant) {
+function variantLabel(variant=layouts.variants.find(item=>item.id===layouts.activeId)) {
     const plan=variant.id===layouts.activeId ? project : variant.project;
     return `${layouts.variants.indexOf(variant)+1} · ${plan.name}`;
 }
