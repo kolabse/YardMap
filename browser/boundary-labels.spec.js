@@ -21,6 +21,7 @@ for(const polygon of [false,true]){
             if(window===window.top)localStorage.setItem('yardmap.project.v1',data);
         },serializeLayouts(createLayoutCollection(plan)));
         await page.goto('/');
+        await page.evaluate(async()=>{await preparePlanExport();});
         for(const paper of ['A4','A3'])for(const orientation of ['landscape','portrait']){
             const options={paper,orientation,scale:polygon?'fit':260};
             const result=await page.evaluate(options=>{

@@ -17,6 +17,7 @@ test('YM-078 два сарая и размеры на листе',async({page},i
         if(window===window.top)localStorage.setItem('yardmap.project.v1',data);
     },serializeLayouts(createLayoutCollection(plan)));
     await page.goto('/');
+    await page.evaluate(async()=>{await preparePlanExport();});
     await page.locator('.plot-container .building').last().focus();
     await expect(page.locator('#selected-number')).toHaveText('№3');
     for(const paper of ['A4','A3'])for(const orientation of ['landscape','portrait']){

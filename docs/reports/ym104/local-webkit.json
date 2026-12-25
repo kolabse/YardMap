@@ -1,0 +1,185 @@
+{
+  "version": "27.2",
+  "runs": [
+    {
+      "ref": "a8b8522",
+      "fresh": {
+        "html": 8,
+        "assets": 59,
+        "count": 26,
+        "ready": 299,
+        "load": 299
+      },
+      "repeat": {
+        "html": 5,
+        "assets": 186,
+        "count": 48,
+        "ready": 191,
+        "load": 191
+      },
+      "svg": 3
+    },
+    {
+      "ref": "75a5451",
+      "fresh": {
+        "html": 1,
+        "assets": 53,
+        "count": 25,
+        "ready": 349,
+        "load": 349
+      },
+      "repeat": {
+        "html": 3,
+        "assets": 180,
+        "count": 48,
+        "ready": 183,
+        "load": 184
+      },
+      "svg": 21
+    },
+    {
+      "ref": "75a5451",
+      "fresh": {
+        "html": 2,
+        "assets": 33,
+        "count": 25,
+        "ready": 203,
+        "load": 203
+      },
+      "repeat": {
+        "html": 2,
+        "assets": 172,
+        "count": 48,
+        "ready": 175,
+        "load": 175
+      },
+      "svg": 14
+    },
+    {
+      "ref": "a8b8522",
+      "fresh": {
+        "html": 1,
+        "assets": 41,
+        "count": 26,
+        "ready": 209,
+        "load": 210
+      },
+      "repeat": {
+        "html": 1,
+        "assets": 143,
+        "count": 44,
+        "ready": 146,
+        "load": 146
+      },
+      "svg": 4
+    },
+    {
+      "ref": "a8b8522",
+      "fresh": {
+        "html": 2,
+        "assets": 63,
+        "count": 26,
+        "ready": 251,
+        "load": 251
+      },
+      "repeat": {
+        "html": 1,
+        "assets": 161,
+        "count": 50,
+        "ready": 165,
+        "load": 165
+      },
+      "svg": 4
+    },
+    {
+      "ref": "75a5451",
+      "fresh": {
+        "html": 2,
+        "assets": 66,
+        "count": 25,
+        "ready": 275,
+        "load": 276
+      },
+      "repeat": {
+        "html": 2,
+        "assets": 151,
+        "count": 48,
+        "ready": 155,
+        "load": 155
+      },
+      "svg": 24
+    },
+    {
+      "ref": "75a5451",
+      "fresh": {
+        "html": 2,
+        "assets": 62,
+        "count": 25,
+        "ready": 533,
+        "load": 533
+      },
+      "repeat": {
+        "html": 4,
+        "assets": 199,
+        "count": 45,
+        "ready": 203,
+        "load": 203
+      },
+      "svg": 9
+    },
+    {
+      "ref": "a8b8522",
+      "fresh": {
+        "html": 5,
+        "assets": 88,
+        "count": 26,
+        "ready": 274,
+        "load": 274
+      },
+      "repeat": {
+        "html": 6,
+        "assets": 133,
+        "count": 50,
+        "ready": 137,
+        "load": 137
+      },
+      "svg": 4
+    },
+    {
+      "ref": "a8b8522",
+      "fresh": {
+        "html": 6,
+        "assets": 90,
+        "count": 26,
+        "ready": 386,
+        "load": 387
+      },
+      "repeat": {
+        "html": 1,
+        "assets": 154,
+        "count": 50,
+        "ready": 160,
+        "load": 160
+      },
+      "svg": 3
+    },
+    {
+      "ref": "75a5451",
+      "fresh": {
+        "html": 5,
+        "assets": 49,
+        "count": 25,
+        "ready": 399,
+        "load": 399
+      },
+      "repeat": {
+        "html": 1,
+        "assets": 173,
+        "count": 31,
+        "ready": 175,
+        "load": 175
+      },
+      "svg": 22
+    }
+  ]
+}
