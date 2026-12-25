@@ -146,6 +146,10 @@
         if (value !== 0 && Math.abs(value) < 0.01) {
             return value < 0 ? 'Выход < 0,01 м' : '< 0,01 м';
         }
+        return compactMetres(value);
+    }
+
+    function compactMetres(value) {
         const rounded = Number(value.toFixed(2));
         const noise = 8 * Number.EPSILON * Math.max(1, Math.abs(value));
         return (Math.abs(rounded - value) <= noise ? '' : '≈ ') + metres(rounded);
@@ -760,6 +764,8 @@
             return {text:label.textContent + suffix, exact:metres(actual) + suffix};
         }
     }
+    api.metres = metres;
+    api.compactMetres = compactMetres;
     api.compactDistance = compactDistance;
     api.Renderer = Renderer;
 })();
