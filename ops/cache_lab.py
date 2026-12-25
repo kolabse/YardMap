@@ -111,7 +111,8 @@ def run(sha, output=None, *, https=False, checks_only=False):
                 files['style.css'] += f'\n:root{{--build-marker:{label}}}'.encode()
                 files['script.js'] += f'\nwindow.buildMarker="{label}";'.encode()
             paths = build(root, label, files)
-            assert len(paths) == 26
+            # The comparison dialog loads its script only after a click.
+            assert len(set(paths) - {'js/apply-entry.js'}) == 26
             versions[label] = (files, paths)
         container = sp.check_output([
             'docker', 'run', '--rm', '--pull=never', '-d',
