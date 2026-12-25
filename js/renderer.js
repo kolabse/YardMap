@@ -21,7 +21,6 @@
             amendment.textContent=' Изменение №1';item.appendChild(amendment);
         }
     }
-    // Group missing inputs, never measured pairs or violations.
     function reportRows(checks, filter) {
         const rows = [], groups = new Map();
         for (const check of checks) {
@@ -148,7 +147,6 @@
             return value < 0 ? 'Выход < 0,01 м' : '< 0,01 м';
         }
         const rounded = Number(value.toFixed(2));
-        // Screen-to-metre conversion can add a few floating-point bits.
         const noise = 8 * Number.EPSILON * Math.max(1, Math.abs(value));
         return (Math.abs(rounded - value) <= noise ? '' : '≈ ') + metres(rounded);
     }
@@ -162,8 +160,7 @@
         document.getElementById('measurement-values').textContent = full.join(' · ');
     }
 
-    // Reserve badges first. The selected object paints above the others, then
-    // equal z-index objects paint in DOM order. Never reorder drag targets.
+    // Keep drag targets in DOM order.
     function fitObjectLabels(container) {
         const bounds = container.getBoundingClientRect();
         const objects = [...container.children].filter(el=>el.classList.contains('building'))
@@ -203,14 +200,11 @@
                 }
             }
             if (!placed) changes.push(()=>{ name.hidden=true; });
-            // Allow for the warning and focus outlines outside the border box.
             occupied.push({left:rect.left-6, right:rect.right+6, top:rect.top-6, bottom:rect.bottom+6});
         }
         changes.forEach(apply=>apply());
     }
 
-    // Measure once after inserting all labels, then hide collisions in the same
-    // order as the measurements. The summary retains every hidden value.
     function fitMeasurements(container) {
         const bounds = container.getBoundingClientRect();
         const buildings = [...container.children].filter(el => el.classList.contains('building'));
@@ -275,7 +269,6 @@
             this.renderLegend(project,highlightedType);
             return this.renderViewport(project, selectedId, highlightedType, viewState);
         }
-        // Only camera and grid changes can reuse the last full analysis.
         renderViewport(project, selectedId, highlightedType, viewState) {
             const analysis = this.analysis;
             this.plot.hidden = !project.plot;
@@ -510,7 +503,6 @@
             document.getElementById('object-check-title').textContent=names.get(selectedId);
             const related=c=>c.objectIds.includes(selectedId);
             const issues=this.analysis.issues.filter(related);
-            // Every card here includes selectedId, so the other ID identifies the pair.
             const overlaps=new Map();
             const groups={
                 overlaps:issues.filter(c=>c.kind==='overlap'),
@@ -635,7 +627,7 @@
                 const pairs=first.objectIds.length===2;
                 toggle.textContent=(pairs?'Пары и источники':'Объекты и источники')+' ('+row.length+')';
                 const items=document.createElement('ul');
-                // Pair counts grow quadratically. Build their links only on first expansion.
+                // Build quadratic pair links lazily.
                 const populate=()=>{
                     if (!details.open || items.children.length) return;
                     const entries=row.map(check=>({check,ids:[...check.objectIds].sort(byNumber)}));
