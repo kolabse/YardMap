@@ -66,17 +66,39 @@
         entry.contour?.vertices?.forEach((row,i)=>section('Вершина '+(i+1),row));
         return lines.join('\n');
     }
-    function showEntries(){
+    const picker=byId('separate-select'), confirm=byId('separate-confirm'), error=byId('separate-error');
+    picker.onchange=()=>byId('separate-values').value=describe(entries[picker.selectedIndex]);
+    function showEntries(index=0){
         byId('separate-draft').hidden=!entries.length;
-        byId('separate-values').value=entries.map(describe).join('\n\n');
+        byId('separate-count').textContent=entries.length;
+        picker.replaceChildren(...entries.map((entry,i)=>new Option('№'+(i+1)+' · '+entry.name)));
+        picker.selectedIndex=Math.min(index,entries.length-1);
+        if(entries.length) picker.onchange();
+        else byId('separate-values').value='';
     }
     byId('download-separate').onclick=()=>downloadJson(JSON.stringify(entries,null,2),'yardmap-input.json');
-    byId('discard-separate').onclick=()=>{
-        try { sessionStorage.removeItem(separateKey); }
-        catch { warning.hidden=false; return; }
-        entries=[];
-        showEntries();
-    };
+    function ask(all){
+        const index=picker.selectedIndex;
+        if(index<0 || confirm.open) return;
+        error.hidden=true;
+        byId('separate-question').textContent=all ? 'Удалить все записи ('+entries.length+')?' :
+            'Удалить запись '+picker.options[index].text+'?';
+        confirm.returnValue='';
+        confirm.onclose=()=>{
+            if(confirm.returnValue!=='delete') return;
+            const next=all ? [] : entries.filter((_,i)=>i!==index);
+            try {
+                if(next.length) sessionStorage.setItem(separateKey,JSON.stringify(next));
+                else sessionStorage.removeItem(separateKey);
+            } catch { error.hidden=false; return; }
+            entries=next;
+            showEntries(index);
+            (entries.length ? picker : viewAnchor()).focus();
+        };
+        confirm.showModal();
+    }
+    byId('discard-entry').onclick=()=>ask(false);
+    byId('discard-separate').onclick=()=>ask(true);
     function detached({name,variant,object,site,line,size,background,contour}){
         return {name,variant,object,site,line,size,background,contour};
     }

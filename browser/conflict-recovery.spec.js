@@ -49,8 +49,69 @@ test('YM-082 возврат до записи и отдельный ввод п�
     await page.reload();
     await expect(output).toHaveValue(/Новая мастерская/);
     await page.click('#discard-separate');
+    await page.click('#confirm-separate');
+    await expect(page.locator('#separate-draft')).toBeHidden();
     await page.reload();
     await expect(page.locator('#separate-draft')).toBeHidden();
+});
+
+test('YM-089 две записи, выгрузка, отмена, удаление одной и очистка',async({page,context},info)=>{
+    const other=await context.newPage();
+    await other.goto('/');
+    for(const name of ['Первая','Вторая']){
+        await other.evaluate(([k,name])=>{
+            const data=JSON.parse(localStorage.getItem(k));
+            data.variants[0].project.name=name;
+            localStorage.setItem(k,JSON.stringify(data));
+        },[key,name]);
+        await page.bringToFront();
+        await expect(page.locator('#save-badge')).toHaveAttribute('data-state','conflict');
+        await page.locator('.plot-container .building').first().focus();
+        await page.fill('#object-name',name);
+        await page.reload();
+    }
+    const count=page.locator('#separate-count'), picker=page.locator('#separate-select');
+    await expect(count).toHaveText('2',{timeout:1500});
+    const download=page.waitForEvent('download');
+    await page.click('#download-separate');
+    const data=JSON.parse(await require('node:fs/promises').readFile(await (await download).path(),'utf8'));
+    expect(data.map(row=>row.object.values['object-name'])).toEqual(['Первая','Вторая']);
+    await page.click('#discard-separate');
+    await expect(page.locator('#separate-confirm')).toContainText('2');
+    await page.keyboard.press('Escape');
+    await expect(count).toHaveText('2');
+    await picker.selectOption({index:0});
+    await expect(page.locator('#separate-values')).toHaveValue(/Первая/);
+    if(process.env.SHOTS89 && info.project.name==='touch')
+        await page.locator('#separate-draft').screenshot({path:'../docs/reports/ym089/entries.png'});
+    await page.click('#discard-entry');
+    await page.click('#confirm-separate');
+    await expect(picker).toBeFocused();
+    await page.reload();
+    await expect(count).toHaveText('1');
+    await expect(page.locator('#separate-values')).toHaveValue(/Вторая/);
+    await page.click('#discard-separate');
+    await page.click('#confirm-separate');
+    await expect(page.locator('#separate-draft')).toBeHidden();
+    expect(await page.evaluate(()=>document.activeElement===viewAnchor())).toBe(true);
+    await page.reload();
+    await expect(page.locator('#separate-draft')).toBeHidden();
+});
+
+test('YM-089 отказ sessionStorage сохраняет записи',async({page})=>{
+    await page.evaluate(()=>sessionStorage.setItem('yardmap.separate.v1',JSON.stringify([{name:'А'},{name:'Б'}])));
+    await page.reload();
+    await page.evaluate(()=>{
+        Storage.prototype.setItem=Storage.prototype.removeItem=()=>{throw new Error('blocked')};
+    });
+    for(const action of ['discard-entry','discard-separate']){
+        await page.click('#'+action);
+        await page.click('#confirm-separate');
+        await expect(page.locator('#separate-count')).toHaveText('2');
+        await expect(page.locator('#separate-error')).toBeVisible();
+    }
+    await page.reload();
+    await expect(page.locator('#separate-count')).toHaveText('2');
 });
 
 test('YM-082 предупреждение до перезагрузки при нехватке места',async({page})=>{
