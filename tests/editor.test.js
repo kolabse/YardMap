@@ -6,6 +6,13 @@ const path = require('node:path');
 
 // Small DOM boundary; geometry assertions below use real project behaviour,
 // not CSS layout. Actual layout and dragging are also checked in the browser.
+test('YM-101 compact coordinates and exact values use different precision without clearance labels',()=>{
+    const app=editor();
+    const choice=near=>app.run(`objectChoice({type:'shed',name:'Сарай',status:'placed',x:-0.003,y:10.1},0,${near}).textContent`);
+    assert.match(choice(true),/X ≈\u00a00\u00a0м · Y 10,1\u00a0м/);
+    assert.match(choice(false),/X -0,003\u00a0м · Y 10,1\u00a0м/);
+});
+
 function editor(options = {}) {
     const ids = new Map();
     const downloads = [], blobs = new Map();

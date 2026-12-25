@@ -1158,7 +1158,8 @@ function draftObjectLabel(object) {
 function objectChoice(item,index,near=false) {
     const option = document.createElement('button');
     option.type = 'button';
-    const metres = value => String(value).replace('.',',')+' м';
+    const format = near ? YardMap.compactMetres : YardMap.metres;
+    const metres = value => format(value).replaceAll(' ','\u00a0');
     const position = item.status === 'placed' ? 'X '+metres(item.x)+' · Y '+metres(item.y) : 'Не размещён';
     const number=objectNumber(index), label=YardMap.definitions[item.type].name;
     if(near){
