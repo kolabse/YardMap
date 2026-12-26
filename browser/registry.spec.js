@@ -75,7 +75,7 @@ for(const [width,height] of [[568,320],[360,740]]){
         await search.fill('S53');
         await expect(status).toContainText('1 из 22');
         await search.fill(await page.locator('#registry-title').innerText());
-        await expect(doc.locator('p:visible').first()).toContainText('YM-011');
+        await expect(doc.locator('p:visible').first()).toContainText('ПланДач');
         expect(await doc.evaluate(el=>el.scrollTop)).toBe(0);
         await expect(page.locator('#registry-next')).toBeHidden();
         expect(await page.locator('#registry').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
@@ -119,6 +119,30 @@ for(const blocked of ['/js/registry.js',path]){
         expect(calls).toEqual(['/js/registry.js',blocked,path]);
     });
 }
+
+test('YM-105 действующие пояснения отделены от истории',async({page})=>{
+    await page.click('#open-registry');
+    const doc=page.locator('#registry-content');
+    await expect(doc.locator('p').first()).toContainText('ПланДач',{timeout:3000});
+    const sections=doc.locator('section');
+    await expect(sections.last().locator('h3')).toHaveText('История разработки');
+    const current=(await sections.allTextContents()).slice(0,-1).join(' ');
+    expect(current).not.toMatch(/YM-\d+|получат свойства|пока использует предварительные/);
+    await page.fill('#registry-search','B03 /');
+    const card=doc.locator('article:visible');
+    await expect(card).toContainText('от ствола');
+    await expect(card).toContainText('категорию взрослого растения');
+    await expect(card).toContainText('Недостаточно данных');
+    await expect(card).toContainText('S53 6.7, verified');
+    await expect(card).not.toContainText('Посадки появятся');
+    await page.fill('#registry-search','B03');
+    await page.click('#registry-next');
+    await expect(doc.locator('[aria-current]')).toContainText('ствола');
+    await page.click('#registry-next');
+    await expect(doc.locator('[aria-current]')).toContainText('многоугольника');
+    await page.fill('#registry-search','YM-013');
+    await expect(doc.locator('h3:visible')).toHaveText('История разработки');
+});
 
 test('YM-097 ошибка чтения и повторное открытие',async({page})=>{
     await page.route('**'+path,r=>r.fulfill({status:503}),{times:1});
