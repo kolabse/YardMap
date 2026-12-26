@@ -136,7 +136,8 @@
     };
     search.oninput=()=>{
         const query=normalize(search.value);
-        const start=query===normalize(getEl('registry-title').textContent);
+        const title=normalize(getEl('registry-title').textContent);
+        const start=query===title;
         clear();
         pattern=new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'\\s+'),'i');
         matches=[];
@@ -156,7 +157,10 @@
         content.scrollTop=0;
         next.hidden=matches.length<2;
         if(matches.length) show(0);
-        else registryStatus.textContent=start?'Начало документа':query?'Ничего не найдено':'';
+        else if(query && title.includes(query)){
+            for(const node of content.querySelectorAll('[hidden]')) node.hidden=false;
+            registryStatus.textContent='Начало документа';
+        }else registryStatus.textContent=query?'Ничего не найдено':'';
     };
     let loading=false;
     YardMap.readRegistry=async()=>{

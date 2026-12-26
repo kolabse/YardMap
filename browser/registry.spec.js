@@ -128,6 +128,38 @@ test('YM-107 видимый фрагмент внутри длинного сп�
     expect(await doc.evaluate(el=>el.scrollTop)).toBe(0);
 });
 
+test('YM-108 часть заголовка открывает начало, сохраняя приоритет текста',async({page})=>{
+    await page.setViewportSize({width:568,height:320});
+    await page.click('#open-registry');
+    const doc=page.locator('#registry-content'),search=page.locator('#registry-search');
+    const status=page.locator('#registry-status'),next=page.locator('#registry-next');
+    await expect(search).toBeEnabled();
+    const blocks=doc.locator('section:visible > :visible');
+    const total=await blocks.count();
+    await search.fill('источники');
+    await expect(status).toHaveText('1 из 3');
+    await search.press('Enter');
+    await expect(status).toHaveText('2 из 3');
+    for(const text of ['  ИСТОЧНИКИ   и применимость  ','применимость правил',await page.locator('#registry-title').innerText()]){
+        await search.fill(text);
+        await expect(status).toHaveText('Начало документа',{timeout:2500});
+        await expect(next).toBeHidden();
+        await expect(blocks).toHaveCount(total);
+        await expect(doc.locator('p').first()).toBeInViewport();
+        expect(await doc.evaluate(el=>el.scrollTop)).toBe(0);
+        await expect(search).toBeFocused();
+    }
+    await search.fill('B03 /');
+    await expect(status).toHaveText('1 из 1');
+    await expect(next).toBeHidden();
+    await search.fill('нет такого заголовка');
+    await expect(status).toHaveText('Ничего не найдено');
+    await expect(blocks).toHaveCount(0);
+    await search.fill('   ');
+    await expect(status).toBeEmpty();
+    await expect(blocks).toHaveCount(total);
+});
+
 for(const blocked of ['/js/registry.js',path]){
     test('YM-103 повтор без закрытия '+blocked,async({page})=>{
         await page.setViewportSize({width:360,height:740});
