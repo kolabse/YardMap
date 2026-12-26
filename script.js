@@ -175,6 +175,7 @@ getEl('go-plan').addEventListener('click',()=>{
     focusPlanControls();
 });
 getEl('report-to-plan').addEventListener('click',focusPlanControls);
+getEl('rules-to-plan').addEventListener('click',focusPlanControls);
 getEl('go-conflict').addEventListener('click',()=>{
     projectMenu.hidePopover();
     getEl('save-conflict-copy').focus({preventScroll:true});
