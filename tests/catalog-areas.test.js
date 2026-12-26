@@ -48,6 +48,31 @@ test('tree setback is measured from trunk and requires explicit mature category'
  t.x=3.9;assert.equal(checks()[0]?.status,'violation');
 });
 
+test('YM-105 B03 registry distances agree with the engine for both plot shapes',()=>{
+ const text=require('node:fs').readFileSync(require.resolve('../docs/rules/placement-rules.md'),'utf8');
+ const row=text.split(/\r?\n/).find(line=>line.startsWith('| B03 /'));
+ assert.match(row,/S53 6\.7, verified/);
+ assert.match(row,/высокорослого дерева: 4; среднерослого: 2; низкорослого дерева\/кустарника: 1 /);
+ for(const polygon of [false,true]){
+  const p=plot();
+  if(polygon)m.setPolygon(p,[[0,0],[20,0],[20,18],[18,20],[0,20]].map(([x,y],i)=>({
+   id:'vertex-'+(i+1),x,y,border:'neighbor',lanes:'unknown',minimum:null
+  })));
+  else p.plot.borders.west='neighbor';
+  p.assessment.territory='gardening';
+  const tree=m.addObject(p,'tree',6,6);
+  tree.assessment.ownership='own';
+  m.placeObject(p,tree.id,4,8);
+  const west=()=>analyzePlacement(p).checks.find(c=>c.ruleId==='B03' && (polygon?c.edgeId==='vertex-5':c.side==='left'));
+  assert.equal(west().status,'insufficient_data');
+  for(const [treeClass,minimum] of [['high',4],['medium',2],['low',1]]){
+   m.updateObject(p,tree.id,{assessment:{...tree.assessment,treeClass}});
+   const check=west();
+   assert.deepEqual([check.actual,check.required,check.status],[4,minimum,'pass']);
+  }
+ }
+});
+
 test('new-shape import requires geometry and rejects inconsistent extent, compost retains water-distance rule',()=>{
  const p=plot(),t=m.addObject(p,'tree',4,4),data=JSON.parse(f.serializeProject(p));delete data.objects[0].geometry;
  assert.throws(()=>f.parseProject(JSON.stringify(data)));
