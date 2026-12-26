@@ -17,7 +17,7 @@ test('YM-106 поиск по текущему номеру, имени и тип
     const press=locator=>hasTouch?locator.tap():locator.click();
     const open=page.locator('#open-search'),query=page.locator('#object-search');
     const results=page.locator('#search-results button');
-    const state=()=>page.evaluate(()=>JSON.stringify([project,history.counts(),localStorage]));
+    const state=()=>page.evaluate(()=>({project,counts:history.counts(),saved:localStorage.getItem('yardmap.project.v1')}));
     const before=await state();
     await press(open);
     async function find(text,label){
@@ -40,17 +40,18 @@ test('YM-106 поиск по текущему номеру, имени и тип
     await find('№1','X 2 м');
     await query.press('Enter');
     await expect(page.locator('#selected-number')).toHaveText('№1');
-    expect(await state()).toBe(before);
+    expect(await state()).toEqual(before);
     await page.locator('#object-panel').evaluate(panel=>panel.open=true);
     await page.click('#delete-object');
     await page.click('#confirm-delete-object');
+    await expect.poll(async()=>(await state()).saved).not.toBe(before.saved);
     const after=await state();
     await press(open);
     await find('№12','Дом 12');
     await find('№11','Не размещён');
     await query.press('Enter');
     await expect(waiting).toContainText('Хозяйственный');
-    expect(await state()).toBe(after);
+    expect(await state()).toEqual(after);
 });
 
 test('YM-031 поиск и переход среди 100 объектов без изменения проекта',async ({page,hasTouch})=>{

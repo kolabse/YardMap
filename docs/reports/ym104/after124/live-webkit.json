@@ -1,0 +1,95 @@
+{
+  "version": "27.2",
+  "runs": [
+    {
+      "ref": "live",
+      "fresh": {
+        "html": 1446,
+        "assets": 9008,
+        "count": 25,
+        "ready": 9034,
+        "load": 9034
+      },
+      "repeat": {
+        "html": 68,
+        "assets": 459,
+        "count": 42,
+        "ready": 463,
+        "load": 463
+      },
+      "svg": 42
+    },
+    {
+      "ref": "live",
+      "fresh": {
+        "html": 70,
+        "assets": 255,
+        "count": 25,
+        "ready": 356,
+        "load": 356
+      },
+      "repeat": {
+        "html": 44,
+        "assets": 253,
+        "count": 38,
+        "ready": 257,
+        "load": 258
+      },
+      "svg": 41
+    },
+    {
+      "ref": "live",
+      "fresh": {
+        "html": 68,
+        "assets": 250,
+        "count": 25,
+        "ready": 350,
+        "load": 350
+      },
+      "repeat": {
+        "html": 37,
+        "assets": 292,
+        "count": 42,
+        "ready": 299,
+        "load": 300
+      },
+      "svg": 45
+    },
+    {
+      "ref": "live",
+      "fresh": {
+        "html": 67,
+        "assets": 253,
+        "count": 25,
+        "ready": 352,
+        "load": 352
+      },
+      "repeat": {
+        "html": 38,
+        "assets": 269,
+        "count": 42,
+        "ready": 273,
+        "load": 275
+      },
+      "svg": 42
+    },
+    {
+      "ref": "live",
+      "fresh": {
+        "html": 67,
+        "assets": 325,
+        "count": 25,
+        "ready": 427,
+        "load": 427
+      },
+      "repeat": {
+        "html": 37,
+        "assets": 281,
+        "count": 38,
+        "ready": 284,
+        "load": 289
+      },
+      "svg": 45
+    }
+  ]
+}
