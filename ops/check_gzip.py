@@ -3,6 +3,7 @@ import argparse
 import gzip
 import hashlib
 import ipaddress
+import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from email.parser import BytesParser
@@ -44,13 +45,17 @@ def verify(path, oid, address, enabled, previous):
     return sizes
 
 
-def check_sizes(sizes):
-    review = sizes.get('js/apply-entry.js', 0)
-    registry = sizes.get('js/registry.js', 0)
-    initial = sum(sizes.values()) - review - registry
-    if initial > 110000 or review > 5000 or registry > 3000:
-        raise ValueError(f'Compressed JS+CSS: initial {initial}/110000, review {review}/5000, registry {registry}/3000')
-    return initial, review, registry
+def check_sizes(sizes, html):
+    startup = re.sub(r'<template\b[^>]*>.*?</template>', '', html, flags=re.S)
+    def deferred(path):
+        return sizes.get(path, 0) if path in html and path not in startup else 0
+    review = deferred('js/apply-entry.js')
+    registry = deferred('js/registry.js')
+    export = deferred('js/export.js')
+    initial = sum(sizes.values()) - review - registry - export
+    if initial > 110000 or review > 5000 or registry > 3000 or export > 6000:
+        raise ValueError(f'Compressed JS+CSS: initial {initial}/110000, review {review}/5000, registry {registry}/3000, export {export}/6000')
+    return initial, review, registry, export
 
 
 def main():
@@ -74,7 +79,7 @@ def main():
             plain, negotiated = map(sum, zip(*(r.result() for r in results)))
         print(sha, address or 'normal', len(assets), plain, negotiated, flush=True)
         if not args.before:
-            print('Initial, review, registry:', check_sizes({k:r.result()[1] for k,r in zip(assets,results)}))
+            print('Initial, review, registry, export:', check_sizes({k:r.result()[1] for k,r in zip(assets,results)}, release.git('show', sha+':index.html')))
     if sha != release.main_sha():
         raise ValueError('main changed during verification')
 

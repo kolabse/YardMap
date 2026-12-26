@@ -9,11 +9,14 @@ import check_gzip
 
 class Negotiation(unittest.TestCase):
     def test_separate_budgets(self):
-        sizes = {'script.js':110000, 'js/apply-entry.js':5000, 'js/registry.js':3000}
-        self.assertEqual(check_gzip.check_sizes(sizes), (110000, 5000, 3000))
+        sizes = {'script.js':110000, 'js/apply-entry.js':5000, 'js/registry.js':3000, 'js/export.js':6000}
+        html = ''.join(f'<template><script src="{p}"></script></template>' for p in sizes if p.startswith('js/'))
+        self.assertEqual(check_gzip.check_sizes(sizes, html), (110000, 5000, 3000, 6000))
+        with self.assertRaises(ValueError):
+            check_gzip.check_sizes(sizes, html+'<script src="js/export.js"></script>')
         for path in sizes:
             with self.assertRaises(ValueError):
-                check_gzip.check_sizes({**sizes, path:sizes[path]+1})
+                check_gzip.check_sizes({**sizes, path:sizes[path]+1}, html)
 
     def setUp(self):
         self.data = b'const yardmap = true;\n' * 40

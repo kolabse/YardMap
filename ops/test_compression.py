@@ -51,7 +51,7 @@ class Compression(unittest.TestCase):
                     self.assertEqual(gzip.decompress(data), file.read_bytes())
                     self.assertEqual(self.fetch(name, 'identity')[1], file.read_bytes())
                     sizes[name] = len(data)
-                print('Initial, review, registry:', check_sizes(sizes), flush=True)
+                print('Initial, review, registry, export:', check_sizes(sizes, (root/'index.html').read_text(encoding='utf-8')), flush=True)
                 if os.environ.get('YARDMAP_BENCH') == '1':
                     for target in ['plain','gzip']:
                         subprocess.run(['node','startup.js',target],cwd='browser',check=True)

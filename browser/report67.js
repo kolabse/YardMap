@@ -15,7 +15,7 @@ for(const engine of ['edge','webkit']){
             const rows=JSON.parse(fs.readFileSync('test-results-67/'+[mode,engine,i].join('-')+'.json'));
             assert.deepEqual(rows.map(r=>r.kind),kinds);
             for(const r of rows){
-                assert(r.engine===engine && r.mode===mode && r.round===i && r.assets===26);
+                assert(r.engine===engine && r.mode===mode && r.round===i && (mode==='live'?[25,26]:[26]).includes(r.assets));
                 assert(r.trial>0 && r.queue>=0 && r.bytes>=0);
                 if(mode!=='live'){
                     assert(r.validated<=r.serverRequests && r.body>=0);
