@@ -2,6 +2,58 @@ const {test,expect}=require('@playwright/test');
 const model=require('../js/model');
 const {createLayoutCollection,serializeLayouts}=require('../js/variants');
 
+test('YM-106 поиск по текущему номеру, имени и типу',async({page,hasTouch})=>{
+    const plan=model.createProject();
+    model.setPlot(plan,20,35);
+    for(let i=0;i<12;i++){
+        const shed=model.addObject(plan,'shed',2,3);
+        shed.name='Хозяйственный   сарай';
+        if(i<11) model.placeObject(plan,shed.id,2+i%3*6,3+Math.floor(i/3)*8);
+    }
+    model.addObject(plan,'house',2,2).name='Дом 12';
+    await page.addInitScript(text=>localStorage.setItem('yardmap.project.v1',text),
+        serializeLayouts(createLayoutCollection(plan)));
+    await page.goto('/');
+    const press=locator=>hasTouch?locator.tap():locator.click();
+    const open=page.locator('#open-search'),query=page.locator('#object-search');
+    const results=page.locator('#search-results button');
+    const state=()=>page.evaluate(()=>({project,counts:history.counts(),saved:localStorage.getItem('yardmap.project.v1')}));
+    const before=await state();
+    await press(open);
+    async function find(text,label){
+        await query.fill(text);
+        await expect(results).toHaveCount(1,{timeout:3000});
+        await expect(results).toContainText(label);
+    }
+    await find('№12','№12');
+    await find('12','Дом 12');
+    await query.fill('  ХОЗЯЙственный     сарай ');
+    await expect(results).toHaveCount(12);
+    await query.fill('№ 999');
+    await expect(results).toHaveCount(0);
+    await find('№ 12','Не размещён');
+    await press(results.first());
+    const waiting=page.locator('#waiting-area .selected-building');
+    await expect(waiting).toBeInViewport();
+    await expect(waiting).toContainText('Хозяйственный');
+    await press(open);
+    await find('№1','X 2 м');
+    await query.press('Enter');
+    await expect(page.locator('#selected-number')).toHaveText('№1');
+    expect(await state()).toEqual(before);
+    await page.locator('#object-panel').evaluate(panel=>panel.open=true);
+    await page.click('#delete-object');
+    await page.click('#confirm-delete-object');
+    await expect.poll(async()=>(await state()).saved).not.toBe(before.saved);
+    const after=await state();
+    await press(open);
+    await find('№12','Дом 12');
+    await find('№11','Не размещён');
+    await query.press('Enter');
+    await expect(waiting).toContainText('Хозяйственный');
+    expect(await state()).toEqual(after);
+});
+
 test('YM-031 поиск и переход среди 100 объектов без изменения проекта',async ({page,hasTouch})=>{
     page.on('pageerror',error=>console.error(error.stack));
     page.on('requestfailed',request=>console.error(request.url(),request.failure()?.errorText));
