@@ -1185,10 +1185,14 @@ function revealWaitingCard(id) {
 }
 
 function renderSearchResults() {
-    const query = searchField.value.trim().toLowerCase();
+    const normalize = value=>value.trim().toLowerCase().replace(/\s+/g,' ');
+    const query = normalize(searchField.value);
+    const number = query.match(/^№ ?(\d+)$/);
     searchResults.replaceChildren();
     project.objects.forEach((item,index)=>{
-        if (![item.name,YardMap.definitions[item.type].name].some(name=>name.toLowerCase().includes(query))) return;
+        if (number) {
+            if (index+1 !== Number(number[1])) return;
+        } else if (![item.name,YardMap.definitions[item.type].name].some(name=>normalize(name).includes(query))) return;
         const option = objectChoice(item,index);
         option.addEventListener('click',()=>{
             searchDialog.close();
