@@ -160,6 +160,44 @@ test('YM-108 часть заголовка открывает начало, со
     await expect(blocks).toHaveCount(total);
 });
 
+test('YM-109 закрытие реестра и возврат к карте после поворота',async({page,hasTouch})=>{
+    await page.setViewportSize({width:360,height:740});
+    const press=button=>hasTouch?button.tap():button.click();
+    const open=page.locator('#open-registry'),dialog=page.locator('#registry');
+    const close=dialog.getByRole('button',{name:'Закрыть реестр',exact:true});
+    const back=page.locator('#rules-info').getByRole('button',{name:'Вернуться к карте',exact:true});
+    await press(page.locator('#zoom-in'));
+    await page.locator('.plot-container .building').first().focus();
+    await page.fill('#object-width','3,');
+    const state=()=>page.evaluate(()=>({
+        selectedId,zoom:viewState.zoom,draft:document.querySelector('#object-width').value,
+        project,history:history.counts(),saved:localStorage.getItem('yardmap.project.v1')
+    }));
+    const before=await state();
+    expect(before.selectedId).toBeTruthy();
+    expect(before.zoom).toBeGreaterThan(1);
+    expect(before.draft).toBe('3,');
+    for(const landscape of [false,true]){
+        await press(open);
+        await expect(close).toBeVisible({timeout:3000});
+        await expect(page.locator('#registry-search')).toBeEnabled();
+        if(landscape){
+            await page.setViewportSize({width:568,height:320});
+            await page.locator('#registry-search').press('Escape');
+        }else await press(close);
+        await expect(open).toBeFocused();
+        await expect(open).toBeInViewport();
+        await expect(back).toBeInViewport({ratio:0.99});
+        expect((await back.boundingBox()).height).toBeGreaterThanOrEqual(44);
+        await press(back);
+        const anchor=page.locator(landscape?'#open-zoom':'#fit-view');
+        await expect(anchor).toBeFocused();
+        await expect(anchor).toBeInViewport();
+        await expect(page.locator('.plot-container')).toBeInViewport();
+        expect(await state()).toEqual(before);
+    }
+});
+
 for(const blocked of ['/js/registry.js',path]){
     test('YM-103 повтор без закрытия '+blocked,async({page})=>{
         await page.setViewportSize({width:360,height:740});
@@ -175,7 +213,7 @@ for(const blocked of ['/js/registry.js',path]){
         await open.click();
         await expect(page.locator('#registry-status')).toContainText('Не удалось');
         await expect(retry).toBeVisible({timeout:2500});
-        await expect(dialog.getByRole('button',{name:'Вернуться к плану'})).toBeVisible();
+        await expect(dialog.getByRole('button',{name:'Закрыть реестр',exact:true})).toBeVisible();
         await expect(page.locator('#registry-download')).toHaveAttribute('href',path.slice(1));
         expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
         await retry.focus();

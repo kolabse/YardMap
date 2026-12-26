@@ -642,6 +642,9 @@ body { padding: 12px; }
 .editor-footer { padding: 0 8px 8px; }
 .editor-footer .input-section { padding: 8px; margin-bottom: 8px; }
 #rules-info { padding: 0 8px; }
+.rules-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rules-actions button { width: auto; margin: 0; flex: 1 1 190px; }
+#open-registry { flex-basis: 280px; }
 
 #plot-start {
     position: absolute;
