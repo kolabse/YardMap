@@ -81,14 +81,46 @@
     next.hidden=true;
     next.setAttribute('aria-label','Далее по результатам поиска');
     const normalize=s=>s.toLowerCase().replace(/\s+/g,' ').trim();
-    let matches=[],index=0;
+    let matches=[],index=0,pattern;
+    function clear(){
+        const node=matches[index];
+        if(!node) return;
+        node.removeAttribute('aria-current');
+        for(const mark of node.querySelectorAll('mark')) mark.replaceWith(mark.textContent);
+        node.normalize();
+    }
+    // Keep links and list items intact even when the phrase spans inline elements.
+    function highlight(node){
+        const hit=pattern.exec(node.textContent);
+        if(!hit) return node;
+        let start=hit.index,end=start+hit[0].length;
+        const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+        const nodes=[];
+        while(walker.nextNode()) nodes.push(walker.currentNode);
+        for(const text of nodes){
+            if(end<=0) break;
+            const len=text.length;
+            if(start<len && len){
+                const range=document.createRange();
+                range.setStart(text,Math.max(0,start));
+                range.setEnd(text,Math.min(end,len));
+                range.surroundContents(document.createElement('mark'));
+            }
+            start-=len;
+            end-=len;
+        }
+        return node.querySelector('mark')||node;
+    }
     function show(i){
-        matches[index]?.removeAttribute('aria-current');
+        clear();
         index=i;
         const node=matches[i];
         node.setAttribute('aria-current','true');
         registryStatus.textContent=(i+1)+' из '+matches.length;
-        content.scrollTop=i ? content.scrollTop+node.getBoundingClientRect().top-content.getBoundingClientRect().top : 0;
+        const target=highlight(node);
+        if(!i) content.scrollTop=0;
+        const offset=target.getBoundingClientRect().top-content.getBoundingClientRect().top;
+        if(i || offset+target.offsetHeight>content.clientHeight) content.scrollTop+=offset-12;
     }
     next.onclick=()=>show((index+1)%matches.length);
     search.onkeydown=e=>{
@@ -105,7 +137,8 @@
     search.oninput=()=>{
         const query=normalize(search.value);
         const start=query===normalize(getEl('registry-title').textContent);
-        matches[index]?.removeAttribute('aria-current');
+        clear();
+        pattern=new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'\\s+'),'i');
         matches=[];
         for(const section of content.children){
             const all=start || !query || normalize(section.querySelector('h3')?.textContent||'').includes(query);

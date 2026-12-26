@@ -64,12 +64,15 @@ for(const [width,height] of [[568,320],[360,740]]){
         await expect(doc.locator('article:visible')).toHaveCount(1);
         await search.press('Enter');
         await expect(status).toContainText('2 из 3');
+        await expect(doc.locator('[aria-current] mark')).toBeInViewport({ratio:0.99});
         await expect(search).toBeFocused();
         expect(await doc.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
         await search.press('Tab');
         await expect(page.locator('#registry-next')).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(status).toContainText('3 из 3');
+        await expect(doc.locator('[aria-current] mark')).toBeInViewport({ratio:0.99});
+        await expect(page.locator('#registry-next')).toBeFocused();
         await page.click('#registry-next');
         await expect(status).toContainText('1 из 3');
         await search.fill('S53');
@@ -84,6 +87,46 @@ for(const [width,height] of [[568,320],[360,740]]){
         expect(await state()).toBe(before);
     });
 }
+
+test('YM-107 видимый фрагмент внутри длинного списка и карточек',async({page})=>{
+    await page.setViewportSize({width:568,height:320});
+    const list=Array.from({length:12},(_,i)=>(i+1)+'. Пояснение к правилу').join('\n');
+    await page.route(path,async route=>route.fulfill({body:await source()+
+        '\n\n## Пример\n\n'+list+'\n13. [Ссылка B03](https://example.org) и <b>текст</b>\n'}));
+    await page.click('#open-registry');
+    const doc=page.locator('#registry-content'),search=page.locator('#registry-search');
+    const next=page.locator('#registry-next'),status=page.locator('#registry-status');
+    const visible=async text=>{
+        const mark=doc.locator('[aria-current] mark').first();
+        await expect(mark).toHaveText(text,{ignoreCase:true,timeout:2500});
+        await expect(mark).toBeInViewport({ratio:0.99});
+    };
+    await search.fill('b03');
+    await search.press('Enter');
+    await search.press('Enter');
+    await next.click();
+    await expect(status).toHaveText('4 из 4');
+    const link=doc.locator('ol a');
+    await expect(link).toBeInViewport({ratio:0.99});
+    await visible('B03');
+    await expect(link).toHaveAttribute('href','https://example.org');
+    await expect(doc.locator('ol li')).toHaveCount(13);
+    await next.click();
+    await expect(status).toHaveText('1 из 4');
+    await visible('B03');
+    await search.fill('S53');
+    await expect(status).toHaveText('1 из 22');
+    await visible('S53');
+    await search.fill('Ссылка   B03 и');
+    await visible('Ссылка B03');
+    await search.fill('<b>');
+    await visible('<b>');
+    await expect(doc.locator('ol b')).toHaveCount(0);
+    await search.fill('');
+    await expect(doc.locator('mark,[aria-current]')).toHaveCount(0);
+    await expect(link).toHaveText('Ссылка B03');
+    expect(await doc.evaluate(el=>el.scrollTop)).toBe(0);
+});
 
 for(const blocked of ['/js/registry.js',path]){
     test('YM-103 повтор без закрытия '+blocked,async({page})=>{
